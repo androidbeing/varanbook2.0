@@ -307,7 +307,7 @@ async def _requested(db, member, days):
 async def test_erase_waits_thirty_days_then_removes_everything(client, db):
     from app.services.account_deletion import erase_due_accounts
 
-    tenant, a, b = await _couple(db)
+    _tenant, a, _b = await _couple(db)
     a.profile.photo_keys = ["p1"]
     a.profile.horoscope_key = "h1"
     a.user.avatar_key = "v1"
