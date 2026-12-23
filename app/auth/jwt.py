@@ -3,7 +3,7 @@ auth/jwt.py – JWT creation and verification utilities.
 
 Two token types:
   - access  : short-lived (default 60 min), used on every API call
-  - refresh : long-lived (default 7 days), used only at /auth/refresh
+  - refresh : long-lived (default 30 days), used only at /auth/refresh
 
 Token payload structure:
   {

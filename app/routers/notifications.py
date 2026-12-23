@@ -16,6 +16,7 @@ from app.auth.dependencies import require_admin
 from app.database import get_db
 from app.models.user import User
 from app.schemas.profile import NotificationEnqueue
+from app.services.devices import push_targets
 from app.services.notification import NotificationService
 
 router = APIRouter(prefix="/notifications", tags=["Push Notifications"])
@@ -35,7 +36,7 @@ async def enqueue_notification(
     """
     Place a push notification on the SQS queue.
 
-    - Loads target user to obtain their FCM token.
+    - Loads target user to obtain the FCM tokens of their devices.
     - Admins can only notify users in their own tenant.
     - Returns 202 Accepted immediately; delivery is async.
     """
@@ -50,26 +51,30 @@ async def enqueue_notification(
             status_code=403, detail="Cannot send notifications to users in other tenants."
         )
 
-    if not target.fcm_token:
+    targets = await push_targets(db, [target])
+    if not targets:
         raise HTTPException(
             status_code=422,
-            detail="Target user has no FCM token registered. Ask them to log in from their device.",
+            detail="Target user has no device registered. Ask them to log in from their device.",
         )
 
     try:
-        message_id = _notif_svc.enqueue(
-            user_id=target.id,
-            fcm_token=target.fcm_token,
-            title=payload.title,
-            body=payload.body,
-            data=payload.data,
-        )
+        message_ids = [
+            _notif_svc.enqueue(
+                user_id=user_id,
+                fcm_token=token,
+                title=payload.title,
+                body=payload.body,
+                data=payload.data,
+            )
+            for user_id, token in targets
+        ]
     except RuntimeError as exc:
         raise HTTPException(status_code=503, detail=str(exc))
 
     return {
         "status": "queued",
-        "sqs_message_id": message_id,
+        "sqs_message_id": message_ids[0],
         "target_user_id": str(payload.user_id),
     }
 
@@ -87,7 +92,7 @@ async def broadcast_notification(
 ) -> dict:
     """
     Sends a push notification to EVERY active member of the current tenant
-    who has a registered FCM token.
+    on each registered device.
 
     Messages are batched in groups of 10 (SQS batch limit).
     """
@@ -95,23 +100,22 @@ async def broadcast_notification(
         select(User).where(
             User.tenant_id == current_user.tenant_id,
             User.is_active == True,  # noqa: E712
-            User.fcm_token.isnot(None),
         )
     )
-    users = result.scalars().all()
+    targets = await push_targets(db, result.scalars().all())
 
-    if not users:
+    if not targets:
         return {"status": "no_recipients", "count": 0}
 
     # Build batch payloads
     jobs = [
         {
-            "user_id": u.id,
-            "fcm_token": u.fcm_token,
+            "user_id": user_id,
+            "fcm_token": token,
             "title": title,
             "body": body,
         }
-        for u in users
+        for user_id, token in targets
     ]
 
     # Process in batches of 10
@@ -123,6 +127,6 @@ async def broadcast_notification(
 
     return {
         "status": "queued",
-        "recipient_count": len(users),
+        "recipient_count": len({user_id for user_id, _ in targets}),
         "sqs_message_ids": message_ids,
     }

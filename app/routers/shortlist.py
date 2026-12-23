@@ -25,21 +25,13 @@ from app.models.membership_plan import MemberSubscription, MembershipPlanTemplat
 from app.models.profile import Profile
 from app.models.shortlist import Shortlist, ShortlistStatus
 from app.models.user import User
-from app.schemas.profile import ProfileRead
 from app.schemas.shortlist import (
     ShortlistCreate, ShortlistList, ShortlistPairList, ShortlistPairRead,
     ProfileSummary, ShortlistRead, ShortlistStatusUpdate,
     InterestRead, InterestList,
 )
 
-
-def _read_profile(profile: Profile) -> ProfileRead:
-    base = ProfileRead.model_validate(profile)
-    try:
-        fn = profile.user.full_name if profile.user else None
-    except Exception:
-        fn = None
-    return base.model_copy(update={"full_name": fn}) if fn else base
+from app.services.profile_access import assert_reachable, reachable_by, read_for_viewer
 
 router = APIRouter(prefix="/shortlists", tags=["Shortlist / Accept"])
 
@@ -79,6 +71,7 @@ async def create_shortlist(
     target = await db.get(Profile, body.to_profile_id)
     if not target or target.tenant_id != current_user.tenant_id:
         raise HTTPException(status_code=404, detail="Target profile not found.")
+    await assert_reachable(db, current_user, target)
 
     # Duplicate check
     existing = await db.execute(
@@ -254,7 +247,7 @@ async def list_shortlisted_profiles(
     caller = await _get_caller_profile(current_user, db)
 
     subq = select(Shortlist.to_profile_id).where(Shortlist.from_profile_id == caller.id)
-    query = select(Profile).where(Profile.id.in_(subq))
+    query = select(Profile).where(Profile.id.in_(subq), reachable_by(current_user))
 
     total_result = await db.execute(select(func.count()).select_from(query.subquery()))
     total = total_result.scalar_one()
@@ -265,7 +258,7 @@ async def list_shortlisted_profiles(
         .offset((page - 1) * size)
         .limit(size)
     )
-    items = [_read_profile(p) for p in items_result.scalars().all()]
+    items = await read_for_viewer(db, current_user, items_result.scalars().all())
     pages = max(1, -(-total // size))
     return {"items": items, "total": total, "page": page, "size": size, "pages": pages}
 
@@ -309,7 +302,8 @@ async def list_sent_interests(
 
     query = (
         select(Shortlist)
-        .where(Shortlist.from_profile_id == caller.id)
+        .join(Shortlist.to_profile)
+        .where(Shortlist.from_profile_id == caller.id, reachable_by(current_user))
         .options(selectinload(Shortlist.to_profile).selectinload(Profile.user))
         .order_by(Shortlist.created_at.desc())
     )
@@ -317,15 +311,16 @@ async def list_sent_interests(
     total = total_result.scalar_one()
 
     rows = (await db.execute(query.offset((page - 1) * size).limit(size))).scalars().all()
+    profiles = await read_for_viewer(db, current_user, [r.to_profile for r in rows])
     items = [
         InterestRead(
             shortlist_id=r.id,
             status=r.status,
             note=r.note,
             created_at=r.created_at,
-            profile=_read_profile(r.to_profile),
+            profile=profile,
         )
-        for r in rows
+        for r, profile in zip(rows, profiles)
     ]
     pages = max(1, -(-total // size))
     return InterestList(items=items, total=total, page=page, size=size, pages=pages)
@@ -347,7 +342,8 @@ async def list_received_interests(
 
     query = (
         select(Shortlist)
-        .where(Shortlist.to_profile_id == caller.id)
+        .join(Shortlist.from_profile)
+        .where(Shortlist.to_profile_id == caller.id, reachable_by(current_user))
         .options(selectinload(Shortlist.from_profile).selectinload(Profile.user))
         .order_by(Shortlist.created_at.desc())
     )
@@ -358,15 +354,16 @@ async def list_received_interests(
     total = total_result.scalar_one()
 
     rows = (await db.execute(query.offset((page - 1) * size).limit(size))).scalars().all()
+    profiles = await read_for_viewer(db, current_user, [r.from_profile for r in rows])
     items = [
         InterestRead(
             shortlist_id=r.id,
             status=r.status,
             note=r.note,
             created_at=r.created_at,
-            profile=_read_profile(r.from_profile),
+            profile=profile,
         )
-        for r in rows
+        for r, profile in zip(rows, profiles)
     ]
     pages = max(1, -(-total // size))
     return InterestList(items=items, total=total, page=page, size=size, pages=pages)
@@ -388,6 +385,7 @@ async def update_shortlist_status(
     # Only the recipient can accept / reject
     if entry.to_profile_id != caller.id:
         raise HTTPException(status_code=403, detail="Only the recipient can update status.")
+    await assert_reachable(db, current_user, await db.get(Profile, entry.from_profile_id))
 
     if entry.status != ShortlistStatus.SHORTLISTED:
         raise HTTPException(status_code=409, detail="Already responded to this interest.")

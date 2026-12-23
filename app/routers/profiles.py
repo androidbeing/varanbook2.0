@@ -9,29 +9,45 @@ import uuid
 from typing import Annotated
 
 from fastapi import APIRouter, Depends, HTTPException, Query, status
-from sqlalchemy import func, or_, select
+from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
 
 from app.auth.dependencies import get_current_user, require_admin
 from app.database import get_db
 from app.models.profile import Profile, ProfileStatus
-from app.models.shortlist import Shortlist, ShortlistStatus
+from app.models.shortlist import ShortlistStatus
 from app.models.tenant import Tenant
 from app.models.user import User, UserRole
 from app.schemas.profile import ProfileCreate, ProfileRead, ProfileStatusUpdate, ProfileUpdate
+from app.services.profile_access import (
+    assert_can_edit,
+    assert_reachable,
+    full_read,
+    is_accepted_connection,
+    reachable_by,
+    read_for_viewer,
+)
 
-
-def _profile_read(profile: Profile) -> ProfileRead:
-    """Build ProfileRead, injecting user.full_name if the relationship is loaded."""
-    base = ProfileRead.model_validate(profile)
-    try:
-        fn = profile.user.full_name if profile.user else None
-    except Exception:
-        fn = None
-    return base.model_copy(update={"full_name": fn}) if fn else base
 
 router = APIRouter(prefix="/profiles", tags=["Matrimonial Profiles"])
+
+
+# Accepted by the schema for backward compatibility but not stored.
+_ORPHAN_FIELDS = {"annual_income_inr", "siblings", "nakshatra", "occupation", "education", "about_me", "display_name"}
+
+
+def _apply_update(profile: Profile, payload: ProfileUpdate, editor: User) -> None:
+    """Copy the submitted fields, except those the centre locked at onboarding."""
+    locked: set[str] = set()
+    if editor.role == UserRole.MEMBER:
+        if profile.gender is not None:
+            locked.add("gender")
+        if editor.phone is not None:
+            locked.add("mobile")
+    for field, value in payload.model_dump(exclude_unset=True).items():
+        if field not in _ORPHAN_FIELDS | locked and hasattr(profile, field):
+            setattr(profile, field, value)
 
 
 def _assert_profile_access(profile: Profile, current_user: User) -> None:
@@ -83,21 +99,18 @@ async def create_profile(
             status_code=409, detail="Profile already exists for this user."
         )
 
-    # Fields present in the schema for backward-compat but absent from the ORM model
-    _PROFILE_ORM_EXCLUDE = {"annual_income_inr", "siblings", "nakshatra", "occupation", "education", "about_me", "display_name"}
-
     profile = Profile(
         user_id=current_user.id,
         tenant_id=current_user.tenant_id,
         status=ProfileStatus.ACTIVE,   # member self-service profiles are active immediately
-        **{k: v for k, v in payload.model_dump().items() if k not in _PROFILE_ORM_EXCLUDE},
+        **{k: v for k, v in payload.model_dump().items() if k not in _ORPHAN_FIELDS},
     )
     db.add(profile)
     await db.flush()
     result_c = await db.execute(
         select(Profile).where(Profile.id == profile.id).options(selectinload(Profile.user))
     )
-    return _profile_read(result_c.scalar_one())
+    return full_read(result_c.scalar_one())
 
 
 @router.get(
@@ -123,7 +136,9 @@ async def list_profiles(
       filtered to the opposite gender.
     - ADMIN / SUPER_ADMIN: sees all profiles in their tenant.
     """
-    query = select(Profile).where(Profile.tenant_id == current_user.tenant_id)
+    query = select(Profile).where(
+        Profile.tenant_id == current_user.tenant_id, reachable_by(current_user)
+    )
 
     # ── Caste-lock filtering (members only) ──────────────────────────────────
     caste_locked_empty = False  # True when member has no caste → 0 results
@@ -189,7 +204,7 @@ async def list_profiles(
         .offset((page - 1) * size)
         .limit(size)
     )
-    items = [_profile_read(p) for p in items_result.scalars().all()]
+    items = await read_for_viewer(db, current_user, items_result.scalars().all())
 
     pages = max(1, -(-total // size))  # ceiling division
     return {"items": items, "total": total, "page": page, "size": size, "pages": pages}
@@ -211,7 +226,7 @@ async def get_my_profile(
     profile = result.scalar_one_or_none()
     if not profile:
         raise HTTPException(status_code=404, detail="Profile not found.")
-    return _profile_read(profile)
+    return full_read(profile)
 
 
 @router.patch(
@@ -232,18 +247,7 @@ async def update_my_profile(
     if not profile:
         raise HTTPException(status_code=404, detail="Profile not found. Create one first.")
 
-    _ORPHAN_FIELDS = {"annual_income_inr", "siblings", "nakshatra", "occupation", "education", "about_me", "display_name"}
-
-    # Lock fields set by admin at onboarding — members cannot overwrite them
-    _LOCKED_FIELDS: set[str] = set()
-    if profile.gender is not None:
-        _LOCKED_FIELDS.add("gender")
-    if current_user.phone is not None:
-        _LOCKED_FIELDS.add("mobile")
-
-    for field, value in payload.model_dump(exclude_unset=True).items():
-        if field not in _ORPHAN_FIELDS and field not in _LOCKED_FIELDS and hasattr(profile, field):
-            setattr(profile, field, value)
+    _apply_update(profile, payload, current_user)
 
     # Promote draft profiles to active whenever the member saves any section
     if profile.status == ProfileStatus.DRAFT:
@@ -253,7 +257,7 @@ async def update_my_profile(
     result2 = await db.execute(
         select(Profile).where(Profile.id == profile.id).options(selectinload(Profile.user))
     )
-    return _profile_read(result2.scalar_one())
+    return full_read(result2.scalar_one())
 
 
 @router.get(
@@ -273,32 +277,17 @@ async def get_profile(
     if not profile:
         raise HTTPException(status_code=404, detail="Profile not found.")
 
-    # For MEMBER viewers, check for an accepted shortlist connection BEFORE the
-    # standard access check so that accepted connections bypass the profile-status
-    # restriction (e.g. DRAFT profiles created by an admin are still reachable by
-    # the connected member).
-    connection_status: str | None = None
-    is_accepted_connection = False
-    if current_user.role == UserRole.MEMBER and profile.user_id != current_user.id:
-        viewer_profile_result = await db.execute(
-            select(Profile.id).where(Profile.user_id == current_user.id)
-        )
-        viewer_profile_id = viewer_profile_result.scalar_one_or_none()
-        if viewer_profile_id:
-            sl_result = await db.execute(
-                select(Shortlist.status).where(
-                    or_(
-                        (Shortlist.from_profile_id == viewer_profile_id) & (Shortlist.to_profile_id == profile_id),
-                        (Shortlist.from_profile_id == profile_id) & (Shortlist.to_profile_id == viewer_profile_id),
-                    )
-                ).where(Shortlist.status == ShortlistStatus.ACCEPTED).limit(1)
-            )
-            sl_status = sl_result.scalar_one_or_none()
-            if sl_status:
-                connection_status = sl_status.value
-                is_accepted_connection = True
+    await assert_reachable(db, current_user, profile)
 
-    if is_accepted_connection:
+    # An accepted connection bypasses the profile-status restriction (e.g. DRAFT
+    # profiles created by an admin are still reachable by the connected member).
+    is_accepted = (
+        current_user.role == UserRole.MEMBER
+        and profile.user_id != current_user.id
+        and await is_accepted_connection(db, current_user, profile)
+    )
+
+    if is_accepted:
         # Accepted connections bypass the profile-status restriction, but
         # tenant isolation is still enforced.
         if profile.tenant_id != current_user.tenant_id:
@@ -324,7 +313,8 @@ async def get_profile(
                     detail="Access restricted. You can only view profiles of your own caste.",
                 )
 
-    read = _profile_read(profile)
+    [read] = await read_for_viewer(db, current_user, [profile])
+    connection_status = ShortlistStatus.ACCEPTED.value if is_accepted else None
     return read.model_copy(update={"connection_status": connection_status})
 
 
@@ -355,7 +345,7 @@ async def update_profile_status(
     result = await db.execute(
         select(Profile).where(Profile.id == profile.id).options(selectinload(Profile.user))
     )
-    return _profile_read(result.scalar_one())
+    return full_read(result.scalar_one())
 
 
 @router.patch(
@@ -372,18 +362,14 @@ async def update_profile(
     profile = await db.get(Profile, profile_id)
     if not profile:
         raise HTTPException(status_code=404, detail="Profile not found.")
-    _assert_profile_access(profile, current_user)
-
-    _ORPHAN_FIELDS = {"annual_income_inr", "siblings", "nakshatra", "occupation", "education", "about_me", "display_name"}
-    for field, value in payload.model_dump(exclude_unset=True).items():
-        if field not in _ORPHAN_FIELDS and hasattr(profile, field):
-            setattr(profile, field, value)
+    assert_can_edit(current_user, profile)
+    _apply_update(profile, payload, current_user)
 
     await db.flush()
     result_u = await db.execute(
         select(Profile).where(Profile.id == profile.id).options(selectinload(Profile.user))
     )
-    return _profile_read(result_u.scalar_one())
+    return full_read(result_u.scalar_one())
 
 
 @router.delete(

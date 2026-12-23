@@ -103,6 +103,15 @@ class User(Base):
         DateTime(timezone=True), server_default=func.now(), onupdate=func.now()
     )
 
+    # ── Account deletion ──────────────────────────────────────────────────────
+    deletion_requested_at: Mapped[datetime | None] = mapped_column(
+        DateTime(timezone=True), nullable=True
+    )
+    erased_at: Mapped[datetime | None] = mapped_column(
+        DateTime(timezone=True), nullable=True,
+        comment="Personal details removed; row kept only for payment records",
+    )
+
     # ── Relationships ─────────────────────────────────────────────────────────
     tenant: Mapped["Tenant"] = relationship(  # noqa: F821
         "Tenant", back_populates="users"

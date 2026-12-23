@@ -27,7 +27,7 @@ class Settings(BaseSettings):
     # ── JWT ───────────────────────────────────────────────────────────────────
     JWT_ALGORITHM: str = "HS256"
     ACCESS_TOKEN_EXPIRE_MINUTES: int = 60
-    REFRESH_TOKEN_EXPIRE_DAYS: int = 7
+    REFRESH_TOKEN_EXPIRE_DAYS: int = 30  # restarts on every refresh
 
     # ── AWS ───────────────────────────────────────────────────────────────────
     AWS_REGION: str = "ap-south-1"
@@ -61,6 +61,13 @@ class Settings(BaseSettings):
     # single-line string, OR leave empty to use Application Default Credentials.
     FIREBASE_OTP_ENABLED: bool = False
     FIREBASE_SERVICE_ACCOUNT_JSON: str = ""
+
+    # ── Mobile app ────────────────────────────────────────────────────────────
+    # Older app versions are asked to update before they can continue.
+    APP_MIN_VERSION_ANDROID: str = "1.0.0"
+    APP_MIN_VERSION_IOS: str = "1.0.0"
+    APP_STORE_URL_ANDROID: str = ""
+    APP_STORE_URL_IOS: str = ""
 
     model_config = SettingsConfigDict(
         env_file=".env",

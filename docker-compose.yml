@@ -83,7 +83,7 @@ services:
 
       # JWT
       ACCESS_TOKEN_EXPIRE_MINUTES: "60"
-      REFRESH_TOKEN_EXPIRE_DAYS: "7"
+      REFRESH_TOKEN_EXPIRE_DAYS: "30"
 
       # AWS (LocalStack)
       AWS_REGION: ap-south-1

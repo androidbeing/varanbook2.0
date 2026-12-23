@@ -26,7 +26,7 @@ from typing import Annotated
 import bcrypt as _bcrypt
 from fastapi import APIRouter, Depends, File, HTTPException, Query, Request, UploadFile, status
 from jose import JWTError
-from sqlalchemy import func, or_, select
+from sqlalchemy import func, select, update
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -66,6 +66,15 @@ from app.schemas.user import (
     UserRead,
     UserUpdate,
 )
+from app.schemas.safety import (
+    AccountDeletionRequest,
+    AccountDeletionResponse,
+    DeviceRead,
+    DeviceRegister,
+)
+from app.services.account_deletion import request_deletion
+from app.services.devices import forget_device, register_device
+from app.services.profile_access import assert_can_register_file
 
 settings = get_settings()
 
@@ -92,6 +101,50 @@ def _phone_variants(phone: str) -> list[str]:
     """
     stripped = phone.lstrip('+')
     return [phone, stripped] if phone.startswith('+') else [phone, f"+{phone}"]
+
+
+def _as_utc(value: datetime) -> datetime:
+    return value if value.tzinfo else value.replace(tzinfo=timezone.utc)
+
+
+async def _issue_tokens(user: User, request: Request, db: AsyncSession) -> TokenResponse:
+    """Create an access/refresh pair and store the refresh token for a full window."""
+    raw_refresh = create_refresh_token(user.id, user.tenant_id, user.role.value)
+    db.add(
+        RefreshToken(
+            user_id=user.id,
+            token_hash=_sha256(raw_refresh),
+            device_info=request.headers.get("user-agent", "")[:512],
+            expires_at=datetime.now(tz=timezone.utc)
+            + timedelta(days=settings.REFRESH_TOKEN_EXPIRE_DAYS),
+        )
+    )
+    await db.flush()
+    return TokenResponse(
+        access_token=create_access_token(user.id, user.tenant_id, user.role.value),
+        refresh_token=raw_refresh,
+        expires_in=settings.ACCESS_TOKEN_EXPIRE_MINUTES * 60,
+    )
+
+
+async def _active_user_by_phone(phone: str, db: AsyncSession) -> User:
+    """
+    Find the account for a verified phone number.
+
+    The number an account signs in with wins over one typed as a contact number
+    on somebody else's profile.
+    """
+    variants = _phone_variants(phone)
+    for match in (
+        User.phone.in_(variants),
+        User.id.in_(select(Profile.user_id).where(Profile.mobile.in_(variants))),
+    ):
+        user = await db.scalar(
+            select(User).where(match, User.is_active.is_(True)).order_by(User.created_at).limit(1)
+        )
+        if user:
+            return user
+    raise HTTPException(status_code=404, detail="No active account found for this phone number.")
 
 
 # ── Routers ────────────────────────────────────────────────────────────────────
@@ -126,30 +179,7 @@ async def login(
 
     user.last_login_at = datetime.now(tz=timezone.utc)
 
-    access = create_access_token(user.id, user.tenant_id, user.role.value)
-    raw_refresh = create_refresh_token(user.id, user.tenant_id, user.role.value)
-
-    # Persist hashed refresh token for later verification / rotation
-    expires_at = datetime.now(tz=timezone.utc) + timedelta(
-        minutes=settings.REFRESH_TOKEN_EXPIRE_MINUTES
-        if hasattr(settings, "REFRESH_TOKEN_EXPIRE_MINUTES")
-        else 60 * 24 * 7
-    )
-    db.add(
-        RefreshToken(
-            user_id=user.id,
-            token_hash=_sha256(raw_refresh),
-            device_info=request.headers.get("user-agent", "")[:512],
-            expires_at=expires_at,
-        )
-    )
-    await db.flush()
-
-    return TokenResponse(
-        access_token=access,
-        refresh_token=raw_refresh,
-        expires_in=settings.ACCESS_TOKEN_EXPIRE_MINUTES * 60,
-    )
+    return await _issue_tokens(user, request, db)
 
 
 @auth_router.post(
@@ -178,48 +208,12 @@ async def login_otp(
     except ValueError as exc:
         raise HTTPException(status_code=422, detail=str(exc))
 
-    variants = _phone_variants(verified_phone)
-    profile_user_ids = select(Profile.user_id).where(Profile.mobile.in_(variants))
-    result = await db.execute(
-        select(User).where(
-            or_(User.phone.in_(variants), User.id.in_(profile_user_ids)),
-            User.is_active.is_(True),
-        ).limit(1)
-    )
-    user = result.scalars().first()
-
-    if not user:
-        raise HTTPException(
-            status_code=404,
-            detail="No active account found for this phone number.",
-        )
+    user = await _active_user_by_phone(verified_phone, db)
 
     user.last_login_at = datetime.now(tz=timezone.utc)
     user.phone_verified_at = datetime.now(tz=timezone.utc)
 
-    access = create_access_token(user.id, user.tenant_id, user.role.value)
-    raw_refresh = create_refresh_token(user.id, user.tenant_id, user.role.value)
-
-    expires_at = datetime.now(tz=timezone.utc) + timedelta(
-        minutes=settings.REFRESH_TOKEN_EXPIRE_MINUTES
-        if hasattr(settings, "REFRESH_TOKEN_EXPIRE_MINUTES")
-        else 60 * 24 * 7
-    )
-    db.add(
-        RefreshToken(
-            user_id=user.id,
-            token_hash=_sha256(raw_refresh),
-            device_info=request.headers.get("user-agent", "")[:512],
-            expires_at=expires_at,
-        )
-    )
-    await db.flush()
-
-    return TokenResponse(
-        access_token=access,
-        refresh_token=raw_refresh,
-        expires_in=settings.ACCESS_TOKEN_EXPIRE_MINUTES * 60,
-    )
+    return await _issue_tokens(user, request, db)
 
 
 @auth_router.post(
@@ -249,10 +243,7 @@ async def refresh_token(
     stored = result.scalar_one_or_none()
     if not stored:
         raise HTTPException(status_code=401, detail="Refresh token not recognised or revoked.")
-    _expires = stored.expires_at
-    if _expires.tzinfo is None:
-        _expires = _expires.replace(tzinfo=timezone.utc)
-    if _expires < datetime.now(tz=timezone.utc):
+    if _as_utc(stored.expires_at) < datetime.now(tz=timezone.utc):
         raise HTTPException(status_code=401, detail="Refresh token has expired.")
 
     user = await db.get(User, uuid.UUID(token_payload.sub))
@@ -263,25 +254,7 @@ async def refresh_token(
     stored.is_revoked = True
     stored.last_used_at = datetime.now(tz=timezone.utc)
 
-    new_access = create_access_token(user.id, user.tenant_id, user.role.value)
-    new_refresh = create_refresh_token(user.id, user.tenant_id, user.role.value)
-
-    expires_at = stored.expires_at  # keep same window
-    db.add(
-        RefreshToken(
-            user_id=user.id,
-            token_hash=_sha256(new_refresh),
-            device_info=request.headers.get("user-agent", "")[:512],
-            expires_at=expires_at,
-        )
-    )
-    await db.flush()
-
-    return TokenResponse(
-        access_token=new_access,
-        refresh_token=new_refresh,
-        expires_in=settings.ACCESS_TOKEN_EXPIRE_MINUTES * 60,
-    )
+    return await _issue_tokens(user, request, db)
 
 
 @auth_router.post("/logout", status_code=status.HTTP_204_NO_CONTENT, summary="Revoke refresh token")
@@ -296,6 +269,8 @@ async def logout(
     stored = result.scalar_one_or_none()
     if stored:
         stored.is_revoked = True
+        if body.device_token:
+            await forget_device(db, stored.user_id, body.device_token)
         await db.flush()
 
 
@@ -358,21 +333,7 @@ async def forgot_password_phone(
         raise HTTPException(status_code=422, detail=str(exc))
 
     # Step 2 — look up user by verified phone (format-agnostic: +E.164 or bare digits)
-    variants = _phone_variants(verified_phone)
-    profile_user_ids = select(Profile.user_id).where(Profile.mobile.in_(variants))
-    result = await db.execute(
-        select(User).where(
-            or_(User.phone.in_(variants), User.id.in_(profile_user_ids)),
-            User.is_active.is_(True),
-        ).limit(1)
-    )
-    user = result.scalars().first()
-
-    if not user:
-        raise HTTPException(
-            status_code=404,
-            detail="No active account found for this phone number.",
-        )
+    user = await _active_user_by_phone(verified_phone, db)
 
     # Step 3 — generate reset token (same flow as email-based reset)
     raw_token = secrets.token_urlsafe(32)
@@ -406,7 +367,7 @@ async def reset_password(
         )
     )
     record = result.scalar_one_or_none()
-    if not record or record.expires_at < datetime.now(tz=timezone.utc):
+    if not record or _as_utc(record.expires_at) < datetime.now(tz=timezone.utc):
         raise HTTPException(status_code=400, detail="Invalid or expired reset token.")
 
     user = await db.get(User, record.user_id)
@@ -416,6 +377,10 @@ async def reset_password(
     user.hashed_password = hash_password(body.new_password)
     record.is_used = True
     record.used_at = datetime.now(tz=timezone.utc)
+    # Whoever knew the old password must not stay signed in.
+    await db.execute(
+        update(RefreshToken).where(RefreshToken.user_id == user.id).values(is_revoked=True)
+    )
     await db.flush()
 
 
@@ -812,6 +777,7 @@ async def list_members(
     query = select(User).where(
         User.tenant_id == current_user.tenant_id,
         User.role == UserRole.MEMBER,
+        User.deletion_requested_at.is_(None),
     )
     if is_active is not None:
         query = query.where(User.is_active == is_active)
@@ -843,6 +809,10 @@ async def update_me(
     db: Annotated[AsyncSession, Depends(get_db)],
     current_user: Annotated[User, Depends(get_current_user)],
 ) -> UserRead:
+    if payload.avatar_key and payload.avatar_key != current_user.avatar_key:
+        await assert_can_register_file(
+            db, current_user, payload.avatar_key, "avatar", current_user.tenant_id
+        )
     for field, value in payload.model_dump(exclude_none=True).items():
         # Lock phone if it was set during admin onboarding
         if field == "phone" and current_user.phone is not None:
@@ -851,3 +821,46 @@ async def update_me(
     await db.flush()
     await db.refresh(current_user)
     return UserRead.model_validate(current_user)
+
+
+@users_router.post(
+    "/me/devices", response_model=DeviceRead, summary="Receive push notifications on this device"
+)
+async def register_my_device(
+    payload: DeviceRegister,
+    db: Annotated[AsyncSession, Depends(get_db)],
+    current_user: Annotated[User, Depends(get_current_user)],
+) -> DeviceRead:
+    return DeviceRead.model_validate(await register_device(db, current_user, payload))
+
+
+@users_router.post(
+    "/me/deletion",
+    response_model=AccountDeletionResponse,
+    summary="Delete my account (members only)",
+)
+async def delete_my_account(
+    payload: AccountDeletionRequest,
+    db: Annotated[AsyncSession, Depends(get_db)],
+    current_user: Annotated[User, Depends(get_current_user)],
+) -> AccountDeletionResponse:
+    """Hides and signs out the member at once; personal data is erased 30 days later."""
+    if current_user.role != UserRole.MEMBER:
+        raise HTTPException(status_code=403, detail="Centre accounts are closed by the platform.")
+
+    if payload.password:
+        if not verify_password(payload.password, current_user.hashed_password):
+            raise HTTPException(status_code=400, detail="Password is incorrect.")
+    else:
+        from app.services.firebase import verify_phone_token
+
+        try:
+            phone = verify_phone_token(payload.phone_firebase_token, payload.phone)
+        except ValueError as exc:
+            raise HTTPException(status_code=422, detail=str(exc))
+        mobile = await db.scalar(select(Profile.mobile).where(Profile.user_id == current_user.id))
+        own_numbers = {current_user.phone, mobile} - {None}
+        if not own_numbers & set(_phone_variants(phone)):
+            raise HTTPException(status_code=400, detail="This is not your phone number.")
+
+    return AccountDeletionResponse(erase_after=await request_deletion(db, current_user))
