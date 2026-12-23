@@ -158,9 +158,10 @@ class RefreshRequest(BaseModel):
 
 
 class LogoutRequest(BaseModel):
-    """POST /auth/logout – revoke a refresh token."""
+    """POST /auth/logout – revoke a refresh token and stop push to this device."""
 
     refresh_token: str
+    device_token: str | None = Field(None, max_length=512)
 
 
 class LoginRequest(BaseModel):

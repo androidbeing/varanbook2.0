@@ -71,6 +71,27 @@ async def get_public_tenant(
     )
 
 
+class PlatformVersion(BaseModel):
+    min_version: str
+    store_url: str
+
+
+class AppConfig(BaseModel):
+    android: PlatformVersion
+    ios: PlatformVersion
+
+
+@router.get("/app-config", response_model=AppConfig, summary="Oldest app versions still supported")
+async def get_app_config() -> AppConfig:
+    s = get_settings()
+    return AppConfig(
+        android=PlatformVersion(
+            min_version=s.APP_MIN_VERSION_ANDROID, store_url=s.APP_STORE_URL_ANDROID
+        ),
+        ios=PlatformVersion(min_version=s.APP_MIN_VERSION_IOS, store_url=s.APP_STORE_URL_IOS),
+    )
+
+
 @router.post(
     "/register/{slug}",
     response_model=UserRead,
@@ -106,7 +127,7 @@ async def self_register(
                 phone_verified_at = datetime.now(tz=timezone.utc)
             except ValueError as exc:
                 raise HTTPException(status_code=422, detail=str(exc))
-        else:
+        elif settings.APP_ENV != "production":
             # Dev/staging: mark phone verified when OTP is disabled
             phone_verified_at = datetime.now(tz=timezone.utc)
 

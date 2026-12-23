@@ -137,7 +137,7 @@ async def test_admin_onboarding_by_super_admin(client: AsyncClient, db: AsyncSes
         headers=_auth_header(super_admin),
     )
     assert response.status_code == 201, response.text
-    assert response.json()["role"] == "admin"
+    assert response.json()["user"]["role"] == "admin"
 
 
 @pytest.mark.asyncio

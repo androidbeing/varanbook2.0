@@ -19,6 +19,7 @@ from app.models.partner_preference import PartnerPreference
 from app.models.profile import Profile
 from app.models.user import User, UserRole
 from app.schemas.partner_preference import PartnerPreferenceRead, PartnerPreferenceUpsert
+from app.services.profile_access import assert_reachable
 
 router = APIRouter(tags=["Partner Preferences"])
 
@@ -86,6 +87,7 @@ async def get_preferences(
     profile = await db.get(Profile, profile_id)
     if not profile or profile.tenant_id != current_user.tenant_id:
         raise HTTPException(status_code=404, detail="Profile not found.")
+    await assert_reachable(db, current_user, profile)
 
     result = await db.execute(
         select(PartnerPreference).where(PartnerPreference.profile_id == profile_id)

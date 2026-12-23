@@ -32,12 +32,25 @@ from app.auth.dependencies import get_current_user, require_admin
 from app.database import get_db
 from app.models.profile import Profile
 from app.models.tenant import Tenant
-from app.models.user import User
+from app.models.user import User, UserRole
 from app.schemas.profile import FileUploadRequest, FileUploadResponse
+from app.services.profile_access import (
+    assert_can_edit,
+    assert_can_register_file,
+    can_view_file,
+)
 from app.services.s3 import S3Service
 
 router = APIRouter(prefix="/files", tags=["File Upload"])
 _s3 = S3Service()
+
+
+def _upload_tenant_id(request: Request, user: User) -> uuid.UUID | None:
+    """The user's own centre; only a platform admin may choose one by header."""
+    if user.tenant_id:
+        return user.tenant_id
+    tenant: Tenant | None = request.state.tenant
+    return tenant.id if tenant else None
 
 
 class PresignedGetResponse(BaseModel):
@@ -69,14 +82,14 @@ async def get_presigned_url(
     - The caller must PUT the file to upload_url within the expiry window
       (default 3600 seconds).
     """
-    tenant: Tenant | None = request.state.tenant
-    if not tenant:
+    tenant_id = _upload_tenant_id(request, current_user)
+    if not tenant_id:
         raise HTTPException(status_code=400, detail="Tenant context required.")
 
     try:
         upload_url, object_key = _s3.generate_presigned_put(
             purpose=payload.upload_purpose,
-            tenant_id=str(tenant.id),
+            tenant_id=str(tenant_id),
             file_name=payload.file_name,
             content_type=payload.content_type,
         )
@@ -108,22 +121,18 @@ async def register_media(
     if not profile:
         raise HTTPException(status_code=404, detail="Profile not found.")
 
-    # Basic ownership check
-    if (
-        profile.user_id != current_user.id
-        and profile.tenant_id != current_user.tenant_id
-    ):
-        raise HTTPException(status_code=403, detail="Access denied.")
+    assert_can_edit(current_user, profile)
+    if purpose not in ("profile_photo", "horoscope"):
+        raise HTTPException(status_code=400, detail=f"Unknown purpose: {purpose}")
+    await assert_can_register_file(db, current_user, object_key, purpose, profile.tenant_id)
 
     if purpose == "profile_photo":
         # Append to array; initialise if None
         keys = list(profile.photo_keys or [])
         keys.append(object_key)
         profile.photo_keys = keys
-    elif purpose == "horoscope":
-        profile.horoscope_key = object_key
     else:
-        raise HTTPException(status_code=400, detail=f"Unknown purpose: {purpose}")
+        profile.horoscope_key = object_key
 
     await db.flush()
 
@@ -147,17 +156,18 @@ async def get_avatar_presigned_url(
     - purpose = "tenant_logo"  → for tenant branding logo (admin+ only)
     - purpose = "upi_qr"       → for tenant UPI QR code image (admin+ only)
     """
-    tenant: Tenant | None = request.state.tenant
+    tenant_id = _upload_tenant_id(request, current_user)
 
-    if payload.purpose in ("tenant_logo", "upi_qr") and not tenant:
-        raise HTTPException(status_code=400, detail="Tenant context required.")
-
-    tenant_id = str(tenant.id) if tenant else str(current_user.id)
+    if payload.purpose in ("tenant_logo", "upi_qr"):
+        if current_user.role == UserRole.MEMBER:
+            raise HTTPException(status_code=403, detail="Access denied.")
+        if not tenant_id:
+            raise HTTPException(status_code=400, detail="Tenant context required.")
 
     try:
         upload_url, object_key = _s3.generate_presigned_put(
             purpose=payload.purpose,
-            tenant_id=tenant_id,
+            tenant_id=str(tenant_id or current_user.id),
             file_name=payload.file_name,
             content_type=payload.content_type,
         )
@@ -181,6 +191,7 @@ async def register_avatar(
     After a successful S3 PUT, persist the avatar object_key on the current user.
     Replaces any previously stored avatar.
     """
+    await assert_can_register_file(db, current_user, object_key, "avatar", current_user.tenant_id)
     current_user.avatar_key = object_key
     await db.flush()
 
@@ -238,15 +249,18 @@ async def register_tenant_upi_qr(
 )
 async def get_presigned_view_url(
     key: str,
+    db: Annotated[AsyncSession, Depends(get_db)],
     current_user: Annotated[User, Depends(get_current_user)],
 ) -> PresignedGetResponse:
     """
     Returns a time-limited (15 min) HTTPS URL the browser can use to display
     a private S3 object (photo, avatar, horoscope, logo).
 
-    The caller must be authenticated; no further ownership check is performed
-    here so that admins can preview any member's files.
+    Members open their own files, their centre's branding, and photos or
+    horoscopes another member shares with them. Staff open files in their centre.
     """
+    if not await can_view_file(db, current_user, key):
+        raise HTTPException(status_code=404, detail="File not found.")
     try:
         url = _s3.generate_presigned_get(key, expiry=900)
     except RuntimeError as exc:
@@ -270,11 +284,7 @@ async def delete_photo(
     if not profile:
         raise HTTPException(status_code=404, detail="Profile not found.")
 
-    if (
-        profile.user_id != current_user.id
-        and profile.tenant_id != current_user.tenant_id
-    ):
-        raise HTTPException(status_code=403, detail="Access denied.")
+    assert_can_edit(current_user, profile)
 
     keys = list(profile.photo_keys or [])
     if object_key not in keys:

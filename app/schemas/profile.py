@@ -181,7 +181,7 @@ class ProfileRead(BaseModel):
     weight_kg: int | None
     complexion: str | None
     blood_group: str | None
-    marital_status: MaritalStatus
+    marital_status: MaritalStatus | None
     disabilities: str | None
     mobile: str | None
     whatsapp: str | None

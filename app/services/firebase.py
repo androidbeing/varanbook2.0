@@ -15,8 +15,9 @@ Configuration:
                                   Leave empty to use Application Default Credentials (ADC),
                                   which works automatically on GCP / Cloud Run.
 
-When FIREBASE_OTP_ENABLED=False (default, dev mode) all verification calls are
-no-ops so the app works without Firebase credentials locally.
+When FIREBASE_OTP_ENABLED=False, verification is skipped in development and
+staging so the app works without Firebase credentials. In production it is
+refused instead: a phone number is never trusted without a verified code.
 """
 
 from __future__ import annotations
@@ -84,6 +85,10 @@ def verify_phone_token(id_token: str, claimed_phone: str) -> str:
     s = get_settings()
 
     if not getattr(s, "FIREBASE_OTP_ENABLED", False):
+        if s.APP_ENV == "production":
+            # Never trust an unverified phone number on the live server.
+            logger.error("firebase_otp_disabled_in_production")
+            raise ValueError("Phone verification is not available right now.")
         # Dev / test mode — skip verification
         logger.debug("firebase_otp_disabled – skipping token verification")
         return claimed_phone

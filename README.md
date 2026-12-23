@@ -113,7 +113,7 @@ DATABASE_URL=postgresql+asyncpg://varanbook_admin:devpassword123@localhost:5432/
 
 # JWT
 ACCESS_TOKEN_EXPIRE_MINUTES=60
-REFRESH_TOKEN_EXPIRE_DAYS=7
+REFRESH_TOKEN_EXPIRE_DAYS=30
 
 # AWS (use LocalStack values for local dev)
 AWS_REGION=ap-south-1
