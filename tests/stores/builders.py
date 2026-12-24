@@ -2,10 +2,12 @@
 
 import uuid
 from datetime import UTC, datetime, timedelta
+from decimal import Decimal
 
 from sqlalchemy import func, select
 
 from app.database import Base
+from app.models.membership_plan import MembershipPlanTemplate, MemberSubscription
 from app.models.profile import Gender, Profile, ProfileStatus
 from app.models.safety import MemberBlock
 from app.models.shortlist import Shortlist, ShortlistStatus
@@ -98,4 +100,32 @@ async def add_interest(
         from_profile_id=sender.id,
         to_profile_id=recipient.id,
         status=status,
+    )
+
+
+async def add_plan(uow: UnitOfWork, **fields) -> MembershipPlanTemplate:
+    return await uow.plans(Scope.all_centres()).create_plan(
+        **{
+            "name": f"Plan {uuid.uuid4().hex[:6]}",
+            "duration_months": 3,
+            "base_price_inr": Decimal("999.50"),
+            **fields,
+        }
+    )
+
+
+async def add_membership(
+    uow: UnitOfWork, member: User, plan: MembershipPlanTemplate, **fields
+) -> MemberSubscription:
+    now = datetime.now(UTC)
+    return await uow.plans(Scope.centre(member.tenant_id)).create_membership(
+        **{
+            "user_id": member.id,
+            "tenant_id": member.tenant_id,
+            "plan_template_id": plan.id,
+            "price_paid_inr": plan.base_price_inr,
+            "starts_at": now,
+            "expires_at": now + timedelta(days=90),
+            **fields,
+        }
     )

@@ -75,6 +75,10 @@ def literal(value: Any) -> str:
     return "'" + value.replace("'", "''") + "'"
 
 
+def holds(text: str | None, part: str | None) -> bool:
+    return not part or part.casefold() in (text or "").casefold()
+
+
 class ZohoTable[Model: Base]:
     """
     Rows of one table as model objects.
@@ -102,6 +106,8 @@ class ZohoTable[Model: Base]:
         equals: dict[str, Any],
         *,
         excluding: dict[str, Collection] | None = None,
+        at_least: dict[str, Any] | None = None,
+        before: dict[str, Any] | None = None,
         order_by: str | None = None,
         newest_first: bool = False,
         offset: int = 0,
@@ -109,7 +115,7 @@ class ZohoTable[Model: Base]:
     ) -> list[Model]:
         """Return the matching rows, by the given field and then by age."""
         try:
-            where = self.where(equals, excluding)
+            where = self.where(equals, excluding, at_least, before)
         except (Unsearchable, NotStorable):
             return []  # no record can have such a value
         order = f"{order_by}, ROWID" if order_by else "ROWID"
@@ -120,11 +126,19 @@ class ZohoTable[Model: Base]:
         )
         return [self._load(row[self.name]) for row in rows]
 
-    async def select_all(self, equals: dict[str, Any]) -> list[Model]:
+    async def select_all(
+        self,
+        equals: dict[str, Any],
+        *,
+        at_least: dict[str, Any] | None = None,
+        before: dict[str, Any] | None = None,
+    ) -> list[Model]:
         """Return every matching row, however many there are, oldest first."""
         found: list[Model] = []
         while True:
-            page = await self.select(equals, offset=len(found))
+            page = await self.select(
+                equals, at_least=at_least, before=before, offset=len(found)
+            )
             found += page
             if len(page) < PAGE_LIMIT:
                 return found
@@ -208,18 +222,16 @@ class ZohoTable[Model: Base]:
         equals: dict[str, Any],
         excluding: dict[str, Collection] | None = None,
         at_least: dict[str, Any] | None = None,
+        before: dict[str, Any] | None = None,
     ) -> str:
         """Match every field. A list matches any of its values."""
-        excluding, at_least = excluding or {}, at_least or {}
-        if len(equals) + len(excluding) + len(at_least) > _CONDITION_LIMIT:
-            raise ValueError(f"Data Store allows {_CONDITION_LIMIT} conditions.")
         conditions = [
             f"{name} NOT IN ({self._list(name, unwanted)})"
-            for name, unwanted in excluding.items()
+            for name, unwanted in (excluding or {}).items()
         ]
-        conditions += [
-            f"{name} >= {self._list(name, [least])}" for name, least in at_least.items()
-        ]
+        for sign, limits in ((">=", at_least), ("<", before)):
+            for name, limit in (limits or {}).items():
+                conditions.append(f"{name} {sign} {self._list(name, [limit])}")
         for name, wanted in equals.items():
             if wanted is None:
                 conditions.append(f"{name} IS NULL")
@@ -227,6 +239,8 @@ class ZohoTable[Model: Base]:
                 conditions.append(f"{name} IN ({self._list(name, wanted)})")
             else:
                 conditions.append(f"{name} = {self._list(name, [wanted])}")
+        if len(conditions) > _CONDITION_LIMIT:
+            raise ValueError(f"Data Store allows {_CONDITION_LIMIT} conditions.")
         return " WHERE " + " AND ".join(conditions) if conditions else ""
 
     def _list(self, name: str, values: Collection) -> str:

@@ -34,7 +34,7 @@
 
 **Goal**: No AWS database needed. **Independent test**: the store suites on Data Store.
 
-- [ ] T011 [US2] Build plans, with prices in paise and `active_key`, in `app/stores/zoho/plans.py`
+- [x] T011 [US2] Build plans, with prices in paise and `active_key`, in `app/stores/zoho/plans.py`
 - [ ] T012 [P] [US2] Build files, safety and the activity log in `app/stores/zoho/`
 - [ ] T013 [US2] Start the server without `DATABASE_URL` when Data Store is chosen, in `app/config.py` and `app/database.py`
 - [ ] T014 [US2] Send the Catalyst settings instead of the AWS database settings in `scripts/deploy.ps1`, `scripts/_do_deploy.py` and `terraform/`

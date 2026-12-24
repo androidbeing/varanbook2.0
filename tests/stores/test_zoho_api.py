@@ -1,5 +1,7 @@
 """The API with its centres and accounts in Data Store."""
 
+import uuid
+
 import httpx
 import pytest
 
@@ -275,3 +277,56 @@ async def test_interests(client, on_zoho, admin, monkeypatch):
     assert (await anu_as_seen_by_ravi())["mobile"] == "+919876500001"
     assert (await client.delete(url, headers=ravi)).status_code == 204
     assert on_zoho.rows("shortlists") == []
+
+
+async def test_plans_and_memberships(client, on_zoho, admin):
+    plan = await client.post(
+        "/admin/plan-templates/",
+        json={"name": "Gold", "duration_months": 6, "base_price_inr": "1799.50"},
+        headers=admin,
+    )
+    assert plan.status_code == 201, plan.text
+    await client.post("/admin/tenants/", json=CENTRE, headers=admin)
+    centre_id = uuid.UUID(on_zoho.rows("tenants")[0]["id"])
+    accounts = ZohoUnitOfWork(stores.get_client()).accounts(stores.Scope.all_centres())
+    people = {
+        role: await accounts.create(
+            email=f"new-{role.value}@example.com",
+            hashed_password="unused",
+            full_name="Anu",
+            role=role,
+            tenant_id=centre_id,
+        )
+        for role in (UserRole.ADMIN, UserRole.MEMBER)
+    }
+    staff, member = (headers_for(person) for person in people.values())
+
+    body = {
+        "user_id": str(people[UserRole.MEMBER].id),
+        "plan_template_id": plan.json()["id"],
+    }
+    joined = await client.post("/subscriptions", json=body, headers=staff)
+    assert joined.status_code == 201, joined.text
+    assert joined.json()["price_paid_inr"] == "1799.50"
+    again = await client.post("/subscriptions", json=body, headers=staff)
+    assert again.status_code == 409
+    mine = await client.get("/subscriptions/me", headers=member)
+    assert mine.json()["plan_name"] == "Gold"
+    listed = await client.get("/subscriptions?search=ANU", headers=staff)
+    assert listed.json()["total"] == 1
+    url = f"/subscriptions/{joined.json()['id']}"
+    ended = await client.patch(url, json={"status": "cancelled"}, headers=staff)
+    assert ended.json()["status"] == "cancelled"
+    assert (await client.get("/subscriptions/me", headers=member)).json() is None
+
+
+async def test_the_server_starts_and_stops(app, on_zoho):
+    async with app.router.lifespan_context(app):
+        assert len(on_zoho.requests) == 1
+
+
+async def test_the_server_does_not_start_without_its_database(app, on_zoho):
+    on_zoho.answers = [httpx.Response(401) for _ in range(9)]
+    with pytest.raises(client_module.CatalystError):
+        async with app.router.lifespan_context(app):
+            pass

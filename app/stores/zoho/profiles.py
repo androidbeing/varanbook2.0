@@ -12,7 +12,7 @@ from app.models.user import User, UserRole
 from app.stores.base import Scope
 from app.stores.zoho.client import CatalystClient
 from app.stores.zoho.schema import encode
-from app.stores.zoho.table import UndoLog, ZohoTable
+from app.stores.zoho.table import UndoLog, ZohoTable, holds
 
 
 def copies_of(account: User) -> dict[str, str]:
@@ -21,10 +21,6 @@ def copies_of(account: User) -> dict[str, str]:
     if account.deletion_requested_at:
         state = "leaving"
     return {"member_name": account.full_name, "account_state": state}
-
-
-def _holds(text: str | None, part: str | None) -> bool:
-    return not part or part.casefold() in (text or "").casefold()
 
 
 class ZohoProfileStore:
@@ -145,7 +141,7 @@ class ZohoProfileStore:
             ids = [
                 row["id"]
                 for row in rows
-                if _holds(row["city"], city) and _holds(row["member_name"], search)
+                if holds(row["city"], city) and holds(row["member_name"], search)
             ]
             total, ids = len(ids), ids[start : start + page_size]
             profiles = (

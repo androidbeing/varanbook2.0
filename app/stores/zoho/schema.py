@@ -178,7 +178,7 @@ def decode(column: sa.Column, value: Any) -> Any:
         # "false" is text, which Python would treat as true.
         return str(value).lower() == "true"
     if isinstance(kind, sa.Numeric):
-        return Decimal(int(value)) / 100
+        return Decimal(int(value)).scaleb(-2)  # keeps both decimals
     if isinstance(kind, sa.Integer):
         return int(value)
     if isinstance(kind, sa.DateTime):

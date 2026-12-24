@@ -1,13 +1,10 @@
-"""What every version of InterestStore and PlanStore must do."""
+"""What every version of InterestStore must do."""
 
 import uuid
-from datetime import UTC, datetime, timedelta
-from decimal import Decimal
+from datetime import UTC, timedelta
 
 import pytest
-from sqlalchemy.exc import IntegrityError
 
-from app.models.membership_plan import MembershipPlanTemplate, MemberSubscription
 from app.models.shortlist import ShortlistStatus
 from app.models.user import UserRole
 from app.stores import NotUnique, Scope, UnitOfWork
@@ -17,7 +14,6 @@ from tests.stores.builders import (
     add_centre,
     add_interest,
     add_profile,
-    add_row,
 )
 
 pytestmark = pytest.mark.asyncio
@@ -143,42 +139,3 @@ async def test_pairs_have_both_people_even_if_closed(uow: UnitOfWork):
     names = (pair.from_profile.user.full_name, pair.to_profile.user.full_name)
     assert (names, total) == (("One", "Two"), 1)
     assert (await interests.page_pairs(status="rejected", page=1, page_size=9))[1] == 0
-
-
-async def test_active_membership(uow: UnitOfWork):
-    centre = await add_centre(uow)
-    member, other = await add_account(uow, centre), await add_account(uow, centre)
-    plan_id, now = uuid.uuid4(), datetime.now(UTC)
-    await add_row(
-        uow,
-        MembershipPlanTemplate,
-        id=plan_id,
-        name="Gold",
-        duration_months=3,
-        base_price_inr=Decimal("999.50"),
-        max_interests=7,
-    )
-
-    async def join(status: str) -> None:
-        await add_row(
-            uow,
-            MemberSubscription,
-            user_id=member.id,
-            tenant_id=centre.id,
-            plan_template_id=plan_id,
-            price_paid_inr=Decimal("999.50"),
-            starts_at=now,
-            expires_at=now + timedelta(days=90),
-            status=status,
-        )
-
-    await join("expired")
-    await join("active")
-    plans = uow.plans(Scope.centre(centre.id))
-    membership = await plans.find_active_membership(member)
-    assert membership.status.value == "active"
-    assert membership.starts_at.date() == now.date()
-    assert membership.plan_template.max_interests == 7
-    assert await plans.find_active_membership(other) is None
-    with pytest.raises((NotUnique, IntegrityError)):
-        await join("active")

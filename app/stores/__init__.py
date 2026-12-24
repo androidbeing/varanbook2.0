@@ -10,10 +10,11 @@ from contextlib import asynccontextmanager
 from typing import Annotated
 
 from fastapi import Depends
+from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.config import get_settings
-from app.database import AsyncSessionLocal, get_db
+from app.database import AsyncSessionLocal, engine, get_db
 from app.stores.base import (
     NotStorable,
     NotUnique,
@@ -33,6 +34,8 @@ __all__ = [
     "Scope",
     "Unavailable",
     "UnitOfWork",
+    "connect",
+    "disconnect",
     "get_uow",
     "open_uow",
 ]
@@ -56,6 +59,22 @@ async def get_uow(
             yield uow
     else:
         yield PostgresUnitOfWork(db)
+
+
+async def connect() -> None:
+    """Raise an error if the database cannot be reached."""
+    if _on_zoho():
+        await get_client().query("SELECT ROWID FROM tenants LIMIT 0, 1")
+        return
+    async with engine.connect() as connection:
+        await connection.execute(text("SELECT 1"))
+
+
+async def disconnect() -> None:
+    if _on_zoho():
+        await get_client().close()
+    else:
+        await engine.dispose()
 
 
 @asynccontextmanager
