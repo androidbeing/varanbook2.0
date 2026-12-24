@@ -12,15 +12,16 @@
 
 ## Phase 2: Foundational
 
-- [ ] T002 Sign in, refresh the access token, and retry when limited, in `app/stores/zoho/client.py`, tested without a connection
-- [ ] T003 Add the `DATA_BACKEND` setting in `app/config.py` and choose the stores in `app/stores/__init__.py`
-- [ ] T004 Create the tables from `data-model.md`, or check them if Zoho allows creation only in its console, in `scripts/catalyst/setup.py`
+- [x] T002 Sign in, refresh the access token, and retry when limited, in `app/stores/zoho/client.py`, tested without a connection
+- [x] T003 Add the `DATA_BACKEND` setting in `app/config.py` and choose the stores in `app/stores/__init__.py`
+- [ ] T004 Create and check the tables with `scripts/catalyst/setup.py` (written and tested offline; still to be run on Zoho)
+- [ ] T004a Settle what Zoho's documentation leaves open with `scripts/catalyst/probe.py` (written; still to be run on Zoho)
 
 ## Phase 3: User Story 1 - Know early that it is fast and safe (P1)
 
 **Goal**: Limits known before the rest is built. **Independent test**: `proof-report.md`.
 
-- [ ] T005 [US1] Build centres and accounts, with blank phone numbers allowed, in `app/stores/zoho/`, passing their suites
+- [ ] T005 [US1] Build centres and accounts in `app/stores/zoho/`, passing their suites (centres and creating an account are done; the rest follows 002 T008)
 - [ ] T006 [US1] Build profiles, with `browse_key`, and interests, with `pair_key`, in `app/stores/zoho/`, passing their suites
 - [ ] T007 [US1] Remove half-made records in `app/stores/zoho/repair.py`
 - [ ] T008 [US1] Fill the test project with invented members in `scripts/catalyst/seed_invented.py`, and measure 20 people browsing in `scripts/catalyst/load_test.py`

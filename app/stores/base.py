@@ -14,6 +14,17 @@ class NotUnique(Exception):
     """
 
 
+class NotStorable(ValueError):
+    """A value is too long, or has characters that the database cannot keep."""
+
+    def __init__(self, field: str, reason: str) -> None:
+        super().__init__(f"{field}: {reason}")
+
+
+class Unavailable(Exception):
+    """The database cannot answer now. Trying again later may work."""
+
+
 class OutsideScope(Exception):
     """The code asked for more than its scope allows. This is always a bug."""
 

@@ -12,7 +12,7 @@ then build the rest, then set up an empty live project. No data is moved.
 **Language/Version**: Python 3.12
 
 **Primary Dependencies**: Catalyst REST API through httpx, which is already installed. The Zoho Python
-SDK is compared at the start.
+SDK was compared and not used: it blocks while it waits, and it expects to run inside Catalyst.
 
 **Storage**: Catalyst Data Store, India data centre
 
@@ -20,8 +20,9 @@ SDK is compared at the start.
 
 **Performance Goals**: 95 of 100 browsing requests within 1 second
 
-**Constraints**: From Zoho's documentation, untested: five conditions and four joins per query, 30
-columns and 300 rows per read, no documented rollback, and 5,000 rows per table in development
+**Constraints**: From Zoho's documentation, untested: five conditions and four joins per query, 300
+rows per read, no rollback, no safe `+ 1`, and 5,000 rows per table in development. A change that
+fails is taken back step by step by the server, and the repair job covers a server that stops midway
 
 **Scale/Scope**: 15 tables, 3 of them in the proof
 
@@ -41,9 +42,11 @@ columns and 300 rows per read, no documented rollback, and 5,000 rows per table 
 ```text
 app/stores/zoho/
 ├── client.py                # sign-in, retries, errors
+├── schema.py                # tables and values, worked out from the models
+├── table.py                 # reading, writing and taking back changes
 ├── centres.py ...           # one file per store
 └── repair.py                # removes half-made records
-scripts/catalyst/{setup,seed_invented,load_test,backup,restore}.py
+scripts/catalyst/{setup,probe,seed_invented,load_test,backup,restore}.py
 specs/003-zoho-data-store/proof-report.md
 ```
 

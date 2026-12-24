@@ -1,0 +1,144 @@
+"""
+Check the things about Data Store that its documentation leaves open.
+
+It uses invented values in a table of its own, `zz_probe`, and removes its rows.
+Run it on the test project only:
+
+    python -m scripts.catalyst.probe
+"""
+
+import asyncio
+import sys
+import uuid
+
+from app.stores.base import NotUnique
+from app.stores.zoho.client import CatalystClient, CatalystError, get_client
+from app.stores.zoho.schema import Column
+from app.stores.zoho.table import literal
+from scripts.catalyst.setup import column_body
+
+TABLE = "zz_probe"
+COLUMNS = [
+    Column("label", "varchar", 100, mandatory=True, unique=True),
+    Column("maybe", "varchar", 100, unique=True),
+    Column("flag", "boolean"),
+    Column("moment", "datetime"),
+    Column("amount", "bigint"),
+    Column("note", "text"),
+]
+
+
+async def prepare(client: CatalystClient) -> None:
+    names = {t["table_name"] for t in await client.call("GET", "/table") or []}
+    if TABLE not in names:
+        table = await client.call(
+            "POST", "/table", json={"table_name": TABLE}, repeatable=False
+        )
+        await client.call(
+            "POST",
+            f"/table/{table['table_id']}/column",
+            json=[column_body(column) for column in COLUMNS],
+            repeatable=False,
+        )
+
+
+async def probe(client: CatalystClient) -> bool:
+    run = uuid.uuid4().hex[:8]
+    added: list[str] = []
+    results: list[bool] = []
+
+    def report(question: str, passed: bool, seen: object = "") -> None:
+        results.append(passed)
+        print(f"{'pass' if passed else 'FAIL'}  {question}  {seen}")
+
+    async def add(label: str, **values) -> dict:
+        [row] = await client.call(
+            "POST",
+            f"/table/{TABLE}/row",
+            json=[{"label": f"{run} {label}", **values}],
+            repeatable=False,
+        )
+        added.append(row["ROWID"])
+        return row
+
+    async def find(condition: str, rest: str = "") -> list[dict]:
+        rows = await client.query(f"SELECT * FROM {TABLE} WHERE {condition}{rest}")
+        return [row[TABLE] for row in rows]
+
+    try:
+        first = await add(
+            "O'Brien",
+            flag=False,
+            moment="2026-12-24 02:07:34",
+            amount=149900,
+            note="தமிழ்",
+        )
+        found = await find(f"label = {literal(f"{run} O'Brien")}")
+        report("A quote in a search is doubled", len(found) == 1)
+        row = found[0] if found else first
+        report("False is returned as text", row["flag"] == "false", repr(row["flag"]))
+        report(
+            "A date and time comes back unchanged",
+            str(row["moment"])[:19] == "2026-12-24 02:07:34",
+            repr(row["moment"]),
+        )
+        report("Paise are exact", int(row["amount"]) == 149900, repr(row["amount"]))
+        report("Tamil is kept", row["note"] == "தமிழ்")
+        hits = await find(f"label = {literal(f"{run} O'Brien")} AND flag = false")
+        report("A search on false works", len(hits) == 1)
+
+        try:
+            await add("O'Brien")
+            report("A repeated unique value is refused", False)
+        except NotUnique:
+            report("A repeated unique value is refused", True)
+        except CatalystError as exc:
+            report("A repeated unique value is refused", False, exc)
+
+        try:
+            await add("blank 1")
+            await add("blank 2")
+            report("Many rows may leave a unique field blank", True)
+        except (NotUnique, CatalystError) as exc:
+            report("Many rows may leave a unique field blank", False, repr(exc))
+
+        await client.call(
+            "PATCH",
+            f"/table/{TABLE}/row",
+            json=[{"ROWID": first["ROWID"], "note": None}],
+        )
+        [row] = await find(f"ROWID = {first['ROWID']}")
+        report("A field can be emptied", row["note"] is None, repr(row["note"]))
+
+        page = await find(
+            f"ROWID IN ({', '.join(added)})", " ORDER BY ROWID LIMIT 0, 1"
+        )
+        report(
+            "The first page starts at 0",
+            [r["ROWID"] for r in page] == [first["ROWID"]],
+        )
+        counted = await client.query(
+            f"SELECT flag, COUNT(ROWID) FROM {TABLE} GROUP BY flag"
+        )
+        report(
+            "Counts are named COUNT(ROWID)",
+            bool(counted) and "COUNT(ROWID)" in counted[0].get(TABLE, {}),
+            counted[:1],
+        )
+    finally:
+        for rowid in added:
+            await client.call("DELETE", f"/table/{TABLE}/row/{rowid}")
+    return all(results)
+
+
+async def main() -> int:
+    client = get_client()
+    try:
+        await prepare(client)
+        return 0 if await probe(client) else 1
+    finally:
+        await client.close()
+
+
+if __name__ == "__main__":
+    sys.exit(asyncio.run(main()))

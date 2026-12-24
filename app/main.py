@@ -39,6 +39,7 @@ from app.routers.public import self_reg_router
 from app.routers.safety import router as safety_router
 from app.routers.shortlist import router as shortlist_router
 from app.routers.users import auth_router, users_router
+from app.stores import NotStorable, Unavailable
 
 # ── Configure structured logging ───────────────────────────────────────────────
 structlog.configure(
@@ -246,6 +247,21 @@ def create_app() -> FastAPI:
         response.headers["X-Request-ID"] = request_id
         log.info("request_complete", status=response.status_code, elapsed_ms=elapsed_ms)
         return response
+
+    # ── Data layer errors ──────────────────────────────────────────────────────
+    @app.exception_handler(Unavailable)
+    async def unavailable_handler(request: Request, exc: Unavailable):
+        return JSONResponse(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            content={"detail": "The service is busy. Please try again in a moment."},
+        )
+
+    @app.exception_handler(NotStorable)
+    async def not_storable_handler(request: Request, exc: NotStorable):
+        return JSONResponse(
+            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+            content={"detail": str(exc)},
+        )
 
     # ── Global exception handler ───────────────────────────────────────────────
     @app.exception_handler(Exception)

@@ -1,0 +1,36 @@
+"""stores/zoho/unit_of_work.py – All stores on one Catalyst connection."""
+
+from collections.abc import AsyncGenerator
+from contextlib import asynccontextmanager
+
+from app.stores.base import Scope
+from app.stores.zoho.accounts import ZohoAccountStore
+from app.stores.zoho.centres import ZohoCentreStore
+from app.stores.zoho.client import CatalystClient
+from app.stores.zoho.table import UndoLog
+
+
+class ZohoUnitOfWork:
+    """Open it with `zoho_unit_of_work`, which takes the changes back on failure."""
+
+    def __init__(self, client: CatalystClient) -> None:
+        self._client = client
+        self._undo = UndoLog()
+
+    def centres(self, scope: Scope) -> ZohoCentreStore:
+        return ZohoCentreStore(self._client, scope, self._undo)
+
+    def accounts(self, scope: Scope) -> ZohoAccountStore:
+        return ZohoAccountStore(self._client, scope, self._undo)
+
+
+@asynccontextmanager
+async def zoho_unit_of_work(
+    client: CatalystClient,
+) -> AsyncGenerator[ZohoUnitOfWork, None]:
+    uow = ZohoUnitOfWork(client)
+    try:
+        yield uow
+    except BaseException:
+        await uow._undo.run()
+        raise

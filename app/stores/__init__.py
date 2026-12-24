@@ -12,26 +12,58 @@ from typing import Annotated
 from fastapi import Depends
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.config import get_settings
 from app.database import AsyncSessionLocal, get_db
-from app.stores.base import NotUnique, OutsideScope, Scope
+from app.stores.base import (
+    NotStorable,
+    NotUnique,
+    OutsideScope,
+    Scope,
+    Unavailable,
+)
 from app.stores.interfaces import UnitOfWork
 from app.stores.postgres.unit_of_work import PostgresUnitOfWork
+from app.stores.zoho.client import get_client
+from app.stores.zoho.unit_of_work import zoho_unit_of_work
 
-__all__ = ["NotUnique", "OutsideScope", "Scope", "UnitOfWork", "get_uow", "open_uow"]
+__all__ = [
+    "NotStorable",
+    "NotUnique",
+    "OutsideScope",
+    "Scope",
+    "Unavailable",
+    "UnitOfWork",
+    "get_uow",
+    "open_uow",
+]
 
 
-async def get_uow(db: Annotated[AsyncSession, Depends(get_db)]) -> UnitOfWork:
+def _on_zoho() -> bool:
+    return get_settings().DATA_BACKEND == "zoho"
+
+
+async def get_uow(
+    db: Annotated[AsyncSession, Depends(get_db)],
+) -> AsyncGenerator[UnitOfWork, None]:
     """
     Give a request its unit of work.
 
-    It shares the request's `get_db` session, so handlers whose calls have only
-    partly moved here still save everything together.
+    On SQL it shares the request's `get_db` session, so handlers whose calls have
+    only partly moved here still save everything together.
     """
-    return PostgresUnitOfWork(db)
+    if _on_zoho():
+        async with zoho_unit_of_work(get_client()) as uow:
+            yield uow
+    else:
+        yield PostgresUnitOfWork(db)
 
 
 @asynccontextmanager
 async def open_uow() -> AsyncGenerator[UnitOfWork, None]:
     """Open a unit of work outside a request."""
+    if _on_zoho():
+        async with zoho_unit_of_work(get_client()) as uow:
+            yield uow
+        return
     async with AsyncSessionLocal.begin() as session:
         yield PostgresUnitOfWork(session)
