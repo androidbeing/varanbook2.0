@@ -163,6 +163,9 @@ async def probe(client: CatalystClient) -> bool:
             [r["ROWID"] for r in ordered] == [added[1], added[0]],
         )
 
+        late = await find(f"{mine} AND moment >= '2026-12-24 02:07:34'")
+        later = await find(f"{mine} AND moment >= '2026-12-24 02:07:35'")
+        report("Moments can be compared", (len(late), len(later)) == (1, 0))
         both = f"ROWID IN ({', '.join(added[:2])})"
         latest = await find(both, " ORDER BY ROWID DESC LIMIT 0, 300")
         report("Newest first works", [r["ROWID"] for r in latest] == added[1::-1])

@@ -129,6 +129,17 @@ class ZohoTable[Model: Base]:
             if len(page) < PAGE_LIMIT:
                 return found
 
+    async def select_any(
+        self, column: str, values: Collection, **equals: Any
+    ) -> list[Model]:
+        """Return the rows with any of these values, however many there are."""
+        values = list(dict.fromkeys(values))
+        found: list[Model] = []
+        for start in range(0, len(values), PAGE_LIMIT):
+            some = values[start : start + PAGE_LIMIT]
+            found += await self.select_all({column: some, **equals})
+        return found
+
     async def select_containing(self, column: str, text: str) -> list[Model]:
         """
         Return rows whose long text holds the given part.
@@ -170,9 +181,10 @@ class ZohoTable[Model: Base]:
         self,
         equals: dict[str, Any],
         excluding: dict[str, Collection] | None = None,
+        at_least: dict[str, Any] | None = None,
     ) -> int:
         try:
-            where = self.where(equals, excluding)
+            where = self.where(equals, excluding, at_least)
         except (Unsearchable, NotStorable):
             return 0
         rows = await self._client.query(f"SELECT COUNT(ROWID) FROM {self.name}{where}")
@@ -195,14 +207,18 @@ class ZohoTable[Model: Base]:
         self,
         equals: dict[str, Any],
         excluding: dict[str, Collection] | None = None,
+        at_least: dict[str, Any] | None = None,
     ) -> str:
         """Match every field. A list matches any of its values."""
-        excluding = excluding or {}
-        if len(equals) + len(excluding) > _CONDITION_LIMIT:
+        excluding, at_least = excluding or {}, at_least or {}
+        if len(equals) + len(excluding) + len(at_least) > _CONDITION_LIMIT:
             raise ValueError(f"Data Store allows {_CONDITION_LIMIT} conditions.")
         conditions = [
             f"{name} NOT IN ({self._list(name, unwanted)})"
             for name, unwanted in excluding.items()
+        ]
+        conditions += [
+            f"{name} >= {self._list(name, [least])}" for name, least in at_least.items()
         ]
         for name, wanted in equals.items():
             if wanted is None:

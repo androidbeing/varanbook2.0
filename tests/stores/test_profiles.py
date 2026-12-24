@@ -1,4 +1,4 @@
-"""What every version of ProfileStore and InterestStore must do."""
+"""What every version of ProfileStore must do."""
 
 import uuid
 from datetime import UTC, date, datetime
@@ -9,7 +9,7 @@ from app.models.partner_preference import PartnerPreference
 from app.models.profile import Profile, ProfileStatus
 from app.models.refresh_token import RefreshToken
 from app.models.safety import MemberBlock, MemberReport
-from app.models.shortlist import Shortlist, ShortlistStatus
+from app.models.shortlist import Shortlist
 from app.models.user import User, UserRole
 from app.stores import NotUnique, Scope, UnitOfWork
 from tests.stores.builders import (
@@ -196,7 +196,7 @@ async def test_pages(uow: UnitOfWork):
         assert {i for page in seen for i in page} == ids
 
 
-# ── Preferences, interests and removal ────────────────────────────────────────
+# ── Preferences and removal ────────────────────────────────────────
 async def test_preference_is_created_once(uow: UnitOfWork):
     centre = await add_centre(uow)
     profile = await add_profile(uow, centre)
@@ -207,22 +207,6 @@ async def test_preference_is_created_once(uow: UnitOfWork):
     kept = await profiles.get_preference(profile)
     assert first.id == again.id == kept.id
     assert (kept.age_min, kept.castes) == (None, ["Iyer"])
-
-
-async def test_accepted_among(uow: UnitOfWork):
-    centre = await add_centre(uow)
-    me, sent, received, asked, stranger = [
-        await add_profile(uow, centre) for _ in range(5)
-    ]
-    await add_interest(uow, me, sent)
-    await add_interest(uow, received, me)
-    await add_interest(uow, me, asked, ShortlistStatus.SHORTLISTED)
-    await add_interest(uow, stranger, asked)
-    interests = uow.interests(Scope.all_centres())
-    everyone = [p.id for p in (sent, received, asked, stranger)]
-    assert await interests.accepted_among(me.id, everyone) == {sent.id, received.id}
-    assert await interests.accepted_among(me.id, [asked.id]) == set()
-    assert await interests.accepted_among(me.id, []) == set()
 
 
 async def test_deleting_an_account_removes_what_belongs_to_it(uow: UnitOfWork):

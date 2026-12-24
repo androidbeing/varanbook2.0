@@ -22,7 +22,7 @@
 **Goal**: Limits known before the rest is built. **Independent test**: `proof-report.md`.
 
 - [x] T005 [US1] Build centres and accounts in `app/stores/zoho/`, passing their suites
-- [ ] T006 [US1] Build profiles, with `browse_key`, and interests, with `pair_key`, in `app/stores/zoho/`, passing their suites (profiles are done; interests follow 002 T010)
+- [x] T006 [US1] Build profiles, with `browse_key`, and interests, with `pair_key`, in `app/stores/zoho/`, passing their suites
 - [ ] T007 [US1] Remove half-made records in `app/stores/zoho/repair.py`
 - [ ] T008 [US1] Fill the test project with invented members in `scripts/catalyst/seed_invented.py`, and measure 20 people browsing in `scripts/catalyst/load_test.py`
 - [ ] T009 [US1] Check what an outside sign-up can read

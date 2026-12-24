@@ -27,7 +27,7 @@
 - [x] T007 [US1] Move centres and communities to `app/stores/postgres/centres.py` from `app/routers/tenant.py`, `castes.py`, `public.py` and `app/middleware/tenant.py`
 - [x] T008 [US1] Move accounts, sessions and password resets to `app/stores/postgres/accounts.py` from `app/routers/users.py`, `public.py`, `notifications.py` and `app/auth/dependencies.py`
 - [x] T009 [US1] Move profiles and partner preferences to `app/stores/postgres/profiles.py` from `app/routers/profiles.py`, `partner_preference.py` and `app/services/profile_access.py`
-- [ ] T010 [US1] Move interests to `app/stores/postgres/interests.py` from `app/routers/shortlist.py`
+- [x] T010 [US1] Move interests to `app/stores/postgres/interests.py` from `app/routers/shortlist.py`
 - [ ] T011 [US1] Move plans and memberships, with the hourly and daily jobs, to `app/stores/postgres/plans.py` from `app/routers/membership_plans.py` and `app/main.py`
 - [ ] T012 [P] [US1] Move files to `app/stores/postgres/files.py` from `app/routers/files.py`
 - [ ] T013 [P] [US1] Move blocks, reports, devices and account deletion to `app/stores/postgres/safety.py` from `app/routers/safety.py`, `app/services/devices.py` and `account_deletion.py`
