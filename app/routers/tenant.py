@@ -82,6 +82,7 @@ async def create_tenant(
 
         try:
             from app.services.email import EmailService
+
             await EmailService.send_member_invite(
                 to_email=payload.admin_email,
                 temp_password=temp_password,
@@ -137,7 +138,9 @@ async def list_tenants(
         count_map = {}
 
     items = [
-        TenantRead.model_validate(t).model_copy(update={"active_members_count": count_map.get(t.id, 0)})
+        TenantRead.model_validate(t).model_copy(
+            update={"active_members_count": count_map.get(t.id, 0)}
+        )
         for t in tenant_objs
     ]
 

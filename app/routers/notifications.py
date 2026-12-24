@@ -47,7 +47,8 @@ async def enqueue_notification(
     # Tenant isolation: admin cannot message users in other tenants
     if target.tenant_id != current_user.tenant_id:
         raise HTTPException(
-            status_code=403, detail="Cannot send notifications to users in other tenants."
+            status_code=403,
+            detail="Cannot send notifications to users in other tenants.",
         )
 
     targets = await push_targets(db, [target])

@@ -47,6 +47,7 @@ class ShortlistList(BaseModel):
 
 class ProfileSummary(BaseModel):
     """Lightweight profile summary embedded in admin pair view."""
+
     id: uuid.UUID
     full_name: str | None = None
     gender: str | None = None
@@ -59,6 +60,7 @@ class ProfileSummary(BaseModel):
 
 class ShortlistPairRead(BaseModel):
     """Admin view of a shortlist pair with embedded profile summaries."""
+
     id: uuid.UUID
     from_profile: ProfileSummary
     to_profile: ProfileSummary

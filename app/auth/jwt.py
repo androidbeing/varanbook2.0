@@ -29,11 +29,11 @@ settings = get_settings()
 
 
 class TokenPayload(BaseModel):
-    sub: str          # user_id as string
-    tid: str | None   # tenant_id; None for SUPER_ADMIN
-    rol: str          # UserRole
-    typ: str          # "access" or "refresh"
-    jti: str          # unique token ID
+    sub: str  # user_id as string
+    tid: str | None  # tenant_id; None for SUPER_ADMIN
+    rol: str  # UserRole
+    typ: str  # "access" or "refresh"
+    jti: str  # unique token ID
     exp: int
     iat: int
 

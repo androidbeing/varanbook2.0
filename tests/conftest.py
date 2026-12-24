@@ -46,6 +46,7 @@ _TestSession = async_sessionmaker(
     bind=_test_engine, class_=AsyncSession, expire_on_commit=False
 )
 
+
 def _hash_password(plain: str) -> str:
     return _bcrypt_lib.hashpw(plain.encode(), _bcrypt_lib.gensalt(4)).decode()
 
@@ -168,16 +169,20 @@ async def make_user(
 @pytest_asyncio.fixture
 async def make_tenant_f(db: AsyncSession):
     """Fixture factory: call make_tenant_f(**kwargs) inside a test."""
+
     async def _inner(**kwargs) -> Tenant:
         return await make_tenant(db, **kwargs)
+
     return _inner
 
 
 @pytest_asyncio.fixture
 async def make_user_f(db: AsyncSession):
     """Fixture factory: call make_user_f(tenant, **kwargs) inside a test."""
+
     async def _inner(tenant: Tenant, **kwargs) -> User:
         return await make_user(db, tenant, **kwargs)
+
     return _inner
 
 
@@ -189,7 +194,10 @@ async def make_auth_user(db: AsyncSession):
       await make_auth_user(email="...", password="...")
     Creates a fresh tenant automatically.
     """
-    async def _inner(email: str, password: str, role: UserRole = UserRole.MEMBER) -> User:
+
+    async def _inner(
+        email: str, password: str, role: UserRole = UserRole.MEMBER
+    ) -> User:
         tenant = await make_tenant(db)
         user = User(
             id=uuid.uuid4(),
@@ -203,6 +211,7 @@ async def make_auth_user(db: AsyncSession):
         await db.flush()
         await db.refresh(user)
         return user
+
     return _inner
 
 
@@ -212,9 +221,13 @@ async def auth_headers(client: "AsyncClient"):
     Returns a helper that logs in and returns Bearer headers.
       headers = await auth_headers("user@ex.com", "Pass@1234")
     """
+
     async def _inner(email: str, password: str) -> dict:
-        resp = await client.post("/auth/login", json={"email": email, "password": password})
+        resp = await client.post(
+            "/auth/login", json={"email": email, "password": password}
+        )
         resp.raise_for_status()
         token = resp.json()["access_token"]
         return {"Authorization": f"Bearer {token}"}
+
     return _inner

@@ -65,7 +65,7 @@ class User(Base):
     tenant_id: Mapped[uuid.UUID | None] = mapped_column(
         UUID(as_uuid=True),
         ForeignKey("tenants.id", ondelete="CASCADE"),
-        nullable=True,          # NULL for SUPER_ADMINs
+        nullable=True,  # NULL for SUPER_ADMINs
         index=True,
     )
 
@@ -81,7 +81,9 @@ class User(Base):
 
     # ── Role / status ─────────────────────────────────────────────────────────
     role: Mapped[UserRole] = mapped_column(
-        Enum(UserRole, values_callable=lambda x: [e.value for e in x], create_type=False),
+        Enum(
+            UserRole, values_callable=lambda x: [e.value for e in x], create_type=False
+        ),
         nullable=False,
         default=UserRole.MEMBER,
     )
@@ -91,7 +93,8 @@ class User(Base):
         DateTime(timezone=True), nullable=True
     )
     phone_verified_at: Mapped[datetime | None] = mapped_column(
-        DateTime(timezone=True), nullable=True,
+        DateTime(timezone=True),
+        nullable=True,
         comment="Timestamp when the user's phone was verified via OTP",
     )
 
@@ -120,7 +123,8 @@ class User(Base):
         DateTime(timezone=True), nullable=True
     )
     erased_at: Mapped[datetime | None] = mapped_column(
-        DateTime(timezone=True), nullable=True,
+        DateTime(timezone=True),
+        nullable=True,
         comment="Personal details removed; row kept only for payment records",
     )
 

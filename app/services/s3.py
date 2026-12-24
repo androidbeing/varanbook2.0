@@ -42,9 +42,18 @@ _s3_client = boto3.client(
 class S3Service:
     """Handles S3 pre-signed URL generation and object key management."""
 
-    ALLOWED_PURPOSES: ClassVar[set[str]] = {"profile_photo", "horoscope", "avatar", "tenant_logo", "upi_qr"}
+    ALLOWED_PURPOSES: ClassVar[set[str]] = {
+        "profile_photo",
+        "horoscope",
+        "avatar",
+        "tenant_logo",
+        "upi_qr",
+    }
     ALLOWED_CONTENT_TYPES: ClassVar[set[str]] = {
-        "image/jpeg", "image/png", "image/webp", "image/heic",
+        "image/jpeg",
+        "image/png",
+        "image/webp",
+        "image/heic",
         "application/pdf",
     }
 

@@ -44,6 +44,7 @@ def _get_app():
         return None
 
     from app.config import get_settings
+
     s = get_settings()
 
     sa_json: str = getattr(s, "FIREBASE_SERVICE_ACCOUNT_JSON", "")
@@ -81,6 +82,7 @@ def verify_phone_token(id_token: str, claimed_phone: str) -> str:
         ValueError: if the token is invalid or the phone doesn't match.
     """
     from app.config import get_settings
+
     s = get_settings()
 
     if not getattr(s, "FIREBASE_OTP_ENABLED", False):
@@ -101,6 +103,7 @@ def verify_phone_token(id_token: str, claimed_phone: str) -> str:
 
     try:
         from firebase_admin import auth as fb_auth
+
         decoded = fb_auth.verify_id_token(id_token, app=app, check_revoked=True)
     except Exception as exc:
         logger.warning("firebase_token_invalid: %s", exc)

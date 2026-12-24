@@ -16,6 +16,7 @@ PriceINR = Annotated[Decimal, Field(gt=0, max_digits=10, decimal_places=2)]
 
 # ── Plan Template (SuperAdmin-managed) ────────────────────────────────────────
 
+
 class PlanTemplateCreate(BaseModel):
     """Payload for POST /admin/plan-templates (SuperAdmin only)."""
 
@@ -69,6 +70,7 @@ class PlanTemplateRead(BaseModel):
 
 # ── Tenant-effective plan view ─────────────────────────────────────────────────
 
+
 class TenantPlanRead(BaseModel):
     """
     Effective plan as seen by tenants.
@@ -94,10 +96,13 @@ class TenantPlanRead(BaseModel):
 
 # ── Tenant price override ─────────────────────────────────────────────────────
 
+
 class TenantPlanOverrideUpsert(BaseModel):
     """Payload for PUT /plans/{template_id}/price (tenant ADMIN only)."""
 
-    custom_price_inr: Annotated[Decimal, Field(ge=0, max_digits=10, decimal_places=2)] = Field(
+    custom_price_inr: Annotated[
+        Decimal, Field(ge=0, max_digits=10, decimal_places=2)
+    ] = Field(
         ...,
         description="Custom price for this plan in this tenant (0 means free).",
         examples=[899.00],
@@ -107,11 +112,14 @@ class TenantPlanOverrideUpsert(BaseModel):
 
 # ── Member Subscription ───────────────────────────────────────────────────────
 
+
 class SubscriptionCreate(BaseModel):
     """Payload for POST /subscriptions (tenant ADMIN assigns a plan to a member)."""
 
     user_id: uuid.UUID = Field(..., description="UUID of the member user to subscribe")
-    plan_template_id: uuid.UUID = Field(..., description="UUID of the plan template to assign")
+    plan_template_id: uuid.UUID = Field(
+        ..., description="UUID of the plan template to assign"
+    )
     starts_at: datetime | None = Field(
         None,
         description="Subscription start date/time (UTC). Defaults to now if omitted.",
@@ -145,6 +153,7 @@ class SubscriptionUpdate(BaseModel):
     """Payload for PATCH /subscriptions/{id} (cancel or update notes)."""
 
     status: Literal["cancelled"] | None = Field(
-        None, description="Only 'cancelled' is accepted; use POST /subscriptions to re-assign."
+        None,
+        description="Only 'cancelled' is accepted; use POST /subscriptions to re-assign.",
     )
     notes: str | None = Field(None, max_length=500)

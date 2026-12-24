@@ -33,9 +33,9 @@ _TENANT_FREE_PREFIXES = (
     "/docs",
     "/openapi.json",
     "/redoc",
-    "/auth",           # login / token refresh – tenant resolved from JWT later
+    "/auth",  # login / token refresh – tenant resolved from JWT later
     "/admin/tenants",  # super-admin tenant CRUD
-    "/public",         # public tenant info + self-registration
+    "/public",  # public tenant info + self-registration
 )
 
 
@@ -97,17 +97,13 @@ class TenantMiddleware(BaseHTTPMiddleware):
     async def _fetch_by_id(self, tenant_id: uuid.UUID) -> Tenant | None:
         async with AsyncSessionLocal() as session:
             result = await session.execute(
-                select(Tenant).where(
-                    Tenant.id == tenant_id, Tenant.is_active == True
-                )
+                select(Tenant).where(Tenant.id == tenant_id, Tenant.is_active == True)
             )
             return result.scalar_one_or_none()
 
     async def _fetch_by_slug(self, slug: str) -> Tenant | None:
         async with AsyncSessionLocal() as session:
             result = await session.execute(
-                select(Tenant).where(
-                    Tenant.slug == slug, Tenant.is_active == True
-                )
+                select(Tenant).where(Tenant.slug == slug, Tenant.is_active == True)
             )
             return result.scalar_one_or_none()

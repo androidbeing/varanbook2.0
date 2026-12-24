@@ -38,8 +38,10 @@ async def _get_profile_authorised(
     profile = await db.get(Profile, profile_id)
     if not profile or profile.tenant_id != current_user.tenant_id:
         raise HTTPException(status_code=404, detail="Profile not found.")
-    if write and profile.user_id != current_user.id and current_user.role not in (
-        UserRole.ADMIN, UserRole.SUPER_ADMIN
+    if (
+        write
+        and profile.user_id != current_user.id
+        and current_user.role not in (UserRole.ADMIN, UserRole.SUPER_ADMIN)
     ):
         raise HTTPException(status_code=403, detail="Not your profile.")
     return profile
@@ -66,7 +68,9 @@ async def upsert_preferences(
 
     data = body.model_dump()
     if pref is None:
-        pref = PartnerPreference(profile_id=profile_id, tenant_id=profile.tenant_id, **data)
+        pref = PartnerPreference(
+            profile_id=profile_id, tenant_id=profile.tenant_id, **data
+        )
         db.add(pref)
     else:
         for k, v in data.items():

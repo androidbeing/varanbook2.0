@@ -44,7 +44,9 @@ def _validate_slug(v: str) -> str:
 class TenantCreate(BaseModel):
     """Payload for POST /tenants – creates a new matrimonial centre."""
 
-    name: str = Field(..., min_length=2, max_length=200, examples=["Sharma Vivah Kendra"])
+    name: str = Field(
+        ..., min_length=2, max_length=200, examples=["Sharma Vivah Kendra"]
+    )
     slug: str = Field(..., description="URL-safe unique identifier")
     domain: str | None = Field(None, max_length=255, examples=["sharma.matrimony.in"])
     contact_email: EmailStr
@@ -58,16 +60,24 @@ class TenantCreate(BaseModel):
     )
 
     # Phase-2 fields
-    contact_person: str = Field(..., min_length=2, max_length=200, examples=["Ravi Sharma"])
+    contact_person: str = Field(
+        ..., min_length=2, max_length=200, examples=["Ravi Sharma"]
+    )
     contact_number: str = Field(..., examples=["+919876543210"])
     whatsapp_number: str | None = Field(None, examples=["+919876543210"])
     pin: str = Field(..., pattern=r"^\d{6}$", examples=["600001"])
-    upi_id: str | None = Field(None, pattern=r"^[\w.\-]+@[\w.\-]+$", examples=["sharma@upi"])
+    upi_id: str | None = Field(
+        None, pattern=r"^[\w.\-]+@[\w.\-]+$", examples=["sharma@upi"]
+    )
     upi_name: str | None = Field(None, max_length=200, examples=["Sharma Vivah Kendra"])
     payment_whatsapp: str | None = Field(None, examples=["+919876543210"])
     castes: list[str] = Field(default_factory=list, examples=[["Brahmin", "Iyer"]])
-    caste_locked: bool = Field(False, description="When True, members only see profiles of their own caste")
-    self_registration_enabled: bool = Field(False, description="When True, members can self-register via /join/<slug>")
+    caste_locked: bool = Field(
+        False, description="When True, members only see profiles of their own caste"
+    )
+    self_registration_enabled: bool = Field(
+        False, description="When True, members can self-register via /join/<slug>"
+    )
 
     # Optional: bootstrap the first admin user for this tenant in one step
     admin_email: EmailStr | None = Field(
@@ -210,7 +220,7 @@ class SelfRegisterRequest(BaseModel):
     phone_firebase_token: str | None = Field(
         None,
         description="Firebase ID token obtained after phone OTP verification. "
-                    "Required when phone is provided and FIREBASE_OTP_ENABLED=true.",
+        "Required when phone is provided and FIREBASE_OTP_ENABLED=true.",
     )
 
     @model_validator(mode="after")

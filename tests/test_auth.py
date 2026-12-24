@@ -88,9 +88,7 @@ async def test_logout_revokes_refresh_token(client: AsyncClient, make_auth_user)
 @pytest.mark.asyncio
 async def test_forgot_password_always_204(client: AsyncClient):
     """Must return 204 regardless of whether the email exists (no user enumeration)."""
-    resp = await client.post(
-        "/auth/forgot-password", json={"email": "ghost@test.com"}
-    )
+    resp = await client.post("/auth/forgot-password", json={"email": "ghost@test.com"})
     assert resp.status_code == 204
 
 
@@ -128,7 +126,9 @@ async def test_change_password(client: AsyncClient, make_auth_user, auth_headers
 
 
 @pytest.mark.asyncio
-async def test_change_password_wrong_current(client: AsyncClient, make_auth_user, auth_headers):
+async def test_change_password_wrong_current(
+    client: AsyncClient, make_auth_user, auth_headers
+):
     await make_auth_user(email="chpwd2@test.com", password="OldPass@1234")
     headers = await auth_headers("chpwd2@test.com", "OldPass@1234")
     resp = await client.post(

@@ -1,4 +1,5 @@
 """models/__init__.py – Re-export all ORM models for Alembic autogenerate."""
+
 from app.models.audit_log import AuditLog  # noqa: F401
 from app.models.file_record import FileRecord, ScanStatus  # noqa: F401
 from app.models.membership_plan import (  # noqa: F401

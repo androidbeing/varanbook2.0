@@ -19,7 +19,7 @@ class Settings(BaseSettings):
     SECRET_KEY: str  # must be set in env; no default for security
 
     # ── Database ──────────────────────────────────────────────────────────────
-    DATABASE_URL: PostgresDsn          # e.g. postgresql+asyncpg://user:pass@host/db
+    DATABASE_URL: PostgresDsn  # e.g. postgresql+asyncpg://user:pass@host/db
     DATABASE_POOL_SIZE: int = 10
     DATABASE_MAX_OVERFLOW: int = 20
 

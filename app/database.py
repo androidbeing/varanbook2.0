@@ -30,7 +30,7 @@ engine = create_async_engine(
     str(settings.DATABASE_URL),
     pool_size=settings.DATABASE_POOL_SIZE,
     max_overflow=settings.DATABASE_MAX_OVERFLOW,
-    echo=settings.DEBUG,           # logs SQL when DEBUG=True
+    echo=settings.DEBUG,  # logs SQL when DEBUG=True
     future=True,
 )
 
@@ -38,7 +38,7 @@ engine = create_async_engine(
 AsyncSessionLocal = async_sessionmaker(
     bind=engine,
     class_=AsyncSession,
-    expire_on_commit=False,        # don't invalidate objects after commit
+    expire_on_commit=False,  # don't invalidate objects after commit
     autoflush=False,
 )
 

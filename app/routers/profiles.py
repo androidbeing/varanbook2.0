@@ -38,7 +38,15 @@ router = APIRouter(prefix="/profiles", tags=["Matrimonial Profiles"])
 
 
 # Accepted by the schema for backward compatibility but not stored.
-_ORPHAN_FIELDS = {"annual_income_inr", "siblings", "nakshatra", "occupation", "education", "about_me", "display_name"}
+_ORPHAN_FIELDS = {
+    "annual_income_inr",
+    "siblings",
+    "nakshatra",
+    "occupation",
+    "education",
+    "about_me",
+    "display_name",
+}
 
 
 def _apply_update(profile: Profile, payload: ProfileUpdate, editor: User) -> None:
@@ -106,13 +114,15 @@ async def create_profile(
     profile = Profile(
         user_id=current_user.id,
         tenant_id=current_user.tenant_id,
-        status=ProfileStatus.ACTIVE,   # member self-service profiles are active immediately
+        status=ProfileStatus.ACTIVE,  # member self-service profiles are active immediately
         **{k: v for k, v in payload.model_dump().items() if k not in _ORPHAN_FIELDS},
     )
     db.add(profile)
     await db.flush()
     result_c = await db.execute(
-        select(Profile).where(Profile.id == profile.id).options(selectinload(Profile.user))
+        select(Profile)
+        .where(Profile.id == profile.id)
+        .options(selectinload(Profile.user))
     )
     return full_read(result_c.scalar_one())
 
@@ -195,8 +205,13 @@ async def list_profiles(
     # Short-circuit: member has no caste in a caste-locked tenant
     if caste_locked_empty:
         return {
-            "items": [], "total": 0, "page": page, "size": size, "pages": 1,
-            "caste_locked": True, "caste_missing": True,
+            "items": [],
+            "total": 0,
+            "page": page,
+            "size": size,
+            "pages": 1,
+            "caste_locked": True,
+            "caste_missing": True,
         }
 
     total_result = await db.execute(select(func.count()).select_from(query.subquery()))
@@ -224,7 +239,8 @@ async def get_my_profile(
     current_user: Annotated[User, Depends(get_current_user)],
 ) -> ProfileRead:
     result = await db.execute(
-        select(Profile).where(Profile.user_id == current_user.id)
+        select(Profile)
+        .where(Profile.user_id == current_user.id)
         .options(selectinload(Profile.user))
     )
     profile = result.scalar_one_or_none()
@@ -244,12 +260,12 @@ async def update_my_profile(
     current_user: Annotated[User, Depends(get_current_user)],
 ) -> ProfileRead:
     """Members use this to update their own profile. No profile UUID needed."""
-    result = await db.execute(
-        select(Profile).where(Profile.user_id == current_user.id)
-    )
+    result = await db.execute(select(Profile).where(Profile.user_id == current_user.id))
     profile = result.scalar_one_or_none()
     if not profile:
-        raise HTTPException(status_code=404, detail="Profile not found. Create one first.")
+        raise HTTPException(
+            status_code=404, detail="Profile not found. Create one first."
+        )
 
     _apply_update(profile, payload, current_user)
 
@@ -259,7 +275,9 @@ async def update_my_profile(
 
     await db.flush()
     result2 = await db.execute(
-        select(Profile).where(Profile.id == profile.id).options(selectinload(Profile.user))
+        select(Profile)
+        .where(Profile.id == profile.id)
+        .options(selectinload(Profile.user))
     )
     return full_read(result2.scalar_one())
 
@@ -275,7 +293,9 @@ async def get_profile(
     current_user: Annotated[User, Depends(get_current_user)],
 ) -> ProfileRead:
     result = await db.execute(
-        select(Profile).where(Profile.id == profile_id).options(selectinload(Profile.user))
+        select(Profile)
+        .where(Profile.id == profile_id)
+        .options(selectinload(Profile.user))
     )
     profile = result.scalar_one_or_none()
     if not profile:
@@ -334,7 +354,11 @@ async def update_profile_status(
     current_user: Annotated[User, Depends(require_admin)],
 ) -> ProfileRead:
     """Allow tenant admins to activate, suspend, or mark a member's profile as matched."""
-    if payload.status not in (ProfileStatus.ACTIVE, ProfileStatus.SUSPENDED, ProfileStatus.MATCHED):
+    if payload.status not in (
+        ProfileStatus.ACTIVE,
+        ProfileStatus.SUSPENDED,
+        ProfileStatus.MATCHED,
+    ):
         raise HTTPException(
             status_code=400,
             detail="Only 'active', 'suspended', or 'matched' are allowed.",
@@ -347,7 +371,9 @@ async def update_profile_status(
     profile.status = payload.status
     await db.flush()
     result = await db.execute(
-        select(Profile).where(Profile.id == profile.id).options(selectinload(Profile.user))
+        select(Profile)
+        .where(Profile.id == profile.id)
+        .options(selectinload(Profile.user))
     )
     return full_read(result.scalar_one())
 
@@ -371,7 +397,9 @@ async def update_profile(
 
     await db.flush()
     result_u = await db.execute(
-        select(Profile).where(Profile.id == profile.id).options(selectinload(Profile.user))
+        select(Profile)
+        .where(Profile.id == profile.id)
+        .options(selectinload(Profile.user))
     )
     return full_read(result_u.scalar_one())
 

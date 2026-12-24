@@ -39,9 +39,7 @@ def _hash_password(plain: str) -> str:
     return _bcrypt.hashpw(plain.encode(), _bcrypt.gensalt(12)).decode()
 
 
-async def _get_tenant_by_slug(
-    slug: str, db: AsyncSession
-) -> Tenant:
+async def _get_tenant_by_slug(slug: str, db: AsyncSession) -> Tenant:
     """Fetch an active tenant by slug or raise 404."""
     result = await db.execute(
         select(Tenant).where(Tenant.slug == slug.lower(), Tenant.is_active.is_(True))
@@ -81,14 +79,20 @@ class AppConfig(BaseModel):
     ios: PlatformVersion
 
 
-@router.get("/app-config", response_model=AppConfig, summary="Oldest app versions still supported")
+@router.get(
+    "/app-config",
+    response_model=AppConfig,
+    summary="Oldest app versions still supported",
+)
 async def get_app_config() -> AppConfig:
     s = get_settings()
     return AppConfig(
         android=PlatformVersion(
             min_version=s.APP_MIN_VERSION_ANDROID, store_url=s.APP_STORE_URL_ANDROID
         ),
-        ios=PlatformVersion(min_version=s.APP_MIN_VERSION_IOS, store_url=s.APP_STORE_URL_IOS),
+        ios=PlatformVersion(
+            min_version=s.APP_MIN_VERSION_IOS, store_url=s.APP_STORE_URL_IOS
+        ),
     )
 
 
@@ -123,6 +127,7 @@ async def self_register(
                 )
             try:
                 from app.services.firebase import verify_phone_token
+
                 verify_phone_token(payload.phone_firebase_token, payload.phone)
                 phone_verified_at = datetime.now(tz=UTC)
             except ValueError as exc:
@@ -147,7 +152,9 @@ async def self_register(
         await db.flush()
     except IntegrityError:
         await db.rollback()
-        raise HTTPException(status_code=409, detail="Email or phone already registered.")
+        raise HTTPException(
+            status_code=409, detail="Email or phone already registered."
+        )
 
     await db.refresh(user)
 
@@ -171,6 +178,7 @@ async def self_register(
 # ────────────────────────────────────────────────────────────────────────────────
 # ADMIN: Toggle self-registration for own tenant
 # ────────────────────────────────────────────────────────────────────────────────
+
 
 class SelfRegistrationStatus(BaseModel):
     enabled: bool

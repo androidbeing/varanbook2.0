@@ -96,7 +96,7 @@ class Star(str, enum.Enum):
 
 class Dhosam(str, enum.Enum):
     NONE = "none"
-    CHEVVAI = "chevvai"         # Mangal dosha
+    CHEVVAI = "chevvai"  # Mangal dosha
     RAHU = "rahu"
     KETHU = "kethu"
     SHANI = "shani"
@@ -111,7 +111,7 @@ class Qualification(str, enum.Enum):
     BACHELOR = "bachelor"
     MASTER = "master"
     DOCTORATE = "doctorate"
-    PROFESSIONAL = "professional"   # CA, CS, ICWA, etc.
+    PROFESSIONAL = "professional"  # CA, CS, ICWA, etc.
     OTHER = "other"
 
 
@@ -154,7 +154,10 @@ class Profile(Base):
     )
 
     # ── Personal ──────────────────────────────────────────────────────────────
-    gender: Mapped[Gender | None] = mapped_column(Enum(Gender, values_callable=lambda x: [e.value for e in x], create_type=False), nullable=True)
+    gender: Mapped[Gender | None] = mapped_column(
+        Enum(Gender, values_callable=lambda x: [e.value for e in x], create_type=False),
+        nullable=True,
+    )
     date_of_birth: Mapped[date | None] = mapped_column(Date, nullable=True)
     # time_of_birth in 24h format HH:MM
     time_of_birth: Mapped[time | None] = mapped_column(Time, nullable=True)
@@ -165,7 +168,12 @@ class Profile(Base):
     complexion: Mapped[str | None] = mapped_column(String(50), nullable=True)
     blood_group: Mapped[str | None] = mapped_column(String(10), nullable=True)
     marital_status: Mapped[MaritalStatus] = mapped_column(
-        Enum(MaritalStatus, values_callable=lambda x: [e.value for e in x], create_type=False), default=MaritalStatus.NEVER_MARRIED
+        Enum(
+            MaritalStatus,
+            values_callable=lambda x: [e.value for e in x],
+            create_type=False,
+        ),
+        default=MaritalStatus.NEVER_MARRIED,
     )
     disabilities: Mapped[str | None] = mapped_column(Text, nullable=True)
 
@@ -181,12 +189,16 @@ class Profile(Base):
     # Stored as VARCHAR; Pydantic enum validates allowed values at API layer.
     rashi: Mapped[Rashi | None] = mapped_column(String(50), nullable=True)
     star: Mapped[Star | None] = mapped_column(String(50), nullable=True)
-    dhosam: Mapped[Dhosam | None] = mapped_column(String(50), nullable=True, comment="Astrological dosha/dhosam")
+    dhosam: Mapped[Dhosam | None] = mapped_column(
+        String(50), nullable=True, comment="Astrological dosha/dhosam"
+    )
     manglik: Mapped[bool | None] = mapped_column(Boolean, nullable=True)
 
     # ── Professional ─────────────────────────────────────────────────────────
     # Stored as VARCHAR; Pydantic enum validates allowed values at API layer.
-    qualification: Mapped[Qualification | None] = mapped_column(String(50), nullable=True)
+    qualification: Mapped[Qualification | None] = mapped_column(
+        String(50), nullable=True
+    )
     profession: Mapped[str | None] = mapped_column(String(200), nullable=True)
     working_at: Mapped[str | None] = mapped_column(
         String(200), nullable=True, comment="Employer / organisation name"
@@ -204,7 +216,9 @@ class Profile(Base):
     mother_name: Mapped[str | None] = mapped_column(String(200), nullable=True)
     mother_occupation: Mapped[str | None] = mapped_column(String(200), nullable=True)
     siblings_details: Mapped[str | None] = mapped_column(
-        Text, nullable=True, comment="Free-text sibling info (count, married status, etc.)"
+        Text,
+        nullable=True,
+        comment="Free-text sibling info (count, married status, etc.)",
     )
 
     # ── Contact ───────────────────────────────────────────────────────────────
@@ -232,7 +246,12 @@ class Profile(Base):
 
     # ── Status ────────────────────────────────────────────────────────────────
     status: Mapped[ProfileStatus] = mapped_column(
-        Enum(ProfileStatus, values_callable=lambda x: [e.value for e in x], create_type=False), default=ProfileStatus.ACTIVE
+        Enum(
+            ProfileStatus,
+            values_callable=lambda x: [e.value for e in x],
+            create_type=False,
+        ),
+        default=ProfileStatus.ACTIVE,
     )
 
     # ── Audit ─────────────────────────────────────────────────────────────────
@@ -246,16 +265,22 @@ class Profile(Base):
     # ── Relationships ─────────────────────────────────────────────────────────
     user: Mapped["User"] = relationship("User", back_populates="profile")  # noqa: F821
     partner_preference: Mapped["PartnerPreference | None"] = relationship(  # noqa: F821
-        "PartnerPreference", back_populates="profile",
-        uselist=False, cascade="all, delete-orphan",
+        "PartnerPreference",
+        back_populates="profile",
+        uselist=False,
+        cascade="all, delete-orphan",
     )
     shortlists_sent: Mapped[list["Shortlist"]] = relationship(  # noqa: F821
-        "Shortlist", foreign_keys="Shortlist.from_profile_id",
-        back_populates="from_profile", cascade="all, delete-orphan",
+        "Shortlist",
+        foreign_keys="Shortlist.from_profile_id",
+        back_populates="from_profile",
+        cascade="all, delete-orphan",
     )
     shortlists_received: Mapped[list["Shortlist"]] = relationship(  # noqa: F821
-        "Shortlist", foreign_keys="Shortlist.to_profile_id",
-        back_populates="to_profile", passive_deletes=True,
+        "Shortlist",
+        foreign_keys="Shortlist.to_profile_id",
+        back_populates="to_profile",
+        passive_deletes=True,
     )
 
     def __repr__(self) -> str:
