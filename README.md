@@ -250,7 +250,22 @@ pytest -v
 
 # Run a specific test file
 pytest tests/test_users.py
+
+# Run on PostgreSQL. Use an empty database: the tests drop their tables at the end.
+$env:TEST_DATABASE_URL = "postgresql+asyncpg://user:password@localhost:5432/test_db"
+pytest
 ```
+
+### Automatic checks
+
+Every pull request runs the style check, the full database upgrade, the tests on SQLite and
+PostgreSQL, and the website build. If you change a model, add a migration: `alembic check` fails
+when the two differ.
+
+**Merging does not change the live API or varanbook.in.** Those releases are started by hand with
+`scripts\deploy.ps1`. Vercel does update its own copy of the website on every merge to `main`.
+
+Planned work and its order are in [specs/README.md](specs/README.md).
 
 ---
 
@@ -357,6 +372,15 @@ Use after changing files under `frontend/src/` with no backend changes:
 ```powershell
 .\scripts\deploy.ps1 -SkipBackend
 ```
+
+---
+
+### Phone Sign-in Settings (required in production)
+
+The API accepts phone codes in production only when Firebase can verify them. Set
+`firebase_otp_enabled` and `firebase_service_account_file` in `terraform/terraform.tfvars`.
+`scripts\deploy.ps1` stops before changing anything if either is missing. Keep the key file outside
+the repository.
 
 ---
 

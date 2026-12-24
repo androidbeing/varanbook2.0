@@ -182,6 +182,7 @@ def upgrade() -> None:
     )
 
     # ── 5. Seed default plan templates ───────────────────────────────────────
+    # max_interests is added and filled in by migration 010.
     now = datetime.now(timezone.utc).replace(tzinfo=None)  # naive UTC for pg
     plan_templates_table = sa.table(
         "membership_plan_templates",
@@ -192,7 +193,6 @@ def upgrade() -> None:
         sa.column("base_price_inr", sa.Numeric(10, 2)),
         sa.column("description", sa.Text),
         sa.column("features", postgresql.JSONB),
-        sa.column("max_interests", sa.Integer),
         sa.column("is_active", sa.Boolean),
         sa.column("sort_order", sa.Integer),
         sa.column("created_at", sa.DateTime),
@@ -217,7 +217,6 @@ def upgrade() -> None:
                     "Email match alerts",
                     "Basic profile visibility",
                 ],
-                "max_interests": 10,
                 "is_active": True,
                 "sort_order": 1,
                 "created_at": now,
@@ -240,7 +239,6 @@ def upgrade() -> None:
                     "Enhanced profile badge",
                     "Horoscope matching access",
                 ],
-                "max_interests": 30,
                 "is_active": True,
                 "sort_order": 2,
                 "created_at": now,
@@ -265,7 +263,6 @@ def upgrade() -> None:
                     "Contact details access",
                     "Dedicated relationship manager",
                 ],
-                "max_interests": None,
                 "is_active": True,
                 "sort_order": 3,
                 "created_at": now,

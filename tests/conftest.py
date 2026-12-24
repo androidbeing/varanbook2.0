@@ -3,57 +3,69 @@ tests/conftest.py – Shared pytest fixtures for the test suite.
 
 Architecture:
   - SQLite in-memory DB (via aiosqlite) for fast, isolated tests.
+    Set TEST_DATABASE_URL to an empty PostgreSQL database to run there instead.
   - FastAPI TestClient wrapping an async test app.
   - Each test gets a fresh DB transaction that is rolled back after.
   - Factory helpers for creating tenants and users.
 """
 
-import asyncio
+import os
 import uuid
-from typing import AsyncGenerator, Generator
+from collections.abc import AsyncGenerator
 
+import bcrypt as _bcrypt_lib
 import pytest
 import pytest_asyncio
 from fastapi import FastAPI
 from httpx import ASGITransport, AsyncClient
-import bcrypt as _bcrypt_lib
+from sqlalchemy import JSON, inspect
+from sqlalchemy.dialects.postgresql import ARRAY, JSONB
 from sqlalchemy.ext.asyncio import (
     AsyncSession,
     async_sessionmaker,
     create_async_engine,
 )
-
-from sqlalchemy import JSON
-from sqlalchemy.dialects.postgresql import ARRAY, JSONB
+from sqlalchemy.pool import NullPool
 
 from app.database import Base, get_db
 from app.main import create_app
+from app.middleware.audit import AuditMiddleware
 from app.models.tenant import Tenant
 from app.models.user import User, UserRole
 
-# ── Test DB – SQLite in-memory ─────────────────────────────────────────────────
-TEST_DATABASE_URL = "sqlite+aiosqlite:///:memory:"
+# ── Test DB – SQLite in-memory unless TEST_DATABASE_URL is set ─────────────────
+TEST_DATABASE_URL = os.getenv("TEST_DATABASE_URL", "sqlite+aiosqlite:///:memory:")
+_ON_SQLITE = TEST_DATABASE_URL.startswith("sqlite")
 
-_test_engine = create_async_engine(TEST_DATABASE_URL, echo=False)
+# Each test has its own event loop, and an asyncpg connection cannot move between
+# loops, so PostgreSQL connections are not pooled.
+_test_engine = create_async_engine(
+    TEST_DATABASE_URL, echo=False, **({} if _ON_SQLITE else {"poolclass": NullPool})
+)
 _TestSession = async_sessionmaker(
     bind=_test_engine, class_=AsyncSession, expire_on_commit=False
 )
+
 
 def _hash_password(plain: str) -> str:
     return _bcrypt_lib.hashpw(plain.encode(), _bcrypt_lib.gensalt(4)).decode()
 
 
-def _replace_array_with_json(conn) -> None:
+def _create_tables(conn) -> None:
     """
-    SQLite does not support PostgreSQL's ARRAY or JSONB types.
-    Replace every ARRAY/JSONB column in the metadata with JSON before create_all,
-    so the in-memory test DB can create the tables without errors.
-    Array/JSONB values will be stored/retrieved as JSON, which is fine for tests.
+    Create every table from the models.
+
+    SQLite does not support PostgreSQL's ARRAY or JSONB types, so there those
+    columns are stored as JSON, which is fine for tests.
     """
-    for table in Base.metadata.tables.values():
-        for column in table.columns:
-            if isinstance(column.type, (ARRAY, JSONB)):
-                column.type = JSON()
+    if inspect(conn).get_table_names():
+        # The tables are dropped at the end, so never touch a database in use.
+        pytest.exit("TEST_DATABASE_URL must point to an empty database.", returncode=2)
+    if _ON_SQLITE:
+        for table in Base.metadata.tables.values():
+            for column in table.columns:
+                if isinstance(column.type, (ARRAY, JSONB)):
+                    column.type = JSON()
     Base.metadata.create_all(conn)
 
 
@@ -61,10 +73,12 @@ def _replace_array_with_json(conn) -> None:
 @pytest_asyncio.fixture(scope="session", autouse=True)
 async def create_test_tables():
     async with _test_engine.begin() as conn:
-        await conn.run_sync(_replace_array_with_json)
+        await conn.run_sync(_create_tables)
     yield
     async with _test_engine.begin() as conn:
         await conn.run_sync(Base.metadata.drop_all)
+    # Otherwise the SQLite worker thread keeps the test process alive.
+    await _test_engine.dispose()
 
 
 # ── Per-test DB session (rolled back after each test) ─────────────────────────
@@ -81,8 +95,15 @@ async def db() -> AsyncGenerator[AsyncSession, None]:
 
 # ── FastAPI app with overridden DB dependency ──────────────────────────────────
 @pytest.fixture
-def app(db: AsyncSession) -> FastAPI:
+def app(db: AsyncSession, monkeypatch: pytest.MonkeyPatch) -> FastAPI:
     """Return a FastAPI app instance with the real DB dependency overridden."""
+
+    # The audit middleware opens its own connection to DATABASE_URL, which on a
+    # developer's machine may be a real database.
+    async def _skip_audit(*_args) -> None:
+        return None
+
+    monkeypatch.setattr(AuditMiddleware, "_write_audit", _skip_audit)
     _app = create_app()
 
     async def _override_get_db():
@@ -148,16 +169,20 @@ async def make_user(
 @pytest_asyncio.fixture
 async def make_tenant_f(db: AsyncSession):
     """Fixture factory: call make_tenant_f(**kwargs) inside a test."""
+
     async def _inner(**kwargs) -> Tenant:
         return await make_tenant(db, **kwargs)
+
     return _inner
 
 
 @pytest_asyncio.fixture
 async def make_user_f(db: AsyncSession):
     """Fixture factory: call make_user_f(tenant, **kwargs) inside a test."""
+
     async def _inner(tenant: Tenant, **kwargs) -> User:
         return await make_user(db, tenant, **kwargs)
+
     return _inner
 
 
@@ -169,7 +194,10 @@ async def make_auth_user(db: AsyncSession):
       await make_auth_user(email="...", password="...")
     Creates a fresh tenant automatically.
     """
-    async def _inner(email: str, password: str, role: UserRole = UserRole.MEMBER) -> User:
+
+    async def _inner(
+        email: str, password: str, role: UserRole = UserRole.MEMBER
+    ) -> User:
         tenant = await make_tenant(db)
         user = User(
             id=uuid.uuid4(),
@@ -183,6 +211,7 @@ async def make_auth_user(db: AsyncSession):
         await db.flush()
         await db.refresh(user)
         return user
+
     return _inner
 
 
@@ -192,9 +221,13 @@ async def auth_headers(client: "AsyncClient"):
     Returns a helper that logs in and returns Bearer headers.
       headers = await auth_headers("user@ex.com", "Pass@1234")
     """
+
     async def _inner(email: str, password: str) -> dict:
-        resp = await client.post("/auth/login", json={"email": email, "password": password})
+        resp = await client.post(
+            "/auth/login", json={"email": email, "password": password}
+        )
         resp.raise_for_status()
         token = resp.json()["access_token"]
         return {"Authorization": f"Bearer {token}"}
+
     return _inner

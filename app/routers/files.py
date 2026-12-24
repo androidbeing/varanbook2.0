@@ -124,7 +124,9 @@ async def register_media(
     assert_can_edit(current_user, profile)
     if purpose not in ("profile_photo", "horoscope"):
         raise HTTPException(status_code=400, detail=f"Unknown purpose: {purpose}")
-    await assert_can_register_file(db, current_user, object_key, purpose, profile.tenant_id)
+    await assert_can_register_file(
+        db, current_user, object_key, purpose, profile.tenant_id
+    )
 
     if purpose == "profile_photo":
         # Append to array; initialise if None
@@ -138,6 +140,7 @@ async def register_media(
 
 
 # ── Avatar / tenant logo endpoints ────────────────────────────────────────────
+
 
 @router.post(
     "/avatar/presign",
@@ -191,7 +194,9 @@ async def register_avatar(
     After a successful S3 PUT, persist the avatar object_key on the current user.
     Replaces any previously stored avatar.
     """
-    await assert_can_register_file(db, current_user, object_key, "avatar", current_user.tenant_id)
+    await assert_can_register_file(
+        db, current_user, object_key, "avatar", current_user.tenant_id
+    )
     current_user.avatar_key = object_key
     await db.flush()
 

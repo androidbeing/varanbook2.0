@@ -6,9 +6,8 @@ every value at startup, giving fail-fast behaviour before any DB connection.
 """
 
 from functools import lru_cache
-from typing import List
 
-from pydantic import AnyUrl, Field, PostgresDsn, field_validator
+from pydantic import Field, PostgresDsn, field_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
@@ -20,7 +19,7 @@ class Settings(BaseSettings):
     SECRET_KEY: str  # must be set in env; no default for security
 
     # ── Database ──────────────────────────────────────────────────────────────
-    DATABASE_URL: PostgresDsn          # e.g. postgresql+asyncpg://user:pass@host/db
+    DATABASE_URL: PostgresDsn  # e.g. postgresql+asyncpg://user:pass@host/db
     DATABASE_POOL_SIZE: int = 10
     DATABASE_MAX_OVERFLOW: int = 20
 
@@ -42,7 +41,7 @@ class Settings(BaseSettings):
     TENANT_ID_HEADER: str = "X-Tenant-ID"
 
     # ── CORS ──────────────────────────────────────────────────────────────────
-    ALLOWED_ORIGINS: List[str] = ["http://localhost:5173", "http://localhost:3000"]
+    ALLOWED_ORIGINS: list[str] = ["http://localhost:5173", "http://localhost:3000"]
 
     # ── Logging ───────────────────────────────────────────────────────────────
     LOG_LEVEL: str = "INFO"
@@ -84,6 +83,6 @@ class Settings(BaseSettings):
         return v
 
 
-@lru_cache()  # singleton – created once per worker process
+@lru_cache  # singleton – created once per worker process
 def get_settings() -> Settings:
     return Settings()  # type: ignore[call-arg]

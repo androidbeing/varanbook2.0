@@ -35,7 +35,9 @@ class PasswordResetToken(Base):
     )
     # SHA-256 hex digest of the raw token (fast; not a password – no bcrypt needed)
     token_hash: Mapped[str] = mapped_column(
-        String(64), nullable=False, unique=True,
+        String(64),
+        nullable=False,
+        unique=True,
         comment="SHA-256 hex of raw URL-safe token",
     )
     is_used: Mapped[bool] = mapped_column(Boolean, default=False)

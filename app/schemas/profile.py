@@ -4,26 +4,28 @@ schemas/profile.py – Pydantic request/response schemas for matrimonial profile
 
 import uuid
 from datetime import date, datetime, time
-from typing import Annotated
 
 from pydantic import BaseModel, Field, field_validator, model_validator
 
 from app.models.profile import (
+    Dhosam,
     Gender,
+    IncomeRange,
     MaritalStatus,
     ProfileStatus,
+    Qualification,
     Rashi,
     Star,
-    Dhosam,
-    Qualification,
-    IncomeRange,
 )
 
 
 # ──────────────────────────────────────────────────────────────────────────────
 class ProfileStatusUpdate(BaseModel):
     """Admin-only payload to toggle a profile's visibility status."""
-    status: ProfileStatus = Field(..., description="Target status: 'active' or 'suspended'")
+
+    status: ProfileStatus = Field(
+        ..., description="Target status: 'active' or 'suspended'"
+    )
 
 
 class ProfileCreate(BaseModel):
@@ -66,6 +68,7 @@ class ProfileCreate(BaseModel):
     def normalise_phone(cls, v: object) -> str | None:
         """Accept 10-digit Indian numbers or full E.164; normalise to E.164."""
         import re
+
         if v is None or v == "":
             return None
         v = re.sub(r"[\s\-\(\)]", "", str(v))
@@ -134,6 +137,7 @@ class ProfileCreate(BaseModel):
         if v is None:
             return None
         from datetime import date as _date
+
         today = _date.today()
         age = today.year - v.year - ((today.month, today.day) < (v.month, v.day))
         if age < 18:
@@ -253,8 +257,8 @@ class FileUploadRequest(BaseModel):
 
 
 class FileUploadResponse(BaseModel):
-    upload_url: str   # pre-signed PUT URL
-    object_key: str   # S3 key to store in profile.photo_keys
+    upload_url: str  # pre-signed PUT URL
+    object_key: str  # S3 key to store in profile.photo_keys
 
 
 class NotificationEnqueue(BaseModel):

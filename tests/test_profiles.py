@@ -11,7 +11,6 @@ Tests cover:
 """
 
 import uuid
-from datetime import date
 
 import pytest
 from httpx import AsyncClient
@@ -19,8 +18,8 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.auth.jwt import create_access_token
 from app.models.profile import Profile, ProfileStatus
-from app.models.user import User, UserRole
 from app.models.tenant import Tenant
+from app.models.user import User, UserRole
 from tests.conftest import make_tenant, make_user
 
 
@@ -33,7 +32,7 @@ def _valid_profile_payload(**overrides) -> dict:
     """Return a minimal valid profile payload."""
     data = {
         "gender": "male",
-        "date_of_birth": "1995-06-15",   # age ~30; passes 18+ check
+        "date_of_birth": "1995-06-15",  # age ~30; passes 18+ check
         "marital_status": "never_married",
         "country": "India",
     }
@@ -103,9 +102,7 @@ async def test_member_can_get_own_profile(client: AsyncClient, db: AsyncSession)
     profile_id = create_resp.json()["id"]
 
     # Retrieve it
-    get_resp = await client.get(
-        f"/profiles/{profile_id}", headers=_auth_header(user)
-    )
+    get_resp = await client.get(f"/profiles/{profile_id}", headers=_auth_header(user))
     assert get_resp.status_code == 200
     assert get_resp.json()["id"] == profile_id
 
@@ -127,9 +124,7 @@ async def test_member_can_view_active_profile_in_same_tenant(
     profile_id = create_resp.json()["id"]
 
     # Member A can view the active profile
-    response = await client.get(
-        f"/profiles/{profile_id}", headers=_auth_header(user_a)
-    )
+    response = await client.get(f"/profiles/{profile_id}", headers=_auth_header(user_a))
     assert response.status_code == 200
 
 
@@ -149,9 +144,7 @@ async def test_admin_can_get_any_profile_in_tenant(
     )
     profile_id = create_resp.json()["id"]
 
-    response = await client.get(
-        f"/profiles/{profile_id}", headers=_auth_header(admin)
-    )
+    response = await client.get(f"/profiles/{profile_id}", headers=_auth_header(admin))
     assert response.status_code == 200
 
 
@@ -185,7 +178,7 @@ async def test_invalid_blood_group_rejected(client: AsyncClient, db: AsyncSessio
 
     response = await client.post(
         "/profiles/",
-        json=_valid_profile_payload(blood_group="XY"),   # invalid
+        json=_valid_profile_payload(blood_group="XY"),  # invalid
         headers=_auth_header(user),
     )
     assert response.status_code == 422
@@ -215,9 +208,7 @@ async def _setup_member(
 
 
 @pytest.mark.asyncio
-async def test_privacy_flags_hide_sections_from_stranger(
-    client: AsyncClient, db
-):
+async def test_privacy_flags_hide_sections_from_stranger(client: AsyncClient, db):
     """A member without a shortlist connection sees private fields as 'hidden'
     (enforced on the frontend), and the API returns connection_status=null."""
     from sqlalchemy import select
@@ -226,7 +217,9 @@ async def test_privacy_flags_hide_sections_from_stranger(
         client, db, "priv_b1@test.com", "female", slug_suffix="b1"
     )
     # Create user_a in the SAME tenant; activate profile_b so it's visible
-    result = await db.execute(select(Profile).where(Profile.id == uuid.UUID(profile_b_id)))
+    result = await db.execute(
+        select(Profile).where(Profile.id == uuid.UUID(profile_b_id))
+    )
     profile_b = result.scalar_one()
     profile_b.status = ProfileStatus.ACTIVE
     await db.flush()
@@ -257,9 +250,7 @@ async def test_privacy_flags_hide_sections_from_stranger(
 
 
 @pytest.mark.asyncio
-async def test_accepted_connection_returns_connection_status(
-    client: AsyncClient, db
-):
+async def test_accepted_connection_returns_connection_status(client: AsyncClient, db):
     """After A→B shortlist is accepted, both A and B get connection_status='accepted'."""
     from sqlalchemy import select
 
@@ -267,7 +258,9 @@ async def test_accepted_connection_returns_connection_status(
         client, db, "acc_a@test.com", "male", slug_suffix="acc"
     )
     # B must be in the same tenant
-    result = await db.execute(select(Profile).where(Profile.id == uuid.UUID(profile_a_id)))
+    result = await db.execute(
+        select(Profile).where(Profile.id == uuid.UUID(profile_a_id))
+    )
     profile_a = result.scalar_one()
     tenant_result = await db.execute(
         select(Tenant).where(Tenant.id == profile_a.tenant_id)
@@ -339,7 +332,9 @@ async def test_pending_shortlist_does_not_grant_connection_status(
     profile_b_id = create_resp.json()["id"]
 
     # Activate profile_b so a non-connected member can still view it (status=200)
-    result = await db.execute(select(Profile).where(Profile.id == uuid.UUID(profile_b_id)))
+    result = await db.execute(
+        select(Profile).where(Profile.id == uuid.UUID(profile_b_id))
+    )
     pend_profile_b = result.scalar_one()
     pend_profile_b.status = ProfileStatus.ACTIVE
     await db.flush()
@@ -388,7 +383,9 @@ async def test_accepted_connection_allows_access_regardless_of_profile_status(
     profile_b_id = create_resp.json()["id"]
 
     # Force profile_b to DRAFT status directly
-    result = await db.execute(select(Profile).where(Profile.id == uuid.UUID(profile_b_id)))
+    result = await db.execute(
+        select(Profile).where(Profile.id == uuid.UUID(profile_b_id))
+    )
     profile_b = result.scalar_one()
     profile_b.status = ProfileStatus.DRAFT
     await db.flush()

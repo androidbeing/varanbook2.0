@@ -6,9 +6,9 @@ It owns its own set of users and profiles isolated via RLS.
 """
 
 import uuid
-from datetime import datetime, timezone
+from datetime import datetime
 
-from sqlalchemy import Boolean, DateTime, String, Text, func
+from sqlalchemy import Boolean, DateTime, String, Text, false, func
 from sqlalchemy.dialects.postgresql import ARRAY, UUID
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
@@ -69,16 +69,22 @@ class Tenant(Base):
     )
     # Dedicated WhatsApp number for payment confirmations
     payment_whatsapp: Mapped[str | None] = mapped_column(
-        String(20), nullable=True, comment="WhatsApp number for receiving payment screenshots"
+        String(20),
+        nullable=True,
+        comment="WhatsApp number for receiving payment screenshots",
     )
     # Communities/castes this centre serves
     castes: Mapped[list[str] | None] = mapped_column(
-        ARRAY(String), nullable=True,
+        ARRAY(String),
+        nullable=True,
         comment="Caste communities served by this centre",
     )
     # When True, members only see profiles matching their own caste
     caste_locked: Mapped[bool] = mapped_column(
-        Boolean, default=False, nullable=False,
+        Boolean,
+        default=False,
+        server_default=false(),
+        nullable=False,
         comment="When enabled, members only see profiles of their own caste",
     )
 
@@ -93,13 +99,18 @@ class Tenant(Base):
     # When True, the tenant admin may override the base price of any plan template.
     # Only SuperAdmin can toggle this flag.
     can_override_plan_prices: Mapped[bool] = mapped_column(
-        Boolean, default=False, nullable=False,
+        Boolean,
+        default=False,
+        nullable=False,
         comment="Grants tenant admin the ability to set custom membership plan prices",
     )
 
     # ── Self-registration ─────────────────────────────────────────────────────
     self_registration_enabled: Mapped[bool] = mapped_column(
-        Boolean, default=False, nullable=False,
+        Boolean,
+        default=False,
+        server_default=false(),
+        nullable=False,
         comment="When True, members can self-register via /join/<slug>",
     )
 

@@ -93,6 +93,21 @@ $ENV           = if ($tfVarsRaw -match 'environment\s*=\s*"([^"]+)"')   { $Match
 $S3_ACCESS_KEY = if ($tfVarsRaw -match 's3_access_key_id\s*=\s*"([^"]+)"') { $Matches[1] } else { "" }
 $S3_SECRET_KEY = if ($tfVarsRaw -match 's3_secret_access_key\s*=\s*"([^"]+)"') { $Matches[1] } else { "" }
 
+$FB_ENABLED    = if ($tfVarsRaw -match '(?m)^\s*firebase_otp_enabled\s*=\s*(true|false)') { $Matches[1] } else { "false" }
+$FB_KEY_FILE   = if ($tfVarsRaw -match '(?m)^\s*firebase_service_account_file\s*=\s*"([^"]+)"') { $Matches[1] } else { "" }
+
+# The API refuses phone codes in production unless Firebase can verify them, so
+# stop here rather than release a version nobody can sign in to by phone.
+$FB_KEY_JSON = ""
+if ($FB_KEY_FILE) {
+    if (-not [System.IO.Path]::IsPathRooted($FB_KEY_FILE)) { $FB_KEY_FILE = Join-Path $TfDir $FB_KEY_FILE }
+    if (-not (Test-Path $FB_KEY_FILE)) { Write-Fail "firebase_service_account_file not found: $FB_KEY_FILE" }
+    $FB_KEY_JSON = Get-Content $FB_KEY_FILE -Raw | ConvertFrom-Json | ConvertTo-Json -Depth 5 -Compress
+}
+if (-not $SkipBackend -and $ENV -eq "production" -and ($FB_ENABLED -ne "true" -or -not $FB_KEY_JSON)) {
+    Write-Fail "Phone sign-in would stop working. Set firebase_otp_enabled = true and firebase_service_account_file in terraform.tfvars."
+}
+
 $SERVICE_NAME = "$PROJECT-api-$ENV"
 
 # -- Step 1: Terraform
@@ -171,6 +186,8 @@ if (-not $SkipBackend) {
         SMTP_USERNAME         = $SMTP_USER
         SMTP_PASSWORD         = $SMTP_PASS
         SMTP_FROM             = $SMTP_FROM
+        FIREBASE_OTP_ENABLED  = $FB_ENABLED
+        FIREBASE_SERVICE_ACCOUNT_JSON = $FB_KEY_JSON
     }
 
     $containersJson = @{

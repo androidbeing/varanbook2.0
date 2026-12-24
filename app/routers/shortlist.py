@@ -19,18 +19,27 @@ from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
 
-from app.auth.dependencies import get_current_user, require_admin, require_member
+from app.auth.dependencies import require_admin, require_member
 from app.database import get_db
-from app.models.membership_plan import MemberSubscription, MembershipPlanTemplate, SubscriptionStatus
+from app.models.membership_plan import (
+    MembershipPlanTemplate,
+    MemberSubscription,
+    SubscriptionStatus,
+)
 from app.models.profile import Profile
 from app.models.shortlist import Shortlist, ShortlistStatus
 from app.models.user import User
 from app.schemas.shortlist import (
-    ShortlistCreate, ShortlistList, ShortlistPairList, ShortlistPairRead,
-    ProfileSummary, ShortlistRead, ShortlistStatusUpdate,
-    InterestRead, InterestList,
+    InterestList,
+    InterestRead,
+    ProfileSummary,
+    ShortlistCreate,
+    ShortlistList,
+    ShortlistPairList,
+    ShortlistPairRead,
+    ShortlistRead,
+    ShortlistStatusUpdate,
 )
-
 from app.services.profile_access import assert_reachable, reachable_by, read_for_viewer
 
 router = APIRouter(prefix="/shortlists", tags=["Shortlist / Accept"])
@@ -41,9 +50,7 @@ async def _get_caller_profile(
     db: "AsyncSession",
 ) -> Profile:
     """Resolve the Profile for the authenticated user."""
-    result = await db.execute(
-        select(Profile).where(Profile.user_id == current_user.id)
-    )
+    result = await db.execute(select(Profile).where(Profile.user_id == current_user.id))
     profile = result.scalar_one_or_none()
     if not profile:
         raise HTTPException(status_code=404, detail="Create your profile first.")
@@ -99,7 +106,9 @@ async def create_shortlist(
         plan = await db.get(MembershipPlanTemplate, active_sub.plan_template_id)
         if plan and plan.max_interests is not None:
             sent_count_result = await db.execute(
-                select(func.count()).select_from(Shortlist).where(
+                select(func.count())
+                .select_from(Shortlist)
+                .where(
                     Shortlist.from_profile_id == caller.id,
                     Shortlist.created_at >= active_sub.starts_at,
                 )
@@ -128,10 +137,13 @@ async def create_shortlist(
     # Notify the recipient — fire-and-forget
     try:
         from app.services.email import EmailService
+
         target_user = await db.get(User, target.user_id)
         if target_user and target_user.email:
             sender_name = current_user.full_name or "Someone"
-            await EmailService.send_shortlist_notification(target_user.email, sender_name)
+            await EmailService.send_shortlist_notification(
+                target_user.email, sender_name
+            )
     except Exception:
         pass
 
@@ -153,10 +165,14 @@ async def list_sent(
         .limit(limit)
     )
     items = result.scalars().all()
-    return ShortlistList(items=[ShortlistRead.model_validate(i) for i in items], total=len(items))
+    return ShortlistList(
+        items=[ShortlistRead.model_validate(i) for i in items], total=len(items)
+    )
 
 
-@router.get("/received", response_model=ShortlistList, summary="Shortlists received by me")
+@router.get(
+    "/received", response_model=ShortlistList, summary="Shortlists received by me"
+)
 async def list_received(
     db: Annotated["AsyncSession", Depends(get_db)],
     current_user: Annotated[User, Depends(require_member)],
@@ -171,7 +187,9 @@ async def list_received(
         .limit(limit)
     )
     items = result.scalars().all()
-    return ShortlistList(items=[ShortlistRead.model_validate(i) for i in items], total=len(items))
+    return ShortlistList(
+        items=[ShortlistRead.model_validate(i) for i in items], total=len(items)
+    )
 
 
 @router.get(
@@ -215,9 +233,14 @@ async def admin_list_pairs(
                 pass
             dob = p.date_of_birth.isoformat() if p.date_of_birth else None
             return ProfileSummary(
-                id=p.id, full_name=fn, gender=p.gender,
-                date_of_birth=dob, city=p.city, state=p.state,
+                id=p.id,
+                full_name=fn,
+                gender=p.gender,
+                date_of_birth=dob,
+                city=p.city,
+                state=p.state,
             )
+
         return ShortlistPairRead(
             id=entry.id,
             from_profile=_summary(entry.from_profile),
@@ -230,7 +253,9 @@ async def admin_list_pairs(
 
     items = [_pair(e) for e in items_result.scalars().all()]
     pages = max(1, -(-total // size))
-    return ShortlistPairList(items=items, total=total, page=page, size=size, pages=pages)
+    return ShortlistPairList(
+        items=items, total=total, page=page, size=size, pages=pages
+    )
 
 
 @router.get(
@@ -310,7 +335,9 @@ async def list_sent_interests(
     total_result = await db.execute(select(func.count()).select_from(query.subquery()))
     total = total_result.scalar_one()
 
-    rows = (await db.execute(query.offset((page - 1) * size).limit(size))).scalars().all()
+    rows = (
+        (await db.execute(query.offset((page - 1) * size).limit(size))).scalars().all()
+    )
     profiles = await read_for_viewer(db, current_user, [r.to_profile for r in rows])
     items = [
         InterestRead(
@@ -353,7 +380,9 @@ async def list_received_interests(
     total_result = await db.execute(select(func.count()).select_from(query.subquery()))
     total = total_result.scalar_one()
 
-    rows = (await db.execute(query.offset((page - 1) * size).limit(size))).scalars().all()
+    rows = (
+        (await db.execute(query.offset((page - 1) * size).limit(size))).scalars().all()
+    )
     profiles = await read_for_viewer(db, current_user, [r.from_profile for r in rows])
     items = [
         InterestRead(
@@ -369,7 +398,9 @@ async def list_received_interests(
     return InterestList(items=items, total=total, page=page, size=size, pages=pages)
 
 
-@router.patch("/{shortlist_id}", response_model=ShortlistRead, summary="Accept or reject")
+@router.patch(
+    "/{shortlist_id}", response_model=ShortlistRead, summary="Accept or reject"
+)
 async def update_shortlist_status(
     shortlist_id: uuid.UUID,
     body: ShortlistStatusUpdate,
@@ -384,11 +415,17 @@ async def update_shortlist_status(
 
     # Only the recipient can accept / reject
     if entry.to_profile_id != caller.id:
-        raise HTTPException(status_code=403, detail="Only the recipient can update status.")
-    await assert_reachable(db, current_user, await db.get(Profile, entry.from_profile_id))
+        raise HTTPException(
+            status_code=403, detail="Only the recipient can update status."
+        )
+    await assert_reachable(
+        db, current_user, await db.get(Profile, entry.from_profile_id)
+    )
 
     if entry.status != ShortlistStatus.SHORTLISTED:
-        raise HTTPException(status_code=409, detail="Already responded to this interest.")
+        raise HTTPException(
+            status_code=409, detail="Already responded to this interest."
+        )
 
     entry.status = body.status
     await db.flush()
@@ -398,12 +435,15 @@ async def update_shortlist_status(
     if body.status == ShortlistStatus.ACCEPTED:
         try:
             from app.services.email import EmailService
+
             from_profile = await db.get(Profile, entry.from_profile_id)
             if from_profile:
                 sender_user = await db.get(User, from_profile.user_id)
                 if sender_user and sender_user.email:
                     acceptor_name = current_user.full_name or "Someone"
-                    await EmailService.send_accept_notification(sender_user.email, acceptor_name)
+                    await EmailService.send_accept_notification(
+                        sender_user.email, acceptor_name
+                    )
         except Exception:
             pass
 

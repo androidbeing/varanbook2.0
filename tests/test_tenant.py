@@ -9,8 +9,6 @@ Tests cover:
   - Role-based access control (RBAC)
 """
 
-import uuid
-
 import pytest
 from httpx import AsyncClient
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -28,12 +26,12 @@ def _auth_header(user) -> dict:
 
 # ── POST /admin/tenants ────────────────────────────────────────────────────────
 @pytest.mark.asyncio
-async def test_create_tenant_as_super_admin(
-    client: AsyncClient, db: AsyncSession
-):
+async def test_create_tenant_as_super_admin(client: AsyncClient, db: AsyncSession):
     """Super-admin should successfully create a tenant."""
     # Arrange: create a super-admin user (no tenant)
-    super_admin = await make_user(db, tenant=None, role=UserRole.SUPER_ADMIN, tenant_id=None)
+    super_admin = await make_user(
+        db, tenant=None, role=UserRole.SUPER_ADMIN, tenant_id=None
+    )
 
     payload = {
         "name": "Sharma Vivah Kendra",
@@ -87,11 +85,11 @@ async def test_create_tenant_as_regular_admin_forbidden(
 
 
 @pytest.mark.asyncio
-async def test_create_tenant_duplicate_slug(
-    client: AsyncClient, db: AsyncSession
-):
+async def test_create_tenant_duplicate_slug(client: AsyncClient, db: AsyncSession):
     """Creating two tenants with the same slug should return 409."""
-    super_admin = await make_user(db, tenant=None, role=UserRole.SUPER_ADMIN, tenant_id=None)
+    super_admin = await make_user(
+        db, tenant=None, role=UserRole.SUPER_ADMIN, tenant_id=None
+    )
     await make_tenant(db, slug="dup-slug")
 
     response = await client.post(
@@ -112,13 +110,13 @@ async def test_create_tenant_duplicate_slug(
 # ── GET /admin/tenants ────────────────────────────────────────────────────────
 @pytest.mark.asyncio
 async def test_list_tenants(client: AsyncClient, db: AsyncSession):
-    super_admin = await make_user(db, tenant=None, role=UserRole.SUPER_ADMIN, tenant_id=None)
+    super_admin = await make_user(
+        db, tenant=None, role=UserRole.SUPER_ADMIN, tenant_id=None
+    )
     await make_tenant(db, slug="list-t1")
     await make_tenant(db, slug="list-t2")
 
-    response = await client.get(
-        "/admin/tenants/", headers=_auth_header(super_admin)
-    )
+    response = await client.get("/admin/tenants/", headers=_auth_header(super_admin))
     assert response.status_code == 200
     body = response.json()
     assert body["total"] >= 2
@@ -128,7 +126,9 @@ async def test_list_tenants(client: AsyncClient, db: AsyncSession):
 # ── PATCH /admin/tenants/{id} ─────────────────────────────────────────────────
 @pytest.mark.asyncio
 async def test_update_tenant_plan(client: AsyncClient, db: AsyncSession):
-    super_admin = await make_user(db, tenant=None, role=UserRole.SUPER_ADMIN, tenant_id=None)
+    super_admin = await make_user(
+        db, tenant=None, role=UserRole.SUPER_ADMIN, tenant_id=None
+    )
     tenant = await make_tenant(db, slug="upd-slug", plan="starter")
 
     response = await client.patch(
@@ -142,7 +142,9 @@ async def test_update_tenant_plan(client: AsyncClient, db: AsyncSession):
 
 @pytest.mark.asyncio
 async def test_deactivate_tenant(client: AsyncClient, db: AsyncSession):
-    super_admin = await make_user(db, tenant=None, role=UserRole.SUPER_ADMIN, tenant_id=None)
+    super_admin = await make_user(
+        db, tenant=None, role=UserRole.SUPER_ADMIN, tenant_id=None
+    )
     tenant = await make_tenant(db, slug="deact-slug")
 
     response = await client.delete(
@@ -155,13 +157,15 @@ async def test_deactivate_tenant(client: AsyncClient, db: AsyncSession):
 @pytest.mark.asyncio
 async def test_invalid_slug_rejected(client: AsyncClient, db: AsyncSession):
     """Slugs with uppercase or special chars (other than -) must be rejected."""
-    super_admin = await make_user(db, tenant=None, role=UserRole.SUPER_ADMIN, tenant_id=None)
+    super_admin = await make_user(
+        db, tenant=None, role=UserRole.SUPER_ADMIN, tenant_id=None
+    )
 
     response = await client.post(
         "/admin/tenants/",
         json={
             "name": "Bad Slug",
-            "slug": "UPPERCASE_SLUG",   # invalid
+            "slug": "UPPERCASE_SLUG",  # invalid
             "contact_email": "bad@example.com",
             "contact_person": "Test Admin",
             "contact_number": "+911234567890",

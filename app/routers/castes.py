@@ -119,7 +119,9 @@ async def remove_caste(
         raise HTTPException(status_code=404, detail="Tenant not found.")
     current = list(tenant.castes or [])
     if caste_name not in current:
-        raise HTTPException(status_code=404, detail=f"'{caste_name}' not found in caste list.")
+        raise HTTPException(
+            status_code=404, detail=f"'{caste_name}' not found in caste list."
+        )
     current.remove(caste_name)
     tenant.castes = current
     await db.flush()
@@ -128,6 +130,7 @@ async def remove_caste(
 
 
 # ── Caste Lock Toggle ─────────────────────────────────────────────────────────
+
 
 @router.get(
     "/lock-status",

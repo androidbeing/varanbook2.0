@@ -11,41 +11,42 @@ Patterns used:
 
 import asyncio
 import time
+from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
-from typing import AsyncIterator
 
 import structlog
 import uvicorn
 from fastapi import FastAPI, Request, status
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
-from sqlalchemy import text
 from slowapi import _rate_limit_exceeded_handler
 from slowapi.errors import RateLimitExceeded
 from slowapi.middleware import SlowAPIMiddleware
+from sqlalchemy import text
 
 from app.config import get_settings
-from app.database import engine, Base
+from app.database import engine
 from app.middleware.audit import AuditMiddleware
 from app.middleware.rate_limit import limiter
 from app.middleware.tenant import TenantMiddleware
 from app.routers import files, notifications, profiles, tenant
-from app.routers.users import auth_router, users_router
-from app.routers.shortlist import router as shortlist_router
-from app.routers.partner_preference import router as partner_pref_router
 from app.routers.castes import router as castes_router
 from app.routers.membership_plans import admin_router as plan_admin_router
 from app.routers.membership_plans import router as membership_router
+from app.routers.partner_preference import router as partner_pref_router
+from app.routers.public import router as public_router
+from app.routers.public import self_reg_router
 from app.routers.safety import router as safety_router
-from app.routers.public import router as public_router, self_reg_router
+from app.routers.shortlist import router as shortlist_router
+from app.routers.users import auth_router, users_router
 
 # ── Configure structured logging ───────────────────────────────────────────────
 structlog.configure(
     processors=[
-        structlog.contextvars.merge_contextvars,          # request-scoped context
+        structlog.contextvars.merge_contextvars,  # request-scoped context
         structlog.processors.add_log_level,
         structlog.processors.TimeStamper(fmt="iso"),
-        structlog.processors.JSONRenderer(),              # produces JSON log lines
+        structlog.processors.JSONRenderer(),  # produces JSON log lines
     ],
     wrapper_class=structlog.make_filtering_bound_logger(20),  # INFO
 )
@@ -102,6 +103,7 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
                 if expired:
                     log.info("subscriptions_expired", count=len(expired))
                     from app.services.email import EmailService
+
                     for row in expired:
                         try:
                             await EmailService.send_subscription_expired(
@@ -149,6 +151,7 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
                 if warned:
                     log.info("expiry_warnings_sent", count=len(warned))
                     from app.services.email import EmailService
+
                     for row in warned:
                         try:
                             expires_on = row.expires_at.strftime("%d %b %Y")
@@ -224,10 +227,12 @@ def create_app() -> FastAPI:
     app.add_middleware(TenantMiddleware)
     # ── Audit logging ────────────────────────────────────────────────────
     app.add_middleware(AuditMiddleware)
+
     # ── Request ID + timing middleware ─────────────────────────────────────────
     @app.middleware("http")
     async def request_context_middleware(request: Request, call_next):
         import uuid as _uuid
+
         request_id = str(_uuid.uuid4())
         structlog.contextvars.clear_contextvars()
         structlog.contextvars.bind_contextvars(
@@ -247,6 +252,7 @@ def create_app() -> FastAPI:
     async def unhandled_exception_handler(request: Request, exc: Exception):
         import re as _re
         import traceback as _tb
+
         log.exception("unhandled_error", error=str(exc), traceback=_tb.format_exc())
         origin = request.headers.get("origin", "")
         cors_headers = {}
@@ -257,7 +263,8 @@ def create_app() -> FastAPI:
             cors_headers["Access-Control-Allow-Credentials"] = "true"
         # In DEBUG mode expose the real error so it's easier to diagnose
         detail = (
-            f"{type(exc).__name__}: {exc}" if settings.DEBUG
+            f"{type(exc).__name__}: {exc}"
+            if settings.DEBUG
             else "An unexpected error occurred. Please try again later."
         )
         return JSONResponse(
@@ -281,6 +288,7 @@ def create_app() -> FastAPI:
     app.include_router(public_router)
     app.include_router(safety_router)
     app.include_router(self_reg_router)
+
     # ── Health check ──────────────────────────────────────────────────────────
     @app.get("/health", tags=["Health"], summary="Liveness probe")
     async def health() -> dict:
@@ -299,5 +307,5 @@ if __name__ == "__main__":
         host="0.0.0.0",
         port=8000,
         reload=settings.DEBUG,
-        log_config=None,   # let structlog handle logging
+        log_config=None,  # let structlog handle logging
     )

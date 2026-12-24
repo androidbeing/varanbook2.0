@@ -61,7 +61,7 @@ async def test_member_registration_weak_password(client: AsyncClient, db: AsyncS
         "/users/",
         json={
             "email": "weak@example.com",
-            "password": "password",   # no uppercase, digit, special char
+            "password": "password",  # no uppercase, digit, special char
             "full_name": "Weak User",
         },
         headers=_tenant_header(tenant),
@@ -70,10 +70,12 @@ async def test_member_registration_weak_password(client: AsyncClient, db: AsyncS
 
 
 @pytest.mark.asyncio
-async def test_member_registration_duplicate_email(client: AsyncClient, db: AsyncSession):
+async def test_member_registration_duplicate_email(
+    client: AsyncClient, db: AsyncSession
+):
     """Registering the same email twice must return 409."""
     tenant = await make_tenant(db, slug="dup-email-tenant")
-    existing = await make_user(db, tenant=tenant, email="dup@example.com")
+    await make_user(db, tenant=tenant, email="dup@example.com")
 
     response = await client.post(
         "/users/",
@@ -92,7 +94,7 @@ async def test_member_registration_duplicate_email(client: AsyncClient, db: Asyn
 async def test_login_success(client: AsyncClient, db: AsyncSession):
     """Correct credentials must return access + refresh tokens."""
     tenant = await make_tenant(db, slug="login-tenant")
-    user = await make_user(db, tenant=tenant, email="login@example.com")
+    await make_user(db, tenant=tenant, email="login@example.com")
 
     response = await client.post(
         "/auth/login",
@@ -109,7 +111,7 @@ async def test_login_success(client: AsyncClient, db: AsyncSession):
 async def test_login_wrong_password(client: AsyncClient, db: AsyncSession):
     """Wrong password must return 401."""
     tenant = await make_tenant(db, slug="badpwd-tenant")
-    user = await make_user(db, tenant=tenant, email="badpwd@example.com")
+    await make_user(db, tenant=tenant, email="badpwd@example.com")
 
     response = await client.post(
         "/auth/login",
@@ -122,7 +124,9 @@ async def test_login_wrong_password(client: AsyncClient, db: AsyncSession):
 @pytest.mark.asyncio
 async def test_admin_onboarding_by_super_admin(client: AsyncClient, db: AsyncSession):
     """Super-admin should be able to create an admin for any tenant."""
-    super_admin = await make_user(db, tenant=None, role=UserRole.SUPER_ADMIN, tenant_id=None)
+    super_admin = await make_user(
+        db, tenant=None, role=UserRole.SUPER_ADMIN, tenant_id=None
+    )
     tenant = await make_tenant(db, slug="admin-ob-tenant")
 
     response = await client.post(

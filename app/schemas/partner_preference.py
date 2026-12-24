@@ -7,7 +7,14 @@ from datetime import datetime
 
 from pydantic import BaseModel, Field
 
-from app.models.profile import Dhosam, IncomeRange, MaritalStatus, Qualification, Rashi, Star
+from app.models.profile import (
+    Dhosam,
+    IncomeRange,
+    MaritalStatus,
+    Qualification,
+    Rashi,
+    Star,
+)
 
 
 class PartnerPreferenceUpsert(BaseModel):

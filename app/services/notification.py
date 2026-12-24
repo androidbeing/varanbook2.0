@@ -15,7 +15,7 @@ Environment variables required:
 
 import json
 import uuid
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 
 import boto3
 from botocore.exceptions import BotoCoreError, ClientError
@@ -72,7 +72,7 @@ class NotificationService:
             "title": title,
             "body": body,
             "data": data or {},
-            "enqueued_at": datetime.now(tz=timezone.utc).isoformat(),
+            "enqueued_at": datetime.now(tz=UTC).isoformat(),
         }
 
         try:
@@ -109,7 +109,7 @@ class NotificationService:
                         "title": n["title"],
                         "body": n["body"],
                         "data": n.get("data", {}),
-                        "enqueued_at": datetime.now(tz=timezone.utc).isoformat(),
+                        "enqueued_at": datetime.now(tz=UTC).isoformat(),
                     }
                 ),
             }

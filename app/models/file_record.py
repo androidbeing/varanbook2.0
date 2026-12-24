@@ -14,16 +14,16 @@ from datetime import datetime
 
 from sqlalchemy import BigInteger, DateTime, Enum, ForeignKey, String, func
 from sqlalchemy.dialects.postgresql import UUID
-from sqlalchemy.orm import Mapped, mapped_column, relationship
+from sqlalchemy.orm import Mapped, mapped_column
 
 from app.database import Base
 
 
 class ScanStatus(str, enum.Enum):
-    PENDING = "pending"     # scan not yet run
-    CLEAN = "clean"         # passed AV scan
-    INFECTED = "infected"   # virus detected; file quarantined
-    ERROR = "error"         # scan service error
+    PENDING = "pending"  # scan not yet run
+    CLEAN = "clean"  # passed AV scan
+    INFECTED = "infected"  # virus detected; file quarantined
+    ERROR = "error"  # scan service error
 
 
 class FileRecord(Base):
@@ -61,7 +61,9 @@ class FileRecord(Base):
 
     # ── S3 metadata ───────────────────────────────────────────────────────────
     object_key: Mapped[str] = mapped_column(
-        String(1024), nullable=False, unique=True,
+        String(1024),
+        nullable=False,
+        unique=True,
         comment="Full S3 object key including prefix",
     )
     original_filename: Mapped[str] = mapped_column(String(255), nullable=False)
@@ -69,13 +71,20 @@ class FileRecord(Base):
     # File size in bytes; BigInteger supports up to ~9 EB
     size_bytes: Mapped[int] = mapped_column(BigInteger, nullable=False)
     purpose: Mapped[str] = mapped_column(
-        String(50), nullable=False,
+        String(50),
+        nullable=False,
         comment="profile_photo | horoscope",
     )
 
     # ── Virus scan ────────────────────────────────────────────────────────────
     scan_status: Mapped[ScanStatus] = mapped_column(
-        Enum(ScanStatus, values_callable=lambda x: [e.value for e in x], create_type=False), nullable=False, default=ScanStatus.PENDING
+        Enum(
+            ScanStatus,
+            values_callable=lambda x: [e.value for e in x],
+            create_type=False,
+        ),
+        nullable=False,
+        default=ScanStatus.PENDING,
     )
     scan_completed_at: Mapped[datetime | None] = mapped_column(
         DateTime(timezone=True), nullable=True

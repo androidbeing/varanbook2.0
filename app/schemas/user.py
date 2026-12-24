@@ -7,6 +7,7 @@ Validation rules:
   - phone: E.164 format
   - role: constrained to allowed values and role-elevation rules enforced in service layer
 """
+
 from __future__ import annotations
 
 import uuid
@@ -49,7 +50,9 @@ class UserCreate(BaseModel):
         pattern=r"^\+?[1-9]\d{6,14}$",
         examples=["+919876543210"],
     )
-    role: UserRole = UserRole.MEMBER  # caller may override; service enforces permissions
+    role: UserRole = (
+        UserRole.MEMBER
+    )  # caller may override; service enforces permissions
 
     @field_validator("password")
     @classmethod
@@ -76,7 +79,9 @@ class UserUpdate(BaseModel):
     phone: str | None = Field(None, pattern=r"^\+?[1-9]\d{6,14}$")
     fcm_token: str | None = Field(None, max_length=512)
     is_active: bool | None = None
-    avatar_key: str | None = Field(None, max_length=512, description="S3 object key for profile picture")
+    avatar_key: str | None = Field(
+        None, max_length=512, description="S3 object key for profile picture"
+    )
 
 
 class PasswordChange(BaseModel):
@@ -146,6 +151,7 @@ class OTPLoginRequest(BaseModel):
     @classmethod
     def phone_must_be_e164(cls, v: str) -> str:
         import re
+
         if not re.match(r"^\+[1-9]\d{6,14}$", v):
             raise ValueError("Phone number must be in E.164 format, e.g. +919876543210")
         return v
@@ -176,7 +182,7 @@ class LoginRequest(BaseModel):
     password: str
 
     @model_validator(mode="after")
-    def requires_email_or_phone(self) -> "LoginRequest":
+    def requires_email_or_phone(self) -> LoginRequest:
         if not self.email and not self.phone:
             raise ValueError("Provide either email or phone to log in.")
         return self
@@ -222,6 +228,7 @@ class UserList(BaseModel):
 
 # ── Member onboarding schemas ──────────────────────────────────────────────────
 
+
 class MemberOnboardRequest(BaseModel):
     """Minimal info required for admin-initiated member onboarding.
 
@@ -233,10 +240,12 @@ class MemberOnboardRequest(BaseModel):
     full_name: str = Field(..., min_length=2, max_length=200)
     email: EmailStr | None = None
     phone: str | None = Field(None, pattern=r"^\+?[1-9]\d{6,14}$")
-    gender: Gender  # required — set by admin at onboarding and locked for member editing
+    gender: (
+        Gender  # required — set by admin at onboarding and locked for member editing
+    )
 
     @model_validator(mode="after")
-    def at_least_one_contact(self) -> "MemberOnboardRequest":
+    def at_least_one_contact(self) -> MemberOnboardRequest:
         if not self.email and not self.phone:
             raise ValueError("Provide at least one of email or phone.")
         return self

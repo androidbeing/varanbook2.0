@@ -8,18 +8,16 @@ Key design decisions:
     `app.current_tenant_id` Postgres config variable, which RLS policies use.
 """
 
-from contextlib import asynccontextmanager
-from typing import AsyncGenerator
+from collections.abc import AsyncGenerator
 
 import structlog
-from sqlalchemy import event, text
+from sqlalchemy import text
 from sqlalchemy.ext.asyncio import (
     AsyncSession,
     async_sessionmaker,
     create_async_engine,
 )
-from sqlalchemy.orm import DeclarativeBase, MappedColumn, mapped_column
-from sqlalchemy.pool import NullPool
+from sqlalchemy.orm import DeclarativeBase
 
 from app.config import get_settings
 
@@ -32,7 +30,7 @@ engine = create_async_engine(
     str(settings.DATABASE_URL),
     pool_size=settings.DATABASE_POOL_SIZE,
     max_overflow=settings.DATABASE_MAX_OVERFLOW,
-    echo=settings.DEBUG,           # logs SQL when DEBUG=True
+    echo=settings.DEBUG,  # logs SQL when DEBUG=True
     future=True,
 )
 
@@ -40,7 +38,7 @@ engine = create_async_engine(
 AsyncSessionLocal = async_sessionmaker(
     bind=engine,
     class_=AsyncSession,
-    expire_on_commit=False,        # don't invalidate objects after commit
+    expire_on_commit=False,  # don't invalidate objects after commit
     autoflush=False,
 )
 
@@ -48,7 +46,6 @@ AsyncSessionLocal = async_sessionmaker(
 # ── Declarative base ───────────────────────────────────────────────────────────
 class Base(DeclarativeBase):
     """All ORM models inherit from this base."""
-    pass
 
 
 # ── Per-request session dependency ────────────────────────────────────────────

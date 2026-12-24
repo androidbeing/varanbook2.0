@@ -16,6 +16,7 @@ from sqlalchemy import (
     DateTime,
     Enum,
     ForeignKey,
+    Index,
     String,
     func,
     text,
@@ -44,6 +45,16 @@ class User(Base):
     """
 
     __tablename__ = "users"
+    __table_args__ = (
+        # Many users may have no phone, but no two may share one.
+        Index(
+            "uq_users_phone",
+            "phone",
+            unique=True,
+            postgresql_where=text("phone IS NOT NULL"),
+            sqlite_where=text("phone IS NOT NULL"),
+        ),
+    )
 
     # ── PK ───────────────────────────────────────────────────────────────────
     id: Mapped[uuid.UUID] = mapped_column(
@@ -54,7 +65,7 @@ class User(Base):
     tenant_id: Mapped[uuid.UUID | None] = mapped_column(
         UUID(as_uuid=True),
         ForeignKey("tenants.id", ondelete="CASCADE"),
-        nullable=True,          # NULL for SUPER_ADMINs
+        nullable=True,  # NULL for SUPER_ADMINs
         index=True,
     )
 
@@ -70,7 +81,9 @@ class User(Base):
 
     # ── Role / status ─────────────────────────────────────────────────────────
     role: Mapped[UserRole] = mapped_column(
-        Enum(UserRole, values_callable=lambda x: [e.value for e in x], create_type=False),
+        Enum(
+            UserRole, values_callable=lambda x: [e.value for e in x], create_type=False
+        ),
         nullable=False,
         default=UserRole.MEMBER,
     )
@@ -80,7 +93,9 @@ class User(Base):
         DateTime(timezone=True), nullable=True
     )
     phone_verified_at: Mapped[datetime | None] = mapped_column(
-        DateTime(timezone=True), nullable=True
+        DateTime(timezone=True),
+        nullable=True,
+        comment="Timestamp when the user's phone was verified via OTP",
     )
 
     # ── Device / push ─────────────────────────────────────────────────────────
@@ -108,7 +123,8 @@ class User(Base):
         DateTime(timezone=True), nullable=True
     )
     erased_at: Mapped[datetime | None] = mapped_column(
-        DateTime(timezone=True), nullable=True,
+        DateTime(timezone=True),
+        nullable=True,
         comment="Personal details removed; row kept only for payment records",
     )
 

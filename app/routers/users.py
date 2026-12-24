@@ -20,11 +20,20 @@ import hashlib
 import io
 import secrets
 import uuid
-from datetime import datetime, timedelta, timezone
+from datetime import UTC, datetime, timedelta
 from typing import Annotated
 
 import bcrypt as _bcrypt
-from fastapi import APIRouter, Depends, File, HTTPException, Query, Request, UploadFile, status
+from fastapi import (
+    APIRouter,
+    Depends,
+    File,
+    HTTPException,
+    Query,
+    Request,
+    UploadFile,
+    status,
+)
 from jose import JWTError
 from sqlalchemy import func, select, update
 from sqlalchemy.exc import IntegrityError
@@ -38,13 +47,18 @@ from app.auth.jwt import (
 )
 from app.config import get_settings
 from app.database import get_db
+from app.models.password_reset import PasswordResetToken
 from app.models.profile import Profile, ProfileStatus
+from app.models.refresh_token import RefreshToken
 from app.models.tenant import Tenant
 from app.models.user import User, UserRole
-from app.models.refresh_token import RefreshToken
-from app.models.password_reset import PasswordResetToken
+from app.schemas.safety import (
+    AccountDeletionRequest,
+    AccountDeletionResponse,
+    DeviceRead,
+    DeviceRegister,
+)
 from app.schemas.user import (
-    AdminCreate,
     AdminOnboardRequest,
     AdminOnboardResponse,
     BulkOnboardResponse,
@@ -65,12 +79,6 @@ from app.schemas.user import (
     UserList,
     UserRead,
     UserUpdate,
-)
-from app.schemas.safety import (
-    AccountDeletionRequest,
-    AccountDeletionResponse,
-    DeviceRead,
-    DeviceRegister,
 )
 from app.services.account_deletion import request_deletion
 from app.services.devices import forget_device, register_device
@@ -99,15 +107,17 @@ def _phone_variants(phone: str) -> list[str]:
 
     Firebase always returns +E.164; admins may have stored numbers without the +.
     """
-    stripped = phone.lstrip('+')
-    return [phone, stripped] if phone.startswith('+') else [phone, f"+{phone}"]
+    stripped = phone.lstrip("+")
+    return [phone, stripped] if phone.startswith("+") else [phone, f"+{phone}"]
 
 
 def _as_utc(value: datetime) -> datetime:
-    return value if value.tzinfo else value.replace(tzinfo=timezone.utc)
+    return value if value.tzinfo else value.replace(tzinfo=UTC)
 
 
-async def _issue_tokens(user: User, request: Request, db: AsyncSession) -> TokenResponse:
+async def _issue_tokens(
+    user: User, request: Request, db: AsyncSession
+) -> TokenResponse:
     """Create an access/refresh pair and store the refresh token for a full window."""
     raw_refresh = create_refresh_token(user.id, user.tenant_id, user.role.value)
     db.add(
@@ -115,7 +125,7 @@ async def _issue_tokens(user: User, request: Request, db: AsyncSession) -> Token
             user_id=user.id,
             token_hash=_sha256(raw_refresh),
             device_info=request.headers.get("user-agent", "")[:512],
-            expires_at=datetime.now(tz=timezone.utc)
+            expires_at=datetime.now(tz=UTC)
             + timedelta(days=settings.REFRESH_TOKEN_EXPIRE_DAYS),
         )
     )
@@ -140,11 +150,16 @@ async def _active_user_by_phone(phone: str, db: AsyncSession) -> User:
         User.id.in_(select(Profile.user_id).where(Profile.mobile.in_(variants))),
     ):
         user = await db.scalar(
-            select(User).where(match, User.is_active.is_(True)).order_by(User.created_at).limit(1)
+            select(User)
+            .where(match, User.is_active.is_(True))
+            .order_by(User.created_at)
+            .limit(1)
         )
         if user:
             return user
-    raise HTTPException(status_code=404, detail="No active account found for this phone number.")
+    raise HTTPException(
+        status_code=404, detail="No active account found for this phone number."
+    )
 
 
 # ── Routers ────────────────────────────────────────────────────────────────────
@@ -163,13 +178,9 @@ async def login(
 ) -> TokenResponse:
     # Resolve the user by whichever credential was supplied.
     if payload.email:
-        result = await db.execute(
-            select(User).where(User.email == payload.email)
-        )
+        result = await db.execute(select(User).where(User.email == payload.email))
     else:
-        result = await db.execute(
-            select(User).where(User.phone == payload.phone)
-        )
+        result = await db.execute(select(User).where(User.phone == payload.phone))
     user = result.scalar_one_or_none()
 
     if not user or not verify_password(payload.password, user.hashed_password):
@@ -177,7 +188,7 @@ async def login(
     if not user.is_active:
         raise HTTPException(status_code=403, detail="Account is deactivated.")
 
-    user.last_login_at = datetime.now(tz=timezone.utc)
+    user.last_login_at = datetime.now(tz=UTC)
 
     return await _issue_tokens(user, request, db)
 
@@ -204,14 +215,15 @@ async def login_otp(
     """
     try:
         from app.services.firebase import verify_phone_token
+
         verified_phone = verify_phone_token(payload.phone_firebase_token, payload.phone)
     except ValueError as exc:
         raise HTTPException(status_code=422, detail=str(exc))
 
     user = await _active_user_by_phone(verified_phone, db)
 
-    user.last_login_at = datetime.now(tz=timezone.utc)
-    user.phone_verified_at = datetime.now(tz=timezone.utc)
+    user.last_login_at = datetime.now(tz=UTC)
+    user.phone_verified_at = datetime.now(tz=UTC)
 
     return await _issue_tokens(user, request, db)
 
@@ -242,8 +254,10 @@ async def refresh_token(
     )
     stored = result.scalar_one_or_none()
     if not stored:
-        raise HTTPException(status_code=401, detail="Refresh token not recognised or revoked.")
-    if _as_utc(stored.expires_at) < datetime.now(tz=timezone.utc):
+        raise HTTPException(
+            status_code=401, detail="Refresh token not recognised or revoked."
+        )
+    if _as_utc(stored.expires_at) < datetime.now(tz=UTC):
         raise HTTPException(status_code=401, detail="Refresh token has expired.")
 
     user = await db.get(User, uuid.UUID(token_payload.sub))
@@ -252,12 +266,14 @@ async def refresh_token(
 
     # Revoke old token and issue new pair
     stored.is_revoked = True
-    stored.last_used_at = datetime.now(tz=timezone.utc)
+    stored.last_used_at = datetime.now(tz=UTC)
 
     return await _issue_tokens(user, request, db)
 
 
-@auth_router.post("/logout", status_code=status.HTTP_204_NO_CONTENT, summary="Revoke refresh token")
+@auth_router.post(
+    "/logout", status_code=status.HTTP_204_NO_CONTENT, summary="Revoke refresh token"
+)
 async def logout(
     body: LogoutRequest,
     db: Annotated[AsyncSession, Depends(get_db)],
@@ -274,7 +290,9 @@ async def logout(
         await db.flush()
 
 
-@auth_router.post("/forgot-password", status_code=204, summary="Request password reset email")
+@auth_router.post(
+    "/forgot-password", status_code=204, summary="Request password reset email"
+)
 async def forgot_password(
     body: PasswordResetRequest,
     db: Annotated[AsyncSession, Depends(get_db)],
@@ -287,7 +305,7 @@ async def forgot_password(
     user = result.scalar_one_or_none()
     if user:
         raw_token = secrets.token_urlsafe(32)
-        expires_at = datetime.now(tz=timezone.utc) + timedelta(hours=1)
+        expires_at = datetime.now(tz=UTC) + timedelta(hours=1)
         db.add(
             PasswordResetToken(
                 user_id=user.id,
@@ -299,6 +317,7 @@ async def forgot_password(
         # Import here to avoid circular deps; email service enqueues async send
         try:
             from app.services.email import EmailService
+
             await EmailService.send_password_reset(user.email, raw_token)
         except Exception:
             pass  # never surface email errors to caller
@@ -328,6 +347,7 @@ async def forgot_password_phone(
     # Step 1 — verify Firebase OTP token
     try:
         from app.services.firebase import verify_phone_token
+
         verified_phone = verify_phone_token(body.phone_firebase_token, body.phone)
     except ValueError as exc:
         raise HTTPException(status_code=422, detail=str(exc))
@@ -337,7 +357,7 @@ async def forgot_password_phone(
 
     # Step 3 — generate reset token (same flow as email-based reset)
     raw_token = secrets.token_urlsafe(32)
-    expires_at = datetime.now(tz=timezone.utc) + timedelta(hours=1)
+    expires_at = datetime.now(tz=UTC) + timedelta(hours=1)
     db.add(
         PasswordResetToken(
             user_id=user.id,
@@ -347,7 +367,7 @@ async def forgot_password_phone(
     )
 
     # Also mark phone as verified since they just proved ownership
-    user.phone_verified_at = datetime.now(tz=timezone.utc)
+    user.phone_verified_at = datetime.now(tz=UTC)
 
     await db.flush()
 
@@ -367,7 +387,7 @@ async def reset_password(
         )
     )
     record = result.scalar_one_or_none()
-    if not record or _as_utc(record.expires_at) < datetime.now(tz=timezone.utc):
+    if not record or _as_utc(record.expires_at) < datetime.now(tz=UTC):
         raise HTTPException(status_code=400, detail="Invalid or expired reset token.")
 
     user = await db.get(User, record.user_id)
@@ -376,10 +396,12 @@ async def reset_password(
 
     user.hashed_password = hash_password(body.new_password)
     record.is_used = True
-    record.used_at = datetime.now(tz=timezone.utc)
+    record.used_at = datetime.now(tz=UTC)
     # Whoever knew the old password must not stay signed in.
     await db.execute(
-        update(RefreshToken).where(RefreshToken.user_id == user.id).values(is_revoked=True)
+        update(RefreshToken)
+        .where(RefreshToken.user_id == user.id)
+        .values(is_revoked=True)
     )
     await db.flush()
 
@@ -470,7 +492,9 @@ async def onboard_admin(
         current_user.role != UserRole.SUPER_ADMIN
         and current_user.tenant_id != payload.tenant_id
     ):
-        raise HTTPException(status_code=403, detail="Cannot create admins for other tenants.")
+        raise HTTPException(
+            status_code=403, detail="Cannot create admins for other tenants."
+        )
 
     tenant = await db.get(Tenant, payload.tenant_id)
     if not tenant or not tenant.is_active:
@@ -497,9 +521,11 @@ async def onboard_admin(
 
     try:
         from app.services.email import EmailService
+
         await EmailService.send_member_invite(user.email, temp_password, user.full_name)
     except Exception as exc:
         import logging
+
         logging.getLogger(__name__).error(
             "onboard_admin_email_failed", extra={"email": user.email, "error": str(exc)}
         )
@@ -513,6 +539,7 @@ async def onboard_admin(
 # ────────────────────────────────────────────────────────────────────────────────
 # MEMBER ONBOARDING (admin-initiated)
 # ────────────────────────────────────────────────────────────────────────────────
+
 
 @users_router.post(
     "/onboard",
@@ -532,11 +559,15 @@ async def onboard_member(
     The member is expected to log in and complete their profile details afterwards.
     """
     if current_user.tenant_id is None:
-        raise HTTPException(status_code=400, detail="Super admins must specify a tenant.")
+        raise HTTPException(
+            status_code=400, detail="Super admins must specify a tenant."
+        )
 
     # Pre-check for duplicate email
     if payload.email:
-        existing = await db.scalar(select(User.id).where(User.email == payload.email.lower()))
+        existing = await db.scalar(
+            select(User.id).where(User.email == payload.email.lower())
+        )
         if existing:
             raise HTTPException(
                 status_code=409,
@@ -572,7 +603,9 @@ async def onboard_member(
         await db.flush()
     except IntegrityError:
         await db.rollback()
-        raise HTTPException(status_code=409, detail="Email or phone already registered.")
+        raise HTTPException(
+            status_code=409, detail="Email or phone already registered."
+        )
 
     await db.refresh(user)
 
@@ -582,7 +615,7 @@ async def onboard_member(
         user_id=user.id,
         tenant_id=user.tenant_id,
         gender=payload.gender,
-        mobile=user.phone,   # mirror User.phone → Profile.mobile
+        mobile=user.phone,  # mirror User.phone → Profile.mobile
         status=ProfileStatus.ACTIVE,
     )
     db.add(profile)
@@ -595,11 +628,16 @@ async def onboard_member(
     if user.email:
         try:
             from app.services.email import EmailService
-            await EmailService.send_member_invite(user.email, temp_password, user.full_name)
+
+            await EmailService.send_member_invite(
+                user.email, temp_password, user.full_name
+            )
         except Exception as exc:
             import logging
+
             logging.getLogger(__name__).error(
-                "onboard_member_email_failed", extra={"email": user.email, "error": str(exc)}
+                "onboard_member_email_failed",
+                extra={"email": user.email, "error": str(exc)},
             )
     return MemberOnboardResponse(
         user=UserRead.model_validate(user),
@@ -615,7 +653,9 @@ async def onboard_member(
 async def onboard_members_bulk(
     db: Annotated[AsyncSession, Depends(get_db)],
     current_user: Annotated[User, Depends(require_admin)],
-    file: UploadFile = File(..., description="CSV file with columns: full_name, email, phone (optional)"),
+    file: UploadFile = File(
+        ..., description="CSV file with columns: full_name, email, phone (optional)"
+    ),
 ) -> BulkOnboardResponse:
     """
     Upload a CSV file to onboard multiple members at once.
@@ -632,7 +672,9 @@ async def onboard_members_bulk(
         error    – row was malformed (missing required fields)
     """
     if current_user.tenant_id is None:
-        raise HTTPException(status_code=400, detail="Super admins must specify a tenant.")
+        raise HTTPException(
+            status_code=400, detail="Super admins must specify a tenant."
+        )
 
     raw = await file.read()
     try:
@@ -652,6 +694,7 @@ async def onboard_members_bulk(
         gender_raw = (record.get("gender") or "").strip().lower() or None
         # Validate gender value; ignore unrecognised values gracefully
         from app.models.profile import Gender as _Gender
+
         gender = gender_raw if gender_raw in {g.value for g in _Gender} else None
 
         if not email or not full_name:
@@ -669,22 +712,36 @@ async def onboard_members_bulk(
         # Pre-check email duplicate (explicit — faster than relying on IntegrityError)
         if await db.scalar(select(User.id).where(User.email == email)):
             skipped += 1
-            rows.append(BulkOnboardRow(row=row_num, email=email, status="skipped",
-                                       detail="Email already registered"))
+            rows.append(
+                BulkOnboardRow(
+                    row=row_num,
+                    email=email,
+                    status="skipped",
+                    detail="Email already registered",
+                )
+            )
             continue
 
         # Pre-check phone duplicate (no DB unique constraint on phone)
         if phone:
             phone_vars = _phone_variants(phone)
-            phone_exists = await db.scalar(select(User.id).where(User.phone.in_(phone_vars)))
+            phone_exists = await db.scalar(
+                select(User.id).where(User.phone.in_(phone_vars))
+            )
             if not phone_exists:
                 phone_exists = await db.scalar(
                     select(Profile.user_id).where(Profile.mobile.in_(phone_vars))
                 )
             if phone_exists:
                 skipped += 1
-                rows.append(BulkOnboardRow(row=row_num, email=email, status="skipped",
-                                           detail="Mobile number already registered"))
+                rows.append(
+                    BulkOnboardRow(
+                        row=row_num,
+                        email=email,
+                        status="skipped",
+                        detail="Mobile number already registered",
+                    )
+                )
                 continue
 
         temp_password = secrets.token_urlsafe(12)
@@ -721,6 +778,7 @@ async def onboard_members_bulk(
             # Send invite email — fire-and-forget
             try:
                 from app.services.email import EmailService
+
                 await EmailService.send_member_invite(email, temp_password, full_name)
             except Exception:
                 pass
@@ -748,6 +806,7 @@ async def onboard_members_bulk(
 # ────────────────────────────────────────────────────────────────────────────────
 # LIST MEMBERS (admin view)
 # ────────────────────────────────────────────────────────────────────────────────
+
 
 @users_router.get(
     "/members",
@@ -824,7 +883,9 @@ async def update_me(
 
 
 @users_router.post(
-    "/me/devices", response_model=DeviceRead, summary="Receive push notifications on this device"
+    "/me/devices",
+    response_model=DeviceRead,
+    summary="Receive push notifications on this device",
 )
 async def register_my_device(
     payload: DeviceRegister,
@@ -846,7 +907,9 @@ async def delete_my_account(
 ) -> AccountDeletionResponse:
     """Hides and signs out the member at once; personal data is erased 30 days later."""
     if current_user.role != UserRole.MEMBER:
-        raise HTTPException(status_code=403, detail="Centre accounts are closed by the platform.")
+        raise HTTPException(
+            status_code=403, detail="Centre accounts are closed by the platform."
+        )
 
     if payload.password:
         if not verify_password(payload.password, current_user.hashed_password):
@@ -858,9 +921,13 @@ async def delete_my_account(
             phone = verify_phone_token(payload.phone_firebase_token, payload.phone)
         except ValueError as exc:
             raise HTTPException(status_code=422, detail=str(exc))
-        mobile = await db.scalar(select(Profile.mobile).where(Profile.user_id == current_user.id))
+        mobile = await db.scalar(
+            select(Profile.mobile).where(Profile.user_id == current_user.id)
+        )
         own_numbers = {current_user.phone, mobile} - {None}
         if not own_numbers & set(_phone_variants(phone)):
-            raise HTTPException(status_code=400, detail="This is not your phone number.")
+            raise HTTPException(
+                status_code=400, detail="This is not your phone number."
+            )
 
     return AccountDeletionResponse(erase_after=await request_deletion(db, current_user))

@@ -1,0 +1,10 @@
+target-version = "py312"
+
+[lint]
+extend-ignore = [
+    "B008",   # FastAPI declares parameters with calls such as Query() and File()
+    # Emails, push and audit entries are best effort: a failure there must never
+    # undo the member's own action.
+    "BLE001",
+    "S110",
+]

@@ -13,12 +13,13 @@ Catchy plan names (seeded in migration 008):
 """
 
 import uuid
-from datetime import datetime, timezone, timedelta
+from datetime import UTC, datetime
 from decimal import Decimal
 from typing import Annotated
 
 from fastapi import APIRouter, Depends, HTTPException, Query, status
 from sqlalchemy import select
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
 
@@ -47,11 +48,14 @@ from app.schemas.tenant import TenantPaymentInfoRead, TenantUpdate
 # ── Routers ───────────────────────────────────────────────────────────────────
 # SuperAdmin-scoped endpoints live on a separate prefix so they don't clash
 # with tenant-scoped /plans routes.
-admin_router = APIRouter(prefix="/admin/plan-templates", tags=["Membership Plans – Admin"])
+admin_router = APIRouter(
+    prefix="/admin/plan-templates", tags=["Membership Plans – Admin"]
+)
 router = APIRouter(tags=["Membership Plans"])
 
 
 # ── Helpers ───────────────────────────────────────────────────────────────────
+
 
 def _subscription_read(sub: MemberSubscription) -> SubscriptionRead:
     """Build SubscriptionRead, merging plan template fields."""
@@ -80,12 +84,28 @@ def _add_months(dt: datetime, months: int) -> datetime:
     month = dt.month - 1 + months
     year = dt.year + month // 12
     month = month % 12 + 1
-    day = min(dt.day, [31, 29 if year % 4 == 0 and (year % 100 != 0 or year % 400 == 0)
-                        else 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31][month - 1])
+    day = min(
+        dt.day,
+        [
+            31,
+            29 if year % 4 == 0 and (year % 100 != 0 or year % 400 == 0) else 28,
+            31,
+            30,
+            31,
+            30,
+            31,
+            31,
+            30,
+            31,
+            30,
+            31,
+        ][month - 1],
+    )
     return dt.replace(year=year, month=month, day=day)
 
 
 # ── SuperAdmin: Plan Template CRUD ────────────────────────────────────────────
+
 
 @admin_router.get(
     "/",
@@ -163,6 +183,7 @@ async def update_plan_template(
 
 
 # ── Tenant-scoped: effective plans ────────────────────────────────────────────
+
 
 @router.get(
     "/plans",
@@ -281,7 +302,11 @@ async def override_plan_price(
 
     await db.flush()
 
-    effective_price = Decimal(str(ovr.custom_price_inr)) if ovr.custom_price_inr is not None else Decimal(str(template.base_price_inr))
+    effective_price = (
+        Decimal(str(ovr.custom_price_inr))
+        if ovr.custom_price_inr is not None
+        else Decimal(str(template.base_price_inr))
+    )
     return TenantPlanRead(
         id=template.id,
         name=template.name,
@@ -298,6 +323,7 @@ async def override_plan_price(
 
 
 # ── Tenant Payment Info ──────────────────────────────────────────────────────
+
 
 @router.get(
     "/tenant/payment-info",
@@ -369,6 +395,7 @@ async def update_tenant_payment_info(
 
 # ── Subscriptions ─────────────────────────────────────────────────────────────
 
+
 @router.get(
     "/subscriptions/me",
     response_model=SubscriptionRead | None,
@@ -396,8 +423,10 @@ async def get_my_subscription(
     # Lazy expiry: if the hourly background sweep hasn't run yet but the
     # subscription has already passed its expires_at, mark it now so the
     # member always receives an accurate response.
-    now = datetime.now(timezone.utc)
-    expires = sub.expires_at if sub.expires_at.tzinfo else sub.expires_at.replace(tzinfo=timezone.utc)
+    now = datetime.now(UTC)
+    expires = (
+        sub.expires_at if sub.expires_at.tzinfo else sub.expires_at.replace(tzinfo=UTC)
+    )
     if expires < now:
         sub.status = SubscriptionStatus.EXPIRED
         await db.commit()
@@ -429,7 +458,9 @@ async def list_subscriptions(
     )
     if status_filter:
         try:
-            query = query.where(MemberSubscription.status == SubscriptionStatus(status_filter))
+            query = query.where(
+                MemberSubscription.status == SubscriptionStatus(status_filter)
+            )
         except ValueError:
             raise HTTPException(
                 status_code=422,
@@ -446,9 +477,7 @@ async def list_subscriptions(
             )
         )
 
-    total_result = await db.execute(
-        select(func.count()).select_from(query.subquery())
-    )
+    total_result = await db.execute(select(func.count()).select_from(query.subquery()))
     total = total_result.scalar_one()
 
     items_result = await db.execute(
@@ -459,6 +488,16 @@ async def list_subscriptions(
     items = [_subscription_read(s) for s in items_result.scalars().all()]
     pages = max(1, -(-total // size))
     return {"items": items, "total": total, "page": page, "size": size, "pages": pages}
+
+
+def _already_subscribed() -> HTTPException:
+    return HTTPException(
+        status_code=409,
+        detail=(
+            "This member already has an active subscription. "
+            "Cancel it before assigning a new plan."
+        ),
+    )
 
 
 @router.post(
@@ -479,6 +518,7 @@ async def create_subscription(
     """
     # Verify the target user belongs to this tenant
     from sqlalchemy import select as _select
+
     from app.models.user import User as _User
 
     user_result = await db.execute(
@@ -500,13 +540,7 @@ async def create_subscription(
         )
     )
     if existing_result.scalar_one_or_none():
-        raise HTTPException(
-            status_code=409,
-            detail=(
-                "This member already has an active subscription. "
-                "Cancel it before assigning a new plan."
-            ),
-        )
+        raise _already_subscribed()
 
     template = await db.get(MembershipPlanTemplate, payload.plan_template_id)
     if not template or not template.is_active:
@@ -527,7 +561,7 @@ async def create_subscription(
         else template.base_price_inr
     )
 
-    starts_at = payload.starts_at or datetime.now(timezone.utc)
+    starts_at = payload.starts_at or datetime.now(UTC)
     expires_at = _add_months(starts_at, template.duration_months)
 
     sub = MemberSubscription(
@@ -542,7 +576,12 @@ async def create_subscription(
         created_by_id=current_user.id,
     )
     db.add(sub)
-    await db.flush()
+    try:
+        await db.flush()
+    except IntegrityError as exc:
+        # Another staff member assigned a plan between the check above and now.
+        await db.rollback()
+        raise _already_subscribed() from exc
 
     result = await db.execute(
         select(MemberSubscription)

@@ -9,7 +9,7 @@ import enum
 import uuid
 from datetime import datetime
 
-from sqlalchemy import DateTime, Enum, ForeignKey, String, Text, func, UniqueConstraint
+from sqlalchemy import DateTime, Enum, ForeignKey, Text, UniqueConstraint, func
 from sqlalchemy.dialects.postgresql import UUID
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
@@ -17,9 +17,9 @@ from app.database import Base
 
 
 class ShortlistStatus(str, enum.Enum):
-    SHORTLISTED = "shortlisted"   # sender expressed interest
-    ACCEPTED = "accepted"          # recipient accepted
-    REJECTED = "rejected"          # recipient declined
+    SHORTLISTED = "shortlisted"  # sender expressed interest
+    ACCEPTED = "accepted"  # recipient accepted
+    REJECTED = "rejected"  # recipient declined
 
 
 class Shortlist(Base):
@@ -38,7 +38,8 @@ class Shortlist(Base):
     __tablename__ = "shortlists"
     __table_args__ = (
         UniqueConstraint(
-            "from_profile_id", "to_profile_id",
+            "from_profile_id",
+            "to_profile_id",
             name="uq_shortlist_pair",
         ),
     )
@@ -66,7 +67,13 @@ class Shortlist(Base):
         index=True,
     )
     status: Mapped[ShortlistStatus] = mapped_column(
-        Enum(ShortlistStatus, values_callable=lambda x: [e.value for e in x], create_type=False), nullable=False, default=ShortlistStatus.SHORTLISTED
+        Enum(
+            ShortlistStatus,
+            values_callable=lambda x: [e.value for e in x],
+            create_type=False,
+        ),
+        nullable=False,
+        default=ShortlistStatus.SHORTLISTED,
     )
     note: Mapped[str | None] = mapped_column(Text, nullable=True)
 

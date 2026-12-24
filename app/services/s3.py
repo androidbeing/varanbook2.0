@@ -16,9 +16,9 @@ Usage:
     )
 """
 
-import mimetypes
 import uuid
-from datetime import datetime, timezone
+from datetime import UTC, datetime
+from typing import ClassVar
 
 import boto3
 from botocore.config import Config
@@ -42,9 +42,18 @@ _s3_client = boto3.client(
 class S3Service:
     """Handles S3 pre-signed URL generation and object key management."""
 
-    ALLOWED_PURPOSES = {"profile_photo", "horoscope", "avatar", "tenant_logo", "upi_qr"}
-    ALLOWED_CONTENT_TYPES = {
-        "image/jpeg", "image/png", "image/webp", "image/heic",
+    ALLOWED_PURPOSES: ClassVar[set[str]] = {
+        "profile_photo",
+        "horoscope",
+        "avatar",
+        "tenant_logo",
+        "upi_qr",
+    }
+    ALLOWED_CONTENT_TYPES: ClassVar[set[str]] = {
+        "image/jpeg",
+        "image/png",
+        "image/webp",
+        "image/heic",
         "application/pdf",
     }
 
@@ -61,7 +70,7 @@ class S3Service:
         e.g.: profile_photo/abc-123/2025/ebf1234-...jpg
         """
         ext = file_name.rsplit(".", 1)[-1].lower() if "." in file_name else "bin"
-        year = datetime.now(tz=timezone.utc).year
+        year = datetime.now(tz=UTC).year
         return f"{purpose}/{tenant_id}/{year}/{uuid.uuid4()}.{ext}"
 
     def generate_presigned_put(

@@ -16,11 +16,11 @@ Token payload structure:
   }
 """
 
-from datetime import datetime, timedelta, timezone
+from datetime import UTC, datetime, timedelta
 from typing import Any
 from uuid import UUID, uuid4
 
-from jose import JWTError, jwt
+from jose import jwt
 from pydantic import BaseModel
 
 from app.config import get_settings
@@ -29,17 +29,17 @@ settings = get_settings()
 
 
 class TokenPayload(BaseModel):
-    sub: str          # user_id as string
-    tid: str | None   # tenant_id; None for SUPER_ADMIN
-    rol: str          # UserRole
-    typ: str          # "access" or "refresh"
-    jti: str          # unique token ID
+    sub: str  # user_id as string
+    tid: str | None  # tenant_id; None for SUPER_ADMIN
+    rol: str  # UserRole
+    typ: str  # "access" or "refresh"
+    jti: str  # unique token ID
     exp: int
     iat: int
 
 
 def _utcnow() -> datetime:
-    return datetime.now(tz=timezone.utc)
+    return datetime.now(tz=UTC)
 
 
 def create_access_token(
