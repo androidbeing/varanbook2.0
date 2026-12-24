@@ -271,6 +271,9 @@ Planned work and its order are in [specs/README.md](specs/README.md).
 
 ## Production Deployment
 
+> **Do not release yet.** The database is changing to Zoho Catalyst Data Store, and the steps below
+> still expect an AWS database. Feature [003](specs/003-zoho-data-store/tasks.md) updates them.
+
 ### Architecture
 
 | Layer | Service |

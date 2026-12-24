@@ -1,4 +1,4 @@
-# Specification Quality Checklist: Zoho Data Store trial, then the move
+# Specification Quality Checklist: Varanbook on Catalyst Data Store
 
 **Purpose**: Validate specification completeness and quality before proceeding to planning
 **Created**: 2026-12-24

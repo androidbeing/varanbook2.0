@@ -14,7 +14,7 @@ receive the stores through one unit of work.
 
 **Primary Dependencies**: FastAPI, SQLAlchemy 2.0. No new library.
 
-**Storage**: PostgreSQL now. The interface must also fit Data Store.
+**Storage**: The existing SQL code now, Catalyst Data Store in feature 003. The interface is shaped for Data Store.
 
 **Testing**: pytest on SQLite and PostgreSQL
 

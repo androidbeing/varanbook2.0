@@ -12,7 +12,7 @@ Names and IDs stay the same. These rules apply to every table.
 | Date and time | UTC |
 | Uniqueness on two fields | One combined unique text field |
 
-## Trial tables
+## First tables, used in the proof
 
 | Table | Fields that change |
 | --- | --- |
@@ -20,7 +20,7 @@ Names and IDs stay the same. These rules apply to every table.
 | `profiles` | `photo_keys` as JSON text; `time_of_birth` as text; `browse_key` = centre, status and gender; `user_rowid`, `tenant_rowid` |
 | `shortlists` | `pair_key` = sender and recipient, unique; `from_profile_rowid`, `to_profile_rowid` |
 
-## Remaining tables, only after the decision
+## Remaining tables
 
 | Table | Fields that change |
 | --- | --- |

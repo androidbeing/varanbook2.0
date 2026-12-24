@@ -13,7 +13,7 @@ for each flow is built just before its screens, and is shared with the mobile ap
 
 **Primary Dependencies**: Add `vue-i18n` for two languages and Playwright for flow tests
 
-**Storage**: PostgreSQL through the stores from 002. New tables: saved profiles, payment claims, invitations
+**Storage**: Catalyst Data Store through the stores from 002. New tables: saved profiles, payment claims, invitations
 
 **Testing**: pytest, Playwright at phone, tablet and desktop sizes, and axe for accessibility
 

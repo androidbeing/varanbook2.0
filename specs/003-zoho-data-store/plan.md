@@ -1,18 +1,18 @@
-# Implementation Plan: Zoho Data Store trial, then the move
+# Implementation Plan: Varanbook on Catalyst Data Store
 
 **Branch**: set when work starts | **Date**: 2026-12-24 | **Spec**: [spec.md](./spec.md)
 
 ## Summary
 
-Phase A is a small, separate trial in `trials/zoho/`. Its report ends with a decision. Phase B, only if
-the owner says yes, adds `app/stores/zoho` against the interfaces from feature 002, then a rehearsed move.
+Add `app/stores/zoho` behind the interfaces from feature 002. Prove the three hardest tables first,
+then build the rest, then set up an empty live project. No data is moved.
 
 ## Technical Context
 
 **Language/Version**: Python 3.12
 
 **Primary Dependencies**: Catalyst REST API through httpx, which is already installed. The Zoho Python
-SDK is compared during the trial.
+SDK is compared at the start.
 
 **Storage**: Catalyst Data Store, India data centre
 
@@ -23,7 +23,7 @@ SDK is compared during the trial.
 **Constraints**: From Zoho's documentation, untested: five conditions and four joins per query, 30
 columns and 300 rows per read, no documented rollback, and 5,000 rows per table in development
 
-**Scale/Scope**: 3 tables in the trial, 15 in the move
+**Scale/Scope**: 15 tables, 3 of them in the proof
 
 ## Constitution Check
 
@@ -31,25 +31,23 @@ columns and 300 rows per read, no documented rollback, and 5,000 rows per table 
 | --- | --- |
 | I. Privacy | Tested. Includes the public sign-up check. |
 | II. API contract | Pass. Checked by the API comparison from 002. |
-| III. Tests first | Pass. The suites exist before the Zoho version. |
-| IV. Live systems | Pass. Invented data first, and the owner approves the move. |
+| III. Tests first | Pass. The suites exist before the Data Store version. |
+| IV. Live systems | Pass. Invented data first. The owner starts the live setup. |
 | V. Secrets | Pass. Keys come from environment settings. |
-| VI. Simple | A second database version, only if the trial passes. |
+| VI. Simple | One live database. The SQL version stays only for fast tests without a connection. |
 
 ## Project Structure
 
 ```text
-trials/zoho/                 # Phase A, deleted after the decision
-├── client.py
-├── seed.py
-├── scenarios.py
-└── load.py
-specs/003-zoho-data-store/trial-report.md
-app/stores/zoho/             # Phase B
-scripts/move/{export,load,verify,copy_back}.py
+app/stores/zoho/
+├── client.py                # sign-in, retries, errors
+├── centres.py ...           # one file per store
+└── repair.py                # removes half-made records
+scripts/catalyst/{setup,seed_invented,load_test,backup,restore}.py
+specs/003-zoho-data-store/proof-report.md
 ```
 
-**Structure Decision**: Keep the trial out of `app/`, so it can never reach the live service.
+**Structure Decision**: The proof uses the real `app/stores/zoho` code, so nothing is thrown away.
 
 ## Complexity Tracking
 
