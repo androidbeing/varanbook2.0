@@ -25,19 +25,25 @@ COLUMNS = [
     Column("moment", "datetime"),
     Column("amount", "bigint"),
     Column("note", "text"),
+    # Beside two unique varchar columns, as in the users table.
+    Column("number", "bigint", unique=True),
 ]
 
 
 async def prepare(client: CatalystClient) -> None:
-    names = {t["table_name"] for t in await client.call("GET", "/table") or []}
-    if TABLE not in names:
+    existing = {t["table_name"]: t for t in await client.call("GET", "/table") or []}
+    table = existing.get(TABLE)
+    if table is None:
         table = await client.call(
             "POST", "/table", json={"table_name": TABLE}, repeatable=False
         )
+    path = f"/table/{table['table_id']}/column"
+    found = {c["column_name"] for c in await client.call("GET", path) or []}
+    if missing := [column for column in COLUMNS if column.name not in found]:
         await client.call(
             "POST",
-            f"/table/{table['table_id']}/column",
-            json=[column_body(column) for column in COLUMNS],
+            path,
+            json=[column_body(column) for column in missing],
             repeatable=False,
         )
 
@@ -58,7 +64,8 @@ async def probe(client: CatalystClient) -> bool:
             json=[{"label": f"{run} {label}", **values}],
             repeatable=False,
         )
-        added.append(row["ROWID"])
+        # A saved row has it as a number, but a found row as text.
+        added.append(str(row["ROWID"]))
         return row
 
     async def find(condition: str, rest: str = "") -> list[dict]:
@@ -76,7 +83,11 @@ async def probe(client: CatalystClient) -> bool:
         found = await find(f"label = {literal(f"{run} O'Brien")}")
         report("A quote in a search is doubled", len(found) == 1)
         row = found[0] if found else first
-        report("False is returned as text", row["flag"] == "false", repr(row["flag"]))
+        report(
+            "False is returned as false",
+            str(row["flag"]).lower() == "false",
+            repr(row["flag"]),
+        )
         report(
             "A date and time comes back unchanged",
             str(row["moment"])[:19] == "2026-12-24 02:07:34",
@@ -105,9 +116,9 @@ async def probe(client: CatalystClient) -> bool:
         await client.call(
             "PATCH",
             f"/table/{TABLE}/row",
-            json=[{"ROWID": first["ROWID"], "note": None}],
+            json=[{"ROWID": added[0], "note": None}],
         )
-        [row] = await find(f"ROWID = {first['ROWID']}")
+        [row] = await find(f"ROWID = {added[0]}")
         report("A field can be emptied", row["note"] is None, repr(row["note"]))
 
         page = await find(
@@ -115,7 +126,41 @@ async def probe(client: CatalystClient) -> bool:
         )
         report(
             "The first page starts at 0",
-            [r["ROWID"] for r in page] == [first["ROWID"]],
+            [r["ROWID"] for r in page] == added[:1],
+        )
+
+        try:
+            await add("number 1", number=919100000001)
+            await add("number 2", number=919100000002)
+            report("Different unique numbers are accepted", True)
+            await add("number 3", number=919100000002)
+            report("A repeated unique number is refused", False)
+        except NotUnique:
+            report("A repeated unique number is refused", True)
+        except CatalystError as exc:
+            report("Unique numbers work", False, exc)
+
+        mine = f"ROWID IN ({', '.join(added)})"
+        await client.call(
+            "PATCH",
+            f"/table/{TABLE}/row",
+            json=[{"ROWID": rowid, "flag": True} for rowid in added],
+        )
+        changed = await find(f"{mine} AND flag = true")
+        report("Many rows change in one call", len(changed) == len(added))
+        blank = await find(f"{mine} AND moment IS NULL")
+        report("A search for blank works", len(blank) == len(added) - 1, len(blank))
+        await client.call(
+            "PATCH",
+            f"/table/{TABLE}/row",
+            json=[{"ROWID": added[0], "amount": 2}, {"ROWID": added[1], "amount": 1}],
+        )
+        ordered = await find(
+            f"ROWID IN ({', '.join(added[:2])})", " ORDER BY amount, ROWID LIMIT 0, 300"
+        )
+        report(
+            "Sorting by a field and then ROWID works",
+            [r["ROWID"] for r in ordered] == [added[1], added[0]],
         )
         counted = await client.query(
             f"SELECT flag, COUNT(ROWID) FROM {TABLE} GROUP BY flag"

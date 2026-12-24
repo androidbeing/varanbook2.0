@@ -92,13 +92,3 @@ async def test_counts_only_active_members(uow: UnitOfWork):
     centres = uow.centres(Scope.all_centres())
     assert await centres.count_active_members([busy.id, empty.id]) == {busy.id: 2}
     assert await centres.count_active_members([]) == {}
-
-
-async def test_account_phone_is_unique_but_may_be_blank(uow: UnitOfWork):
-    centre = await add_centre(uow)
-    first = await add_account(uow, centre, phone=None)
-    await add_account(uow, centre, phone=None)
-    await add_account(uow, centre, phone="+919100000009")
-    assert first.phone is None
-    with pytest.raises(NotUnique):
-        await add_account(uow, centre, phone="+919100000009")

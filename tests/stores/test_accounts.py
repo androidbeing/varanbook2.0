@@ -1,0 +1,151 @@
+"""What every version of AccountStore must do."""
+
+import uuid
+from datetime import UTC, datetime, timedelta
+
+import pytest
+
+from app.models.user import UserRole
+from app.stores import NotUnique, Scope, UnitOfWork
+from tests.stores.builders import add_account, add_centre, add_session
+
+pytestmark = pytest.mark.asyncio
+
+NOW = datetime(2026, 12, 24, 3, 9, tzinfo=UTC)
+
+
+async def test_account_phone_is_unique_but_may_be_blank(uow: UnitOfWork):
+    centre = await add_centre(uow)
+    first = await add_account(uow, centre, phone=None)
+    await add_account(uow, centre, phone=None)
+    await add_account(uow, centre, phone="+919100000009")
+    assert first.phone is None
+    with pytest.raises(NotUnique):
+        await add_account(uow, centre, phone="+919100000009")
+
+
+async def test_find_by_email_or_phone(uow: UnitOfWork):
+    accounts = uow.accounts(Scope.all_centres())
+    centre = await add_centre(uow)
+    account = await add_account(
+        uow, centre, email="o'neil@example.com", phone="+919100000001", is_active=False
+    )
+    assert (await accounts.get(account.id)).id == account.id
+    assert (await accounts.find_by_email("o'neil@example.com")).id == account.id
+    assert (await accounts.find_by_phone("+919100000001")).id == account.id
+    assert await accounts.get(uuid.uuid4()) is None
+    for odd in ("", "x' OR 'a'='a", "back\\slash"):
+        assert await accounts.find_by_email(odd) is None
+        assert await accounts.find_by_phone(odd) is None
+        assert await accounts.find_active_by_any_phone([odd]) is None
+
+
+async def test_any_form_of_a_phone_finds_the_active_account(uow: UnitOfWork):
+    accounts = uow.accounts(Scope.all_centres())
+    centre = await add_centre(uow)
+    account = await add_account(uow, centre, phone="919100000001")
+    forms = ["+919100000001", "919100000001"]
+
+    assert (await accounts.find_active_by_any_phone(forms)).id == account.id
+    assert await accounts.is_phone_in_use(forms)
+    await accounts.update(account, is_active=False)
+    assert await accounts.find_active_by_any_phone(forms) is None
+    assert await accounts.is_phone_in_use(forms)
+    assert not await accounts.is_phone_in_use(["+919100000002"])
+
+
+async def test_update_is_stored(uow: UnitOfWork):
+    centre = await add_centre(uow)
+    accounts = uow.accounts(Scope.centre(centre.id))
+    account = await add_account(uow, centre)
+    updated = await accounts.update(account, full_name="New", phone="+919100000001")
+    stored = await accounts.get(account.id)
+    for seen in (updated, stored):
+        assert (seen.full_name, seen.phone) == ("New", "+919100000001")
+
+    other = await add_account(uow, centre)
+    with pytest.raises(NotUnique):
+        await accounts.update(other, phone="+919100000001")
+
+
+async def test_member_pages_are_in_name_order(uow: UnitOfWork):
+    centre = await add_centre(uow)
+    for name in ("Chitra", "Anu", "Banu"):
+        await add_account(uow, centre, full_name=name)
+    await add_account(uow, centre, full_name="Closed", is_active=False)
+    await add_account(uow, centre, full_name="Leaving", deletion_requested_at=NOW)
+    await add_account(uow, centre, full_name="Staff", role=UserRole.ADMIN)
+    accounts = uow.accounts(Scope.centre(centre.id))
+
+    async def names(is_active: bool | None, page: int) -> tuple[list[str], int]:
+        members, total = await accounts.list_members(
+            is_active=is_active, page=page, page_size=2
+        )
+        return [m.full_name for m in members], total
+
+    assert await names(True, 1) == (["Anu", "Banu"], 3)
+    assert await names(True, 2) == (["Chitra"], 3)
+    assert await names(None, 2) == (["Chitra", "Closed"], 4)
+    assert await names(False, 1) == (["Closed"], 1)
+
+
+async def test_active_accounts_of_the_platform_itself(uow: UnitOfWork):
+    accounts = uow.accounts(Scope.all_centres())
+    await add_account(uow, await add_centre(uow))
+    admin = await accounts.create(
+        email="admin@example.com",
+        hashed_password="x",
+        full_name="Admin",
+        role=UserRole.SUPER_ADMIN,
+    )
+    assert [a.id for a in await accounts.list_active(None)] == [admin.id]
+
+
+async def test_sessions(uow: UnitOfWork):
+    accounts = uow.accounts(Scope.all_centres())
+    centre = await add_centre(uow)
+    mine, other = await add_account(uow, centre), await add_account(uow, centre)
+    for account, token in ((mine, "one"), (mine, "two"), (other, "three")):
+        await add_session(uow, account, token)
+
+    async def ended() -> list[bool]:
+        return [
+            (await accounts.find_session(t)).is_revoked for t in ("one", "two", "three")
+        ]
+
+    assert await accounts.find_session("unknown") is None
+    assert (await accounts.find_session("one")).user_id == mine.id
+    assert await ended() == [False, False, False]
+    await accounts.end_session(await accounts.find_session("one"), last_used_at=NOW)
+    assert await ended() == [True, False, False]
+    await accounts.end_all_sessions(mine.id)
+    assert await ended() == [True, True, False]
+
+
+async def test_password_reset_is_found_until_used(uow: UnitOfWork):
+    accounts = uow.accounts(Scope.all_centres())
+    account = await add_account(uow, await add_centre(uow))
+    await accounts.add_password_reset(
+        user_id=account.id, token_hash="hash", expires_at=NOW + timedelta(hours=1)
+    )
+    reset = await accounts.find_unused_password_reset("hash")
+    assert reset.user_id == account.id
+    await accounts.use_password_reset(reset)
+    assert await accounts.find_unused_password_reset("hash") is None
+
+
+async def test_savepoint_undoes_only_its_own_changes(uow: UnitOfWork):
+    accounts = uow.accounts(Scope.all_centres())
+    centre = await add_centre(uow)
+    await add_account(uow, centre, email="kept@example.com")
+
+    with pytest.raises(NotUnique):
+        async with uow.savepoint():
+            await add_account(uow, centre, email="undone@example.com")
+            await add_account(uow, centre, email="kept@example.com")
+    async with uow.savepoint():
+        await add_account(uow, centre, email="later@example.com")
+
+    assert await accounts.find_by_email("kept@example.com")
+    assert await accounts.find_by_email("undone@example.com") is None
+    assert await accounts.find_by_email("later@example.com")

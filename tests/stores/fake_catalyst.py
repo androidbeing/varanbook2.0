@@ -1,9 +1,9 @@
 """
 A stand-in for Zoho Catalyst, so the Data Store code can be tested offline.
 
-It follows Zoho's documentation: values come back as text, a query has at most
-five conditions and 300 rows, and there is no rollback. It cannot prove how the
-real service behaves. `scripts/catalyst/probe.py` checks that.
+It follows Zoho's documentation and what `scripts/catalyst/probe.py` found on the
+real service: numbers come back as text, a query has at most five conditions and
+300 rows, a table has at most two unique varchar columns, and there is no rollback.
 """
 
 import json
@@ -15,7 +15,7 @@ from urllib.parse import parse_qs
 import httpx
 
 from app.stores.zoho.client import API_URL, TOKEN_URL, CatalystClient
-from app.stores.zoho.schema import tables
+from app.stores.zoho.schema import UNIQUE_VARCHAR_LIMIT, tables
 
 PROJECT = "1234"
 
@@ -65,6 +65,14 @@ class FakeCatalyst:
 
     def _add_column(self, table: str, column: dict) -> None:
         name = column["column_name"]
+        in_table = [*self.columns[table].values(), column]
+        unique = [
+            c
+            for c in in_table
+            if c["data_type"] == "varchar" and str(c.get("is_unique")).lower() == "true"
+        ]
+        if len(unique) > UNIQUE_VARCHAR_LIMIT:
+            raise PermissionError("Reached max number of columns of Unique varchar")
         self._db.execute(f"ALTER TABLE {table} ADD COLUMN {name}")
         if str(column.get("is_unique")).lower() == "true":
             self._db.execute(f"CREATE UNIQUE INDEX {table}_{name} ON {table} ({name})")
@@ -114,6 +122,8 @@ class FakeCatalyst:
                 case "POST", ["table", table, "row"]:
                     data = [self._insert(table, row) for row in body]
                 case "PATCH", ["table", table, "row"]:
+                    if len(body) > 200:
+                        raise ValueError("at most 200 rows")
                     data = [self._update(table, row) for row in body]
                 case "DELETE", ["table", table, "row", rowid]:
                     self._db.execute(f"DELETE FROM {table} WHERE ROWID = ?", [rowid])
@@ -122,6 +132,8 @@ class FakeCatalyst:
                     return refusal(404, "INVALID_ID")
         except sqlite3.IntegrityError:
             return refusal(409, "DUPLICATE_VALUE")
+        except PermissionError as exc:
+            return refusal(403, "INVALID_OPERATION", str(exc))
         except (ValueError, sqlite3.Error) as exc:
             return refusal(400, "INVALID_INPUT", str(exc))
         return httpx.Response(200, json={"status": "success", "data": data})
@@ -150,7 +162,7 @@ class FakeCatalyst:
         cursor = self._db.execute(
             f"INSERT INTO {table} ({names}) VALUES ({marks})", list(row.values())
         )
-        return self._row(table, cursor.lastrowid)
+        return {**self._row(table, cursor.lastrowid), "ROWID": cursor.lastrowid}
 
     def _update(self, table: str, row: dict) -> dict:
         row = dict(row)
@@ -172,6 +184,8 @@ class FakeCatalyst:
         where = re.search(r" WHERE (.*?)( GROUP| ORDER| LIMIT|$)", without_text)
         if where and len(re.split(r" (?:AND|OR) ", where[1])) > 5:
             raise ValueError("at most five conditions")
+        if " IN ()" in without_text:
+            raise ValueError("an empty list")
         limit = re.search(r" LIMIT (\d+), (\d+)$", without_text)
         if limit and int(limit[2]) > 300:
             raise ValueError("at most 300 rows")
@@ -183,9 +197,10 @@ class FakeCatalyst:
         for name in row.keys():  # noqa: SIM118 - a Row iterates over its values
             value = row[name]
             column = self.columns[table].get(name, {})
-            if value is not None and column.get("data_type") == "boolean":
-                value = "true" if value else "false"
-            result[name] = None if value is None else str(value)
+            if value is not None:
+                is_boolean = column.get("data_type") == "boolean"
+                value = bool(value) if is_boolean else str(value)
+            result[name] = value
         return result
 
 

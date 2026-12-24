@@ -1,6 +1,7 @@
 """Records made through the stores, so they exist in whichever is tested."""
 
 import uuid
+from datetime import UTC, datetime, timedelta
 
 from app.models.tenant import Tenant
 from app.models.user import User, UserRole
@@ -30,4 +31,13 @@ async def add_account(uow: UnitOfWork, centre: Tenant, **fields) -> User:
             "role": UserRole.MEMBER,
             **fields,
         }
+    )
+
+
+async def add_session(uow: UnitOfWork, account: User, token_hash: str) -> None:
+    await uow.accounts(Scope.all_centres()).add_session(
+        user_id=account.id,
+        token_hash=token_hash,
+        device_info="Test",
+        expires_at=datetime.now(UTC) + timedelta(days=30),
     )

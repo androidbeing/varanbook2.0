@@ -17,12 +17,14 @@ these rules, and `scripts/catalyst/setup.py` creates them.
 
 Emoji are refused with a clear message, because Data Store would silently turn them into `?`.
 Unique fields can hold at most 255 characters, so `users.email`, `file_records.object_key`,
-`refresh_tokens.token_hash` and `membership_plan_templates.name` are limited to that.
+`refresh_tokens.token_hash` and `membership_plan_templates.name` are limited to that. A table can have
+only two unique text fields. Zoho does not document this; it refused a third on 24 December 2026.
 
 ## Extra fields
 
 | Table | Field | Holds | Unique |
 | --- | --- | --- | --- |
+| `users` | `phone_key` | Digits of the phone as a number, as `id` and `email` use the two unique text fields | Yes |
 | `profiles` | `browse_key` | Centre, status and gender, to save query conditions | No |
 | `shortlists` | `pair_key` | Sender and recipient | Yes |
 | `tenant_plan_overrides` | `centre_plan_key` | Centre and plan | Yes |
@@ -36,4 +38,5 @@ Unique fields can hold at most 255 characters, so `users.email`, `file_records.o
 - A quote inside a searched value is written twice. A backslash is never sent.
 - Many rows may leave a unique field blank.
 - The first page starts at 0. Zoho's examples disagree.
-- Yes and no values come back as text.
+- Yes and no values may come back as text or as true and false. Both are understood.
+- A saved row returns its `ROWID` as a number, but a query returns it as text.

@@ -11,7 +11,6 @@ ROOT = Path(__file__).parent.parent
 # Files that still use the database directly. This list may only get shorter:
 # remove a file here when its calls have moved to app/stores.
 STILL_DIRECT = {
-    "app/auth/dependencies.py",
     "app/main.py",
     "app/middleware/audit.py",
     "app/routers/files.py",

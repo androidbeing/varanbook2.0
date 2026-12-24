@@ -10,7 +10,8 @@ class NotUnique(Exception):
     """
     A value that must be unique is already in use.
 
-    Everything the request had saved so far has been undone.
+    Everything the request had saved so far has been undone, or, inside
+    `uow.savepoint()`, everything since it began.
     """
 
 

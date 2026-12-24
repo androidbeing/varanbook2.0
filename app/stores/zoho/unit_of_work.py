@@ -1,7 +1,7 @@
 """stores/zoho/unit_of_work.py – All stores on one Catalyst connection."""
 
 from collections.abc import AsyncGenerator
-from contextlib import asynccontextmanager
+from contextlib import AbstractAsyncContextManager, asynccontextmanager
 
 from app.stores.base import Scope
 from app.stores.zoho.accounts import ZohoAccountStore
@@ -22,6 +22,9 @@ class ZohoUnitOfWork:
 
     def accounts(self, scope: Scope) -> ZohoAccountStore:
         return ZohoAccountStore(self._client, scope, self._undo)
+
+    def savepoint(self) -> AbstractAsyncContextManager[None]:
+        return self._undo.savepoint()
 
 
 @asynccontextmanager

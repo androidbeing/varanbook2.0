@@ -11,5 +11,7 @@ async def flush_unique(session: AsyncSession) -> None:
     try:
         await session.flush()
     except IntegrityError as exc:
-        await session.rollback()
+        # Inside a savepoint, leaving it undoes the changes.
+        if not session.in_nested_transaction():
+            await session.rollback()
         raise NotUnique from exc

@@ -19,12 +19,19 @@ from app.models.user import User
 from app.stores import NotStorable, NotUnique, Scope, Unavailable
 from app.stores.zoho import client as client_module
 from app.stores.zoho.client import CatalystError
-from app.stores.zoho.schema import KEYS, column_for, decode, encode, tables
+from app.stores.zoho.schema import (
+    KEYS,
+    UNIQUE_VARCHAR_LIMIT,
+    column_for,
+    decode,
+    encode,
+    tables,
+)
 from app.stores.zoho.table import UndoLog, Unsearchable, ZohoTable, literal
 from app.stores.zoho.unit_of_work import zoho_unit_of_work
 from scripts.catalyst.probe import prepare, probe
 from scripts.catalyst.setup import set_up
-from tests.stores.builders import add_account, add_centre
+from tests.stores.builders import add_account, add_centre, add_session
 from tests.stores.fake_catalyst import FakeCatalyst, refusal
 
 
@@ -135,6 +142,25 @@ async def test_duplicate_reported_as_text_is_recognised(catalyst: FakeCatalyst):
             await add_centre(uow)
 
 
+@pytest.mark.asyncio
+async def test_many_sessions_end_and_come_back_on_failure(catalyst: FakeCatalyst):
+    async with zoho_unit_of_work(catalyst.client()) as uow:
+        user = await add_account(uow, await add_centre(uow))
+        for number in range(301):
+            await add_session(uow, user, f"hash-{number}")
+
+    def ended() -> int:
+        return sum(row["is_revoked"] for row in catalyst.rows("refresh_tokens"))
+
+    with pytest.raises(Unavailable):
+        async with zoho_unit_of_work(catalyst.client()) as uow:
+            accounts = uow.accounts(Scope.all_centres())
+            await accounts.end_all_sessions(user.id)
+            assert ended() == 301
+            raise Unavailable
+    assert ended() == 0
+
+
 # ── Queries ───────────────────────────────────────────────────────────────────
 def test_values_in_queries_are_quoted():
     assert literal("O'Brien") == "'O''Brien'"
@@ -177,7 +203,8 @@ def test_condition_limit(catalyst: FakeCatalyst):
 )
 def test_values_survive(column, value, stored):
     assert encode(column, value) == stored
-    # Data Store returns text.
+    # Data Store returns text, and true or false itself in some answers.
+    assert not isinstance(stored, bool) or decode(column, stored) == value
     answer = str(stored).lower() if isinstance(stored, bool) else str(stored)
     assert decode(column, answer) == value
 
@@ -207,6 +234,20 @@ def test_every_uniqueness_rule_is_kept():
             assert kept or by_key, (table.name, [c.name for c in columns])
 
 
+def test_unique_varchar_columns_fit_in_each_table():
+    for name, columns in tables().items():
+        unique = [c.name for c in columns if c.unique and c.data_type == "varchar"]
+        assert len(unique) <= UNIQUE_VARCHAR_LIMIT, (name, unique)
+
+
+def test_phone_numbers_are_compared_by_their_digits():
+    key = KEYS["users"].value
+    assert key({"phone": "+91 91000-00009"}) == key({"phone": "919100000009"})
+    assert key({"phone": None}) is key({"phone": "none"}) is None
+    with pytest.raises(NotStorable):
+        key({"phone": "9" * 19})
+
+
 def test_ended_memberships_do_not_block_a_new_one():
     row = {"user_id": "u", "tenant_id": "t", "status": "active"}
     key = KEYS["member_subscriptions"].value
@@ -231,10 +272,10 @@ async def test_setup_creates_what_is_missing_once(capsys):
     assert {r.method for r in catalyst.requests} == {"GET"}
 
     # A wrong column is reported and left alone.
-    catalyst.columns["users"]["phone"]["is_unique"] = "false"
+    catalyst.columns["users"]["email"]["is_unique"] = "false"
     capsys.readouterr()
     assert not await set_up(client, apply=True)
-    assert "users.phone: must be unique" in capsys.readouterr().out
+    assert "users.email: must be unique" in capsys.readouterr().out
 
 
 @pytest.mark.asyncio

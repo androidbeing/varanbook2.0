@@ -1,13 +1,14 @@
-"""The centre screens' API with its centres in Data Store."""
+"""The API with its centres and accounts in Data Store."""
 
 import httpx
 import pytest
 
 from app import stores
-from app.models.user import UserRole
+from app.models.user import User, UserRole
 from app.services.email import EmailService
 from app.stores.zoho import client as client_module
-from tests.conftest import make_user
+from app.stores.zoho.unit_of_work import ZohoUnitOfWork
+from tests.conftest import _hash_password
 from tests.helpers import headers_for
 from tests.stores.fake_catalyst import FakeCatalyst
 
@@ -24,6 +25,16 @@ CENTRE = {
 }
 
 
+async def add_user(catalyst: FakeCatalyst, email: str) -> User:
+    accounts = ZohoUnitOfWork(catalyst.client()).accounts(stores.Scope.all_centres())
+    return await accounts.create(
+        email=email,
+        hashed_password=_hash_password("Test@1234"),
+        full_name="Name",
+        role=UserRole.SUPER_ADMIN,
+    )
+
+
 @pytest.fixture
 def on_zoho(catalyst: FakeCatalyst, monkeypatch: pytest.MonkeyPatch) -> FakeCatalyst:
     async def _send(**_):
@@ -38,9 +49,8 @@ def on_zoho(catalyst: FakeCatalyst, monkeypatch: pytest.MonkeyPatch) -> FakeCata
 
 
 @pytest.fixture
-async def admin(db) -> dict:
-    # Sign-in still uses SQL until accounts have moved.
-    return headers_for(await make_user(db, None, role=UserRole.SUPER_ADMIN))
+async def admin(on_zoho) -> dict:
+    return headers_for(await add_user(on_zoho, "admin@example.com"))
 
 
 async def test_centre_from_creation_to_closing(client, on_zoho, admin):
@@ -52,7 +62,7 @@ async def test_centre_from_creation_to_closing(client, on_zoho, admin):
     assert created.status_code == 201, created.text
     centre = created.json()
     url = f"/admin/tenants/{centre['id']}"
-    assert on_zoho.rows("users")[0]["tenant_id"] == centre["id"]
+    assert on_zoho.rows("users")[1]["tenant_id"] == centre["id"]
 
     listed = (await client.get("/admin/tenants/", headers=admin)).json()
     assert [c["castes"] for c in listed["items"]] == [["Iyer"]]
@@ -87,3 +97,68 @@ async def test_trouble_is_explained(client, on_zoho, admin):
     down = await client.get("/public/tenant/new-centre")
     assert down.status_code == 503
     assert "try again" in down.json()["detail"]
+
+
+async def test_sessions_and_passwords(client, on_zoho, monkeypatch):
+    sent = []
+
+    async def _send(*args):
+        sent.append(args)
+
+    monkeypatch.setattr(EmailService, "send_password_reset", _send)
+    await add_user(on_zoho, "ravi@example.com")
+
+    async def login(password: str) -> httpx.Response:
+        body = {"email": "ravi@example.com", "password": password}
+        return await client.post("/auth/login", json=body)
+
+    async def refresh(tokens: dict) -> httpx.Response:
+        body = {"refresh_token": tokens["refresh_token"]}
+        return await client.post("/auth/refresh", json=body)
+
+    first = (await login("Test@1234")).json()
+    headers = {"Authorization": f"Bearer {first['access_token']}"}
+    me = (await client.get("/users/me", headers=headers)).json()
+    assert me["email"] == "ravi@example.com"
+    second = (await refresh(first)).json()
+    assert (await refresh(first)).status_code == 401
+    await client.post("/auth/logout", json={"refresh_token": second["refresh_token"]})
+    assert (await refresh(second)).status_code == 401
+
+    third = (await login("Test@1234")).json()
+    await client.post("/auth/forgot-password", json={"email": "ravi@example.com"})
+    body = {"token": sent[0][1], "new_password": "Changed@123"}
+    assert (await client.post("/auth/reset-password", json=body)).status_code == 204
+    assert (await client.post("/auth/reset-password", json=body)).status_code == 400
+    assert (await refresh(third)).status_code == 401
+    assert (await login("Test@1234")).status_code == 401
+    assert (await login("Changed@123")).status_code == 200
+
+
+async def test_staff_and_member_lists(client, on_zoho, admin):
+    centre = await client.post("/admin/tenants/", json=CENTRE, headers=admin)
+    centre_id = centre.json()["id"]
+    staff = await client.post(
+        "/users/admin",
+        json={"tenant_id": centre_id, "email": "s@example.com", "full_name": "Staff"},
+        headers=admin,
+    )
+    assert staff.status_code == 201, staff.text
+    login = {"email": "s@example.com", "password": staff.json()["temp_password"]}
+    token = (await client.post("/auth/login", json=login)).json()["access_token"]
+    for name in ("Chitra", "Anu"):
+        joined = await client.post(
+            "/users/",
+            json={
+                "full_name": name,
+                "email": f"{name}@example.com",
+                "password": "Test@1234",
+            },
+            headers={"X-Tenant-ID": centre_id},
+        )
+        assert joined.status_code == 201, joined.text
+    listed = await client.get(
+        "/users/members", headers={"Authorization": f"Bearer {token}"}
+    )
+    assert [m["full_name"] for m in listed.json()["items"]] == ["Anu", "Chitra"]
+    assert listed.json()["total"] == 2

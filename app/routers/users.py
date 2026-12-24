@@ -35,8 +35,7 @@ from fastapi import (
     status,
 )
 from jose import JWTError
-from sqlalchemy import func, select, update
-from sqlalchemy.exc import IntegrityError
+from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.auth.dependencies import get_current_user, require_admin
@@ -47,9 +46,7 @@ from app.auth.jwt import (
 )
 from app.config import get_settings
 from app.database import get_db
-from app.models.password_reset import PasswordResetToken
 from app.models.profile import Profile, ProfileStatus
-from app.models.refresh_token import RefreshToken
 from app.models.tenant import Tenant
 from app.models.user import User, UserRole
 from app.schemas.safety import (
@@ -83,6 +80,8 @@ from app.schemas.user import (
 from app.services.account_deletion import request_deletion
 from app.services.devices import forget_device, register_device
 from app.services.profile_access import assert_can_register_file
+from app.stores import NotStorable, NotUnique, Scope, UnitOfWork, get_uow
+from app.stores.interfaces import AccountStore
 
 settings = get_settings()
 
@@ -115,21 +114,21 @@ def _as_utc(value: datetime) -> datetime:
     return value if value.tzinfo else value.replace(tzinfo=UTC)
 
 
-async def _issue_tokens(
-    user: User, request: Request, db: AsyncSession
-) -> TokenResponse:
+def _accounts(uow: UnitOfWork) -> AccountStore:
+    """For signing in and a person's own account, whichever centre it is in."""
+    return uow.accounts(Scope.all_centres())
+
+
+async def _issue_tokens(user: User, request: Request, uow: UnitOfWork) -> TokenResponse:
     """Create an access/refresh pair and store the refresh token for a full window."""
     raw_refresh = create_refresh_token(user.id, user.tenant_id, user.role.value)
-    db.add(
-        RefreshToken(
-            user_id=user.id,
-            token_hash=_sha256(raw_refresh),
-            device_info=request.headers.get("user-agent", "")[:512],
-            expires_at=datetime.now(tz=UTC)
-            + timedelta(days=settings.REFRESH_TOKEN_EXPIRE_DAYS),
-        )
+    await _accounts(uow).add_session(
+        user_id=user.id,
+        token_hash=_sha256(raw_refresh),
+        device_info=request.headers.get("user-agent", "")[:512],
+        expires_at=datetime.now(tz=UTC)
+        + timedelta(days=settings.REFRESH_TOKEN_EXPIRE_DAYS),
     )
-    await db.flush()
     return TokenResponse(
         access_token=create_access_token(user.id, user.tenant_id, user.role.value),
         refresh_token=raw_refresh,
@@ -137,29 +136,24 @@ async def _issue_tokens(
     )
 
 
-async def _active_user_by_phone(phone: str, db: AsyncSession) -> User:
-    """
-    Find the account for a verified phone number.
-
-    The number an account signs in with wins over one typed as a contact number
-    on somebody else's profile.
-    """
-    variants = _phone_variants(phone)
-    for match in (
-        User.phone.in_(variants),
-        User.id.in_(select(Profile.user_id).where(Profile.mobile.in_(variants))),
-    ):
-        user = await db.scalar(
-            select(User)
-            .where(match, User.is_active.is_(True))
-            .order_by(User.created_at)
-            .limit(1)
-        )
-        if user:
-            return user
-    raise HTTPException(
-        status_code=404, detail="No active account found for this phone number."
+async def _start_password_reset(user: User, uow: UnitOfWork) -> str:
+    """Return a token that lets its holder choose a new password within an hour."""
+    raw_token = secrets.token_urlsafe(32)
+    await _accounts(uow).add_password_reset(
+        user_id=user.id,
+        token_hash=_sha256(raw_token),
+        expires_at=datetime.now(tz=UTC) + timedelta(hours=1),
     )
+    return raw_token
+
+
+async def _active_user_by_phone(phone: str, uow: UnitOfWork) -> User:
+    user = await _accounts(uow).find_active_by_any_phone(_phone_variants(phone))
+    if not user:
+        raise HTTPException(
+            status_code=404, detail="No active account found for this phone number."
+        )
+    return user
 
 
 # ── Routers ────────────────────────────────────────────────────────────────────
@@ -174,23 +168,23 @@ users_router = APIRouter(prefix="/users", tags=["User Management"])
 async def login(
     payload: LoginRequest,
     request: Request,
-    db: Annotated[AsyncSession, Depends(get_db)],
+    uow: Annotated[UnitOfWork, Depends(get_uow)],
 ) -> TokenResponse:
     # Resolve the user by whichever credential was supplied.
+    accounts = _accounts(uow)
     if payload.email:
-        result = await db.execute(select(User).where(User.email == payload.email))
+        user = await accounts.find_by_email(payload.email)
     else:
-        result = await db.execute(select(User).where(User.phone == payload.phone))
-    user = result.scalar_one_or_none()
+        user = await accounts.find_by_phone(payload.phone)
 
     if not user or not verify_password(payload.password, user.hashed_password):
         raise HTTPException(status_code=401, detail="Incorrect credentials.")
     if not user.is_active:
         raise HTTPException(status_code=403, detail="Account is deactivated.")
 
-    user.last_login_at = datetime.now(tz=UTC)
+    await accounts.update(user, last_login_at=datetime.now(tz=UTC))
 
-    return await _issue_tokens(user, request, db)
+    return await _issue_tokens(user, request, uow)
 
 
 @auth_router.post(
@@ -201,7 +195,7 @@ async def login(
 async def login_otp(
     payload: OTPLoginRequest,
     request: Request,
-    db: Annotated[AsyncSession, Depends(get_db)],
+    uow: Annotated[UnitOfWork, Depends(get_uow)],
 ) -> TokenResponse:
     """
     Phone OTP login – two steps in one:
@@ -220,12 +214,12 @@ async def login_otp(
     except ValueError as exc:
         raise HTTPException(status_code=422, detail=str(exc))
 
-    user = await _active_user_by_phone(verified_phone, db)
+    user = await _active_user_by_phone(verified_phone, uow)
 
-    user.last_login_at = datetime.now(tz=UTC)
-    user.phone_verified_at = datetime.now(tz=UTC)
+    now = datetime.now(tz=UTC)
+    await _accounts(uow).update(user, last_login_at=now, phone_verified_at=now)
 
-    return await _issue_tokens(user, request, db)
+    return await _issue_tokens(user, request, uow)
 
 
 @auth_router.post(
@@ -234,7 +228,7 @@ async def login_otp(
 async def refresh_token(
     body: RefreshRequest,
     request: Request,
-    db: Annotated[AsyncSession, Depends(get_db)],
+    uow: Annotated[UnitOfWork, Depends(get_uow)],
 ) -> TokenResponse:
     try:
         token_payload = decode_token(body.refresh_token)
@@ -245,30 +239,23 @@ async def refresh_token(
         raise HTTPException(status_code=401, detail="Provide a refresh token.")
 
     # Look up the stored token by hash
-    token_hash = _sha256(body.refresh_token)
-    result = await db.execute(
-        select(RefreshToken).where(
-            RefreshToken.token_hash == token_hash,
-            RefreshToken.is_revoked.is_(False),
-        )
-    )
-    stored = result.scalar_one_or_none()
-    if not stored:
+    accounts = _accounts(uow)
+    stored = await accounts.find_session(_sha256(body.refresh_token))
+    if not stored or stored.is_revoked:
         raise HTTPException(
             status_code=401, detail="Refresh token not recognised or revoked."
         )
     if _as_utc(stored.expires_at) < datetime.now(tz=UTC):
         raise HTTPException(status_code=401, detail="Refresh token has expired.")
 
-    user = await db.get(User, uuid.UUID(token_payload.sub))
+    user = await accounts.get(uuid.UUID(token_payload.sub))
     if not user or not user.is_active:
         raise HTTPException(status_code=401, detail="User not found or inactive.")
 
     # Revoke old token and issue new pair
-    stored.is_revoked = True
-    stored.last_used_at = datetime.now(tz=UTC)
+    await accounts.end_session(stored, last_used_at=datetime.now(tz=UTC))
 
-    return await _issue_tokens(user, request, db)
+    return await _issue_tokens(user, request, uow)
 
 
 @auth_router.post(
@@ -277,17 +264,14 @@ async def refresh_token(
 async def logout(
     body: LogoutRequest,
     db: Annotated[AsyncSession, Depends(get_db)],
+    uow: Annotated[UnitOfWork, Depends(get_uow)],
 ) -> None:
-    token_hash = _sha256(body.refresh_token)
-    result = await db.execute(
-        select(RefreshToken).where(RefreshToken.token_hash == token_hash)
-    )
-    stored = result.scalar_one_or_none()
+    accounts = _accounts(uow)
+    stored = await accounts.find_session(_sha256(body.refresh_token))
     if stored:
-        stored.is_revoked = True
+        await accounts.end_session(stored)
         if body.device_token:
             await forget_device(db, stored.user_id, body.device_token)
-        await db.flush()
 
 
 @auth_router.post(
@@ -295,25 +279,15 @@ async def logout(
 )
 async def forgot_password(
     body: PasswordResetRequest,
-    db: Annotated[AsyncSession, Depends(get_db)],
+    uow: Annotated[UnitOfWork, Depends(get_uow)],
 ) -> None:
     """
     Always returns 204 to prevent user enumeration.
     If the email exists, we store a reset token and queue an email.
     """
-    result = await db.execute(select(User).where(User.email == body.email.lower()))
-    user = result.scalar_one_or_none()
+    user = await _accounts(uow).find_by_email(body.email.lower())
     if user:
-        raw_token = secrets.token_urlsafe(32)
-        expires_at = datetime.now(tz=UTC) + timedelta(hours=1)
-        db.add(
-            PasswordResetToken(
-                user_id=user.id,
-                token_hash=_sha256(raw_token),
-                expires_at=expires_at,
-            )
-        )
-        await db.flush()
+        raw_token = await _start_password_reset(user, uow)
         # Import here to avoid circular deps; email service enqueues async send
         try:
             from app.services.email import EmailService
@@ -332,7 +306,7 @@ async def forgot_password(
 )
 async def forgot_password_phone(
     body: ForgotPasswordPhoneRequest,
-    db: Annotated[AsyncSession, Depends(get_db)],
+    uow: Annotated[UnitOfWork, Depends(get_uow)],
 ) -> ForgotPasswordPhoneResponse:
     """
     Phone-based password reset — two steps in one:
@@ -353,23 +327,13 @@ async def forgot_password_phone(
         raise HTTPException(status_code=422, detail=str(exc))
 
     # Step 2 — look up user by verified phone (format-agnostic: +E.164 or bare digits)
-    user = await _active_user_by_phone(verified_phone, db)
+    user = await _active_user_by_phone(verified_phone, uow)
 
     # Step 3 — generate reset token (same flow as email-based reset)
-    raw_token = secrets.token_urlsafe(32)
-    expires_at = datetime.now(tz=UTC) + timedelta(hours=1)
-    db.add(
-        PasswordResetToken(
-            user_id=user.id,
-            token_hash=_sha256(raw_token),
-            expires_at=expires_at,
-        )
-    )
+    raw_token = await _start_password_reset(user, uow)
 
     # Also mark phone as verified since they just proved ownership
-    user.phone_verified_at = datetime.now(tz=UTC)
-
-    await db.flush()
+    await _accounts(uow).update(user, phone_verified_at=datetime.now(tz=UTC))
 
     return ForgotPasswordPhoneResponse(reset_token=raw_token)
 
@@ -377,45 +341,35 @@ async def forgot_password_phone(
 @auth_router.post("/reset-password", status_code=204, summary="Confirm password reset")
 async def reset_password(
     body: PasswordResetConfirm,
-    db: Annotated[AsyncSession, Depends(get_db)],
+    uow: Annotated[UnitOfWork, Depends(get_uow)],
 ) -> None:
-    token_hash = _sha256(body.token)
-    result = await db.execute(
-        select(PasswordResetToken).where(
-            PasswordResetToken.token_hash == token_hash,
-            PasswordResetToken.is_used.is_(False),
-        )
-    )
-    record = result.scalar_one_or_none()
+    accounts = _accounts(uow)
+    record = await accounts.find_unused_password_reset(_sha256(body.token))
     if not record or _as_utc(record.expires_at) < datetime.now(tz=UTC):
         raise HTTPException(status_code=400, detail="Invalid or expired reset token.")
 
-    user = await db.get(User, record.user_id)
+    user = await accounts.get(record.user_id)
     if not user:
         raise HTTPException(status_code=404, detail="User not found.")
 
-    user.hashed_password = hash_password(body.new_password)
-    record.is_used = True
-    record.used_at = datetime.now(tz=UTC)
-    # Whoever knew the old password must not stay signed in.
-    await db.execute(
-        update(RefreshToken)
-        .where(RefreshToken.user_id == user.id)
-        .values(is_revoked=True)
-    )
-    await db.flush()
+    # Data Store saves each step at once, so the password changes last: nobody
+    # who knew the old one stays signed in, even if the server stops midway.
+    await accounts.use_password_reset(record)
+    await accounts.end_all_sessions(user.id)
+    await accounts.update(user, hashed_password=hash_password(body.new_password))
 
 
 @auth_router.post("/change-password", status_code=204, summary="Change own password")
 async def change_password(
     body: PasswordChange,
-    db: Annotated[AsyncSession, Depends(get_db)],
+    uow: Annotated[UnitOfWork, Depends(get_uow)],
     current_user: Annotated[User, Depends(get_current_user)],
 ) -> None:
     if not verify_password(body.current_password, current_user.hashed_password):
         raise HTTPException(status_code=400, detail="Current password is incorrect.")
-    current_user.hashed_password = hash_password(body.new_password)
-    await db.flush()
+    await _accounts(uow).update(
+        current_user, hashed_password=hash_password(body.new_password)
+    )
 
 
 # ────────────────────────────────────────────────────────────────────────────────
@@ -430,7 +384,7 @@ async def change_password(
 async def register_member(
     payload: UserCreate,
     request: Request,
-    db: Annotated[AsyncSession, Depends(get_db)],
+    uow: Annotated[UnitOfWork, Depends(get_uow)],
 ) -> UserRead:
     tenant: Tenant | None = getattr(request.state, "tenant", None)
 
@@ -441,33 +395,25 @@ async def register_member(
         hdr = request.headers.get(settings.TENANT_ID_HEADER)
         if hdr:
             try:
-                tid = uuid.UUID(hdr)
-                result = await db.execute(
-                    select(Tenant).where(Tenant.id == tid, Tenant.is_active.is_(True))
-                )
-                tenant = result.scalar_one_or_none()
+                tenant = await uow.centres(Scope.all_centres()).get(uuid.UUID(hdr))
             except ValueError:
                 pass
 
-    if not tenant:
+    if not tenant or not tenant.is_active:
         raise HTTPException(status_code=400, detail="Tenant context is required.")
 
-    user = User(
-        tenant_id=tenant.id,
-        email=payload.email,
-        hashed_password=hash_password(payload.password),
-        full_name=payload.full_name,
-        phone=payload.phone,
-        role=UserRole.MEMBER,
-    )
-    db.add(user)
     try:
-        await db.flush()
-    except IntegrityError:
-        await db.rollback()
+        user = await uow.accounts(Scope.centre(tenant.id)).create(
+            tenant_id=tenant.id,
+            email=payload.email,
+            hashed_password=hash_password(payload.password),
+            full_name=payload.full_name,
+            phone=payload.phone,
+            role=UserRole.MEMBER,
+        )
+    except NotUnique:
         raise HTTPException(status_code=409, detail="Email already registered.")
 
-    await db.refresh(user)
     return UserRead.model_validate(user)
 
 
@@ -479,7 +425,7 @@ async def register_member(
 )
 async def onboard_admin(
     payload: AdminOnboardRequest,
-    db: Annotated[AsyncSession, Depends(get_db)],
+    uow: Annotated[UnitOfWork, Depends(get_uow)],
     current_user: Annotated[User, Depends(require_admin)],
 ) -> AdminOnboardResponse:
     """
@@ -496,28 +442,23 @@ async def onboard_admin(
             status_code=403, detail="Cannot create admins for other tenants."
         )
 
-    tenant = await db.get(Tenant, payload.tenant_id)
+    tenant = await uow.centres(Scope.all_centres()).get(payload.tenant_id)
     if not tenant or not tenant.is_active:
         raise HTTPException(status_code=404, detail="Tenant not found or inactive.")
 
     temp_password = secrets.token_urlsafe(12)
-    user = User(
-        tenant_id=payload.tenant_id,
-        email=payload.email,
-        hashed_password=hash_password(temp_password),
-        full_name=payload.full_name,
-        phone=payload.phone,
-        role=UserRole.ADMIN,
-        is_active=True,
-    )
-    db.add(user)
     try:
-        await db.flush()
-    except IntegrityError:
-        await db.rollback()
+        user = await uow.accounts(Scope.centre(payload.tenant_id)).create(
+            tenant_id=payload.tenant_id,
+            email=payload.email,
+            hashed_password=hash_password(temp_password),
+            full_name=payload.full_name,
+            phone=payload.phone,
+            role=UserRole.ADMIN,
+            is_active=True,
+        )
+    except NotUnique:
         raise HTTPException(status_code=409, detail="Email already registered.")
-
-    await db.refresh(user)
 
     try:
         from app.services.email import EmailService
@@ -550,6 +491,7 @@ async def onboard_admin(
 async def onboard_member(
     payload: MemberOnboardRequest,
     db: Annotated[AsyncSession, Depends(get_db)],
+    uow: Annotated[UnitOfWork, Depends(get_uow)],
     current_user: Annotated[User, Depends(require_admin)],
 ) -> MemberOnboardResponse:
     """
@@ -564,50 +506,36 @@ async def onboard_member(
         )
 
     # Pre-check for duplicate email
-    if payload.email:
-        existing = await db.scalar(
-            select(User.id).where(User.email == payload.email.lower())
+    if payload.email and await _accounts(uow).find_by_email(payload.email.lower()):
+        raise HTTPException(
+            status_code=409,
+            detail="A member with this email address is already registered.",
         )
-        if existing:
-            raise HTTPException(
-                status_code=409,
-                detail="A member with this email address is already registered.",
-            )
 
     # Pre-check for duplicate phone (User.phone and Profile.mobile, both format variants)
-    if payload.phone:
-        phone_vars = _phone_variants(payload.phone)
-        existing = await db.scalar(select(User.id).where(User.phone.in_(phone_vars)))
-        if not existing:
-            existing = await db.scalar(
-                select(Profile.user_id).where(Profile.mobile.in_(phone_vars))
-            )
-        if existing:
-            raise HTTPException(
-                status_code=409,
-                detail="A member with this mobile number is already registered.",
-            )
+    if payload.phone and await _accounts(uow).is_phone_in_use(
+        _phone_variants(payload.phone)
+    ):
+        raise HTTPException(
+            status_code=409,
+            detail="A member with this mobile number is already registered.",
+        )
 
     temp_password = secrets.token_urlsafe(12)  # 16-char URL-safe string
-    user = User(
-        tenant_id=current_user.tenant_id,
-        email=payload.email,
-        hashed_password=hash_password(temp_password),
-        full_name=payload.full_name,
-        phone=payload.phone,
-        role=UserRole.MEMBER,
-        is_active=True,
-    )
-    db.add(user)
     try:
-        await db.flush()
-    except IntegrityError:
-        await db.rollback()
+        user = await uow.accounts(Scope.centre(current_user.tenant_id)).create(
+            tenant_id=current_user.tenant_id,
+            email=payload.email,
+            hashed_password=hash_password(temp_password),
+            full_name=payload.full_name,
+            phone=payload.phone,
+            role=UserRole.MEMBER,
+            is_active=True,
+        )
+    except NotUnique:
         raise HTTPException(
             status_code=409, detail="Email or phone already registered."
         )
-
-    await db.refresh(user)
 
     # Pre-create a profile with the gender and mobile set by the admin,
     # so the member sees them locked on first login.
@@ -652,6 +580,7 @@ async def onboard_member(
 )
 async def onboard_members_bulk(
     db: Annotated[AsyncSession, Depends(get_db)],
+    uow: Annotated[UnitOfWork, Depends(get_uow)],
     current_user: Annotated[User, Depends(require_admin)],
     file: UploadFile = File(
         ..., description="CSV file with columns: full_name, email, phone (optional)"
@@ -684,7 +613,12 @@ async def onboard_members_bulk(
 
     reader = csv.DictReader(io.StringIO(decoded))
 
+    # The savepoints below make current_user unreadable after a refused row.
+    centre_id = current_user.tenant_id
+    everyone = _accounts(uow)
+    members = uow.accounts(Scope.centre(centre_id))
     rows: list[BulkOnboardRow] = []
+    invites: list[tuple[str, str, str]] = []
     created = skipped = errors = 0
 
     for row_num, record in enumerate(reader, start=1):
@@ -710,7 +644,7 @@ async def onboard_members_bulk(
             continue
 
         # Pre-check email duplicate (explicit — faster than relying on IntegrityError)
-        if await db.scalar(select(User.id).where(User.email == email)):
+        if await everyone.find_by_email(email):
             skipped += 1
             rows.append(
                 BulkOnboardRow(
@@ -722,68 +656,43 @@ async def onboard_members_bulk(
             )
             continue
 
-        # Pre-check phone duplicate (no DB unique constraint on phone)
-        if phone:
-            phone_vars = _phone_variants(phone)
-            phone_exists = await db.scalar(
-                select(User.id).where(User.phone.in_(phone_vars))
+        # Pre-check phone duplicate, also on profiles
+        if phone and await everyone.is_phone_in_use(_phone_variants(phone)):
+            skipped += 1
+            rows.append(
+                BulkOnboardRow(
+                    row=row_num,
+                    email=email,
+                    status="skipped",
+                    detail="Mobile number already registered",
+                )
             )
-            if not phone_exists:
-                phone_exists = await db.scalar(
-                    select(Profile.user_id).where(Profile.mobile.in_(phone_vars))
-                )
-            if phone_exists:
-                skipped += 1
-                rows.append(
-                    BulkOnboardRow(
-                        row=row_num,
-                        email=email,
-                        status="skipped",
-                        detail="Mobile number already registered",
-                    )
-                )
-                continue
+            continue
 
         temp_password = secrets.token_urlsafe(12)
-        user = User(
-            tenant_id=current_user.tenant_id,
-            email=email,
-            hashed_password=hash_password(temp_password),
-            full_name=full_name,
-            phone=phone,
-            role=UserRole.MEMBER,
-            is_active=True,
-        )
-
-        # Use a savepoint so one IntegrityError doesn't abort the whole batch
+        # Use a savepoint so one refused row doesn't abort the whole batch
         try:
-            async with db.begin_nested():
-                db.add(user)
-                await db.flush()
-                await db.refresh(user)
+            async with uow.savepoint():
+                user = await members.create(
+                    tenant_id=centre_id,
+                    email=email,
+                    hashed_password=hash_password(temp_password),
+                    full_name=full_name,
+                    phone=phone,
+                    role=UserRole.MEMBER,
+                    is_active=True,
+                )
                 # Pre-create profile with gender and mobile locked from onboarding
                 profile = Profile(
                     user_id=user.id,
-                    tenant_id=current_user.tenant_id,
+                    tenant_id=centre_id,
                     gender=gender,
                     mobile=phone,
                     status=ProfileStatus.ACTIVE,
                 )
                 db.add(profile)
                 await db.flush()
-
-            created += 1
-            rows.append(BulkOnboardRow(row=row_num, email=email, status="created"))
-
-            # Send invite email — fire-and-forget
-            try:
-                from app.services.email import EmailService
-
-                await EmailService.send_member_invite(email, temp_password, full_name)
-            except Exception:
-                pass
-
-        except IntegrityError:
+        except NotUnique:
             skipped += 1
             rows.append(
                 BulkOnboardRow(
@@ -793,6 +702,26 @@ async def onboard_members_bulk(
                     detail="Email already registered",
                 )
             )
+        except NotStorable as exc:
+            errors += 1
+            rows.append(
+                BulkOnboardRow(
+                    row=row_num, email=email, status="error", detail=str(exc)
+                )
+            )
+        else:
+            created += 1
+            rows.append(BulkOnboardRow(row=row_num, email=email, status="created"))
+            invites.append((email, temp_password, full_name))
+
+    # Sent last, so nobody is invited if a later row makes the whole file fail
+    for invite in invites:
+        try:
+            from app.services.email import EmailService
+
+            await EmailService.send_member_invite(*invite)
+        except Exception:
+            pass
 
     return BulkOnboardResponse(
         total=len(rows),
@@ -814,7 +743,7 @@ async def onboard_members_bulk(
     summary="List members of the current tenant (admin only)",
 )
 async def list_members(
-    db: Annotated[AsyncSession, Depends(get_db)],
+    uow: Annotated[UnitOfWork, Depends(get_uow)],
     current_user: Annotated[User, Depends(require_admin)],
     page: int = Query(1, ge=1),
     page_size: int = Query(20, ge=1, le=100),
@@ -833,21 +762,10 @@ async def list_members(
             detail="Super admins have no tenant scope. Use /admin/tenants instead.",
         )
 
-    query = select(User).where(
-        User.tenant_id == current_user.tenant_id,
-        User.role == UserRole.MEMBER,
-        User.deletion_requested_at.is_(None),
-    )
-    if is_active is not None:
-        query = query.where(User.is_active == is_active)
-
-    total_result = await db.execute(select(func.count()).select_from(query.subquery()))
-    total = total_result.scalar_one()
-
-    items_result = await db.execute(
-        query.order_by(User.full_name).offset((page - 1) * page_size).limit(page_size)
-    )
-    items = [UserRead.model_validate(u) for u in items_result.scalars().all()]
+    members, total = await uow.accounts(
+        Scope.centre(current_user.tenant_id)
+    ).list_members(is_active=is_active, page=page, page_size=page_size)
+    items = [UserRead.model_validate(member) for member in members]
 
     return UserList(items=items, total=total, page=page, page_size=page_size)
 
@@ -866,20 +784,22 @@ async def get_me(
 async def update_me(
     payload: UserUpdate,
     db: Annotated[AsyncSession, Depends(get_db)],
+    uow: Annotated[UnitOfWork, Depends(get_uow)],
     current_user: Annotated[User, Depends(get_current_user)],
 ) -> UserRead:
     if payload.avatar_key and payload.avatar_key != current_user.avatar_key:
         await assert_can_register_file(
             db, current_user, payload.avatar_key, "avatar", current_user.tenant_id
         )
-    for field, value in payload.model_dump(exclude_none=True).items():
-        # Lock phone if it was set during admin onboarding
-        if field == "phone" and current_user.phone is not None:
-            continue
-        setattr(current_user, field, value)
-    await db.flush()
-    await db.refresh(current_user)
-    return UserRead.model_validate(current_user)
+    changes = payload.model_dump(exclude_none=True)
+    # Lock phone if it was set during admin onboarding
+    if current_user.phone is not None:
+        changes.pop("phone", None)
+    try:
+        updated = await _accounts(uow).update(current_user, **changes)
+    except NotUnique:
+        raise HTTPException(status_code=409, detail="Phone already registered.")
+    return UserRead.model_validate(updated)
 
 
 @users_router.post(
