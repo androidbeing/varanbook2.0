@@ -26,10 +26,8 @@ from typing import Annotated, Literal
 
 from fastapi import APIRouter, Depends, HTTPException, Request, status
 from pydantic import BaseModel
-from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.auth.dependencies import get_current_user, require_admin
-from app.database import get_db
 from app.models.profile import Profile
 from app.models.tenant import Tenant
 from app.models.user import User, UserRole
@@ -40,7 +38,7 @@ from app.services.profile_access import (
     can_view_file,
 )
 from app.services.s3 import S3Service
-from app.stores import UnitOfWork, get_uow
+from app.stores import Scope, UnitOfWork, get_uow
 
 router = APIRouter(prefix="/files", tags=["File Upload"])
 _s3 = S3Service()
@@ -52,6 +50,31 @@ def _upload_tenant_id(request: Request, user: User) -> uuid.UUID | None:
         return user.tenant_id
     tenant: Tenant | None = request.state.tenant
     return tenant.id if tenant else None
+
+
+async def _editable_profile(
+    profile_id: uuid.UUID, user: User, uow: UnitOfWork
+) -> Profile:
+    profile = await uow.profiles(Scope.all_centres()).get(profile_id)
+    if not profile:
+        raise HTTPException(status_code=404, detail="Profile not found.")
+    assert_can_edit(user, profile)
+    return profile
+
+
+async def _save_branding(
+    request: Request, user: User, uow: UnitOfWork, purpose: str, field: str, key: str
+) -> None:
+    """Save the key of an uploaded picture on the centre."""
+    tenant_id = _upload_tenant_id(request, user)
+    if not tenant_id:
+        raise HTTPException(status_code=400, detail="Tenant context required.")
+    await assert_can_register_file(uow, user, key, purpose, tenant_id)
+    centres = uow.centres(Scope.centre(tenant_id))
+    tenant = await centres.get(tenant_id)
+    if not tenant:
+        raise HTTPException(status_code=404, detail="Tenant not found.")
+    await centres.update(tenant, **{field: key})
 
 
 class PresignedGetResponse(BaseModel):
@@ -109,7 +132,6 @@ async def register_media(
     profile_id: uuid.UUID,
     object_key: str,
     purpose: str,
-    db: Annotated[AsyncSession, Depends(get_db)],
     uow: Annotated[UnitOfWork, Depends(get_uow)],
     current_user: Annotated[User, Depends(get_current_user)],
 ) -> None:
@@ -119,11 +141,7 @@ async def register_media(
     - purpose = "profile_photo" → appended to photo_keys list
     - purpose = "horoscope"     → stored in horoscope_key (overwrites)
     """
-    profile = await db.get(Profile, profile_id)
-    if not profile:
-        raise HTTPException(status_code=404, detail="Profile not found.")
-
-    assert_can_edit(current_user, profile)
+    profile = await _editable_profile(profile_id, current_user, uow)
     if purpose not in ("profile_photo", "horoscope"):
         raise HTTPException(status_code=400, detail=f"Unknown purpose: {purpose}")
     await assert_can_register_file(
@@ -131,14 +149,10 @@ async def register_media(
     )
 
     if purpose == "profile_photo":
-        # Append to array; initialise if None
-        keys = list(profile.photo_keys or [])
-        keys.append(object_key)
-        profile.photo_keys = keys
+        changes = {"photo_keys": [*(profile.photo_keys or []), object_key]}
     else:
-        profile.horoscope_key = object_key
-
-    await db.flush()
+        changes = {"horoscope_key": object_key}
+    await uow.profiles(Scope.centre(profile.tenant_id)).update(profile, **changes)
 
 
 # ── Avatar / tenant logo endpoints ────────────────────────────────────────────
@@ -189,7 +203,6 @@ async def get_avatar_presigned_url(
 )
 async def register_avatar(
     object_key: str,
-    db: Annotated[AsyncSession, Depends(get_db)],
     uow: Annotated[UnitOfWork, Depends(get_uow)],
     current_user: Annotated[User, Depends(get_current_user)],
 ) -> None:
@@ -200,8 +213,7 @@ async def register_avatar(
     await assert_can_register_file(
         uow, current_user, object_key, "avatar", current_user.tenant_id
     )
-    current_user.avatar_key = object_key
-    await db.flush()
+    await uow.accounts(Scope.all_centres()).update(current_user, avatar_key=object_key)
 
 
 @router.patch(
@@ -212,19 +224,16 @@ async def register_avatar(
 async def register_tenant_logo(
     object_key: str,
     request: Request,
-    db: Annotated[AsyncSession, Depends(get_db)],
+    uow: Annotated[UnitOfWork, Depends(get_uow)],
     current_user: Annotated[User, Depends(require_admin)],
 ) -> None:
     """
     After a successful S3 PUT, persist the logo object_key on the tenant.
     Requires admin role. Replaces any previously stored logo.
     """
-    tenant: Tenant | None = request.state.tenant
-    if not tenant:
-        raise HTTPException(status_code=400, detail="Tenant context required.")
-
-    tenant.logo_key = object_key
-    await db.flush()
+    await _save_branding(
+        request, current_user, uow, "tenant_logo", "logo_key", object_key
+    )
 
 
 @router.patch(
@@ -235,19 +244,14 @@ async def register_tenant_logo(
 async def register_tenant_upi_qr(
     object_key: str,
     request: Request,
-    db: Annotated[AsyncSession, Depends(get_db)],
+    uow: Annotated[UnitOfWork, Depends(get_uow)],
     current_user: Annotated[User, Depends(require_admin)],
 ) -> None:
     """
     After a successful S3 PUT, persist the UPI QR object_key on the tenant.
     Requires admin role. Replaces any previously stored UPI QR.
     """
-    tenant: Tenant | None = request.state.tenant
-    if not tenant:
-        raise HTTPException(status_code=400, detail="Tenant context required.")
-
-    tenant.upi_qr_key = object_key
-    await db.flush()
+    await _save_branding(request, current_user, uow, "upi_qr", "upi_qr_key", object_key)
 
 
 @router.get(
@@ -284,23 +288,18 @@ async def get_presigned_view_url(
 async def delete_photo(
     profile_id: uuid.UUID,
     object_key: str,
-    db: Annotated[AsyncSession, Depends(get_db)],
+    uow: Annotated[UnitOfWork, Depends(get_uow)],
     current_user: Annotated[User, Depends(get_current_user)],
 ) -> None:
     """Remove a single photo from the profile's photo_keys list and delete from S3."""
-    profile = await db.get(Profile, profile_id)
-    if not profile:
-        raise HTTPException(status_code=404, detail="Profile not found.")
-
-    assert_can_edit(current_user, profile)
+    profile = await _editable_profile(profile_id, current_user, uow)
 
     keys = list(profile.photo_keys or [])
     if object_key not in keys:
         raise HTTPException(status_code=404, detail="Photo key not found on profile.")
 
     keys.remove(object_key)
-    profile.photo_keys = keys
-    await db.flush()
+    await uow.profiles(Scope.centre(profile.tenant_id)).update(profile, photo_keys=keys)
 
     # Best-effort S3 delete; don't fail the request if S3 deletion fails
     try:
