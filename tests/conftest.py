@@ -18,7 +18,7 @@ import pytest
 import pytest_asyncio
 from fastapi import FastAPI
 from httpx import ASGITransport, AsyncClient
-from sqlalchemy import JSON, inspect
+from sqlalchemy import JSON, event, inspect
 from sqlalchemy.dialects.postgresql import ARRAY, JSONB
 from sqlalchemy.ext.asyncio import (
     AsyncSession,
@@ -42,6 +42,14 @@ _ON_SQLITE = TEST_DATABASE_URL.startswith("sqlite")
 _test_engine = create_async_engine(
     TEST_DATABASE_URL, echo=False, **({} if _ON_SQLITE else {"poolclass": NullPool})
 )
+if _ON_SQLITE:
+
+    @event.listens_for(_test_engine.sync_engine, "connect")
+    def _enforce_foreign_keys(connection, _record) -> None:
+        """SQLite ignores them otherwise, unlike PostgreSQL."""
+        connection.execute("PRAGMA foreign_keys = ON")
+
+
 _TestSession = async_sessionmaker(
     bind=_test_engine, class_=AsyncSession, expire_on_commit=False
 )

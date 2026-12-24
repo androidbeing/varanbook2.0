@@ -162,3 +162,65 @@ async def test_staff_and_member_lists(client, on_zoho, admin):
     )
     assert [m["full_name"] for m in listed.json()["items"]] == ["Anu", "Chitra"]
     assert listed.json()["total"] == 2
+
+
+async def test_browsing_and_editing_profiles(client, on_zoho, admin):
+    centre_id = (
+        await client.post("/admin/tenants/", json=CENTRE, headers=admin)
+    ).json()["id"]
+    staff = await client.post(
+        "/users/admin",
+        json={"tenant_id": centre_id, "email": "s@example.com", "full_name": "Staff"},
+        headers=admin,
+    )
+
+    async def login(email: str, password: str) -> dict:
+        body = {"email": email, "password": password}
+        token = (await client.post("/auth/login", json=body)).json()["access_token"]
+        return {"Authorization": f"Bearer {token}"}
+
+    office = await login("s@example.com", staff.json()["temp_password"])
+    file = (
+        "full_name,email,phone,gender\n"
+        "Ravi,ravi@example.com,+919100000001,male\n"
+        "Anu,anu@example.com,+919100000002,female\n"
+        "Again,ravi@example.com,,male\n"
+        "Smile 😀,smile@example.com,,female\n"
+    )
+    added = await client.post(
+        "/users/onboard/bulk", files={"file": ("m.csv", file)}, headers=office
+    )
+    assert [r["status"] for r in added.json()["rows"]] == [
+        "created",
+        "created",
+        "skipped",
+        "error",
+    ]
+    member = await client.post(
+        "/users/onboard",
+        json={"full_name": "Banu", "email": "b@example.com", "gender": "female"},
+        headers=office,
+    )
+    banu = await login("b@example.com", member.json()["temp_password"])
+    saved = await client.patch(
+        "/profiles/me",
+        json={"city": "Chennai", "star": "rohini", "date_of_birth": "1999-01-31"},
+        headers=banu,
+    )
+    assert saved.status_code == 200, saved.text
+    assert (saved.json()["city"], saved.json()["star"]) == ("Chennai", "rohini")
+
+    async def names(**query) -> list[str]:
+        page = await client.get("/profiles/", params=query, headers=office)
+        return [p["full_name"] for p in page.json()["items"]]
+
+    assert await names() == ["Banu", "Anu", "Ravi"]
+    assert await names(gender="female", city="CHENN") == ["Banu"]
+    wanted = {"age_min": 25, "castes": ["ஐயர்"]}
+    url = f"/profiles/{saved.json()['id']}"
+    kept = await client.put(f"{url}/preferences", json=wanted, headers=banu)
+    assert kept.json()["castes"] == ["ஐயர்"]
+    assert (await client.delete(url, headers=office)).status_code == 204
+    assert await names() == ["Anu", "Ravi"]
+    assert on_zoho.rows("partner_preferences") == []
+    assert (await client.get("/users/me", headers=banu)).status_code == 401

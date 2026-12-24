@@ -1,0 +1,188 @@
+"""stores/zoho/profiles.py – Profiles in Data Store. See ProfileStore."""
+
+import asyncio
+import uuid
+from collections.abc import Sequence
+from typing import Any
+
+from app.models.partner_preference import PartnerPreference
+from app.models.profile import Gender, Profile, ProfileStatus
+from app.models.safety import MemberBlock
+from app.models.user import User, UserRole
+from app.stores.base import Scope
+from app.stores.zoho.client import CatalystClient
+from app.stores.zoho.schema import encode
+from app.stores.zoho.table import UndoLog, ZohoTable
+
+
+def copies_of(account: User) -> dict[str, str]:
+    """What a profile row repeats from its account, for browsing."""
+    state = "open" if account.is_active else "closed"
+    if account.deletion_requested_at:
+        state = "leaving"
+    return {"member_name": account.full_name, "account_state": state}
+
+
+def _holds(text: str | None, part: str | None) -> bool:
+    return not part or part.casefold() in (text or "").casefold()
+
+
+class ZohoProfileStore:
+    def __init__(self, client: CatalystClient, scope: Scope, undo: UndoLog) -> None:
+        self._scope = scope
+        self._profiles = ZohoTable(client, Profile, undo)
+        self._accounts = ZohoTable(client, User, undo)
+        self._preferences = ZohoTable(client, PartnerPreference, undo)
+        self._blocks = ZohoTable(client, MemberBlock, undo)
+
+    async def _with_accounts(self, profiles: Sequence[Profile]) -> list[Profile]:
+        """Leave out profiles outside the scope or without an account."""
+        allowed = [p for p in profiles if self._scope.allows(p.tenant_id)]
+        if not allowed:
+            return []
+        accounts = await self._accounts.select({"id": [p.user_id for p in allowed]})
+        by_id = {account.id: account for account in accounts}
+        for profile in allowed:
+            profile.user = by_id.get(profile.user_id)
+        return [profile for profile in allowed if profile.user]
+
+    async def _find(self, **equals: Any) -> Profile | None:
+        found = await self._with_accounts(await self._profiles.select(equals, limit=1))
+        return found[0] if found else None
+
+    async def get(self, profile_id: uuid.UUID) -> Profile | None:
+        return await self._find(id=profile_id)
+
+    async def find_by_account(self, account_id: uuid.UUID) -> Profile | None:
+        return await self._find(user_id=account_id)
+
+    async def find_by_file(self, key: str) -> Profile | None:
+        # As it stands inside the stored list, without the brackets and quotes.
+        in_list = encode(Profile.__table__.c.photo_keys, [key])[2:-2]
+        by_horoscope, by_photo = await asyncio.gather(
+            self._profiles.select({"horoscope_key": key}),
+            self._profiles.select_containing("photo_keys", in_list),
+        )
+        holders = by_horoscope + [p for p in by_photo if key in (p.photo_keys or [])]
+        found = await self._with_accounts(holders)
+        return found[0] if found else None
+
+    async def browse(
+        self,
+        viewer: User,
+        *,
+        page: int,
+        page_size: int,
+        gender: str | None = None,
+        status: str | None = None,
+        caste: str | None = None,
+        dhosam: str | None = None,
+        city: str | None = None,
+        search: str | None = None,
+    ) -> tuple[list[Profile], int]:
+        is_member = viewer.role == UserRole.MEMBER
+        try:
+            genders = (
+                [Gender(gender).value] if gender else [*(g.value for g in Gender), ""]
+            )
+            statuses = (
+                [ProfileStatus(status).value]
+                if status
+                else [s.value for s in ProfileStatus]
+            )
+        except ValueError:
+            return [], 0
+        # One condition in place of four. The order is that of KEYS["profiles"].
+        wanted: dict[str, Any] = {
+            "browse_key": [
+                f"{self._scope.one_centre()}|{s}|{g}|{state}"
+                for s in statuses
+                for g in genders
+                for state in (["open"] if is_member else ["open", "closed"])
+            ]
+        }
+        if caste:
+            wanted["caste"] = caste
+        if dhosam:
+            wanted["dhosam"] = dhosam
+        excluding = {}
+        if is_member:
+            excluding["user_id"] = [viewer.id, *await self._blocked_with(viewer.id)]
+
+        start = (page - 1) * page_size
+        if city or search:
+            # Zoho does not say how LIKE treats capital letters, so names and
+            # cities are compared here.
+            rows = await self._profiles.scan(
+                ["id", "city", "member_name"], wanted, excluding
+            )
+            ids = [
+                row["id"]
+                for row in rows
+                if _holds(row["city"], city) and _holds(row["member_name"], search)
+            ]
+            total, ids = len(ids), ids[start : start + page_size]
+            profiles = (
+                await self._profiles.select({"id": ids}, newest_first=True)
+                if ids
+                else []
+            )
+        else:
+            profiles, total = await asyncio.gather(
+                self._profiles.select(
+                    wanted,
+                    excluding=excluding,
+                    newest_first=True,
+                    offset=start,
+                    limit=page_size,
+                ),
+                self._profiles.count(wanted, excluding),
+            )
+        return await self._with_accounts(profiles), total
+
+    async def _blocked_with(self, account_id: uuid.UUID) -> list[uuid.UUID]:
+        """Everyone this member has blocked or is blocked by."""
+        by_me, of_me = await asyncio.gather(
+            self._blocks.select_all({"blocker_user_id": account_id}),
+            self._blocks.select_all({"blocked_user_id": account_id}),
+        )
+        return [b.blocked_user_id for b in by_me] + [b.blocker_user_id for b in of_me]
+
+    async def is_reachable(self, profile: Profile, viewer: User) -> bool:
+        if viewer.role != UserRole.MEMBER:
+            return profile.user.deletion_requested_at is None
+        if not profile.user.is_active:
+            return False
+        pair = (viewer.id, profile.user_id)
+        keys = [MemberBlock.key_for(*pair), MemberBlock.key_for(*reversed(pair))]
+        return await self._blocks.find(pair_key=keys) is None
+
+    async def create(self, account: User, **fields: Any) -> Profile:
+        self._scope.require(account.tenant_id)
+        profile = await self._profiles.insert(
+            {"user_id": account.id, "tenant_id": account.tenant_id, **fields},
+            copies_of(account),
+        )
+        profile.user = account
+        return profile
+
+    async def update(self, profile: Profile, **changes: Any) -> Profile:
+        self._scope.require(profile.tenant_id)
+        return await self._profiles.update(profile, changes)
+
+    # ── Partner preferences ───────────────────────────────────────────────────
+    async def get_preference(self, profile: Profile) -> PartnerPreference | None:
+        if not self._scope.allows(profile.tenant_id):
+            return None
+        return await self._preferences.find(profile_id=profile.id)
+
+    async def save_preference(
+        self, profile: Profile, **fields: Any
+    ) -> PartnerPreference:
+        self._scope.require(profile.tenant_id)
+        preference = await self.get_preference(profile)
+        if preference:
+            return await self._preferences.update(preference, fields)
+        return await self._preferences.insert(
+            {"profile_id": profile.id, "tenant_id": profile.tenant_id, **fields}
+        )

@@ -77,6 +77,16 @@ def _while_active(row: dict[str, Any]) -> str | None:
     return _joined("user_id", "tenant_id")(row)
 
 
+# Copies kept only in Data Store, so that browsing needs one search. The account
+# store changes them together with the account.
+COPIES: dict[str, tuple[Column, ...]] = {
+    "profiles": (
+        Column("member_name", "varchar", 200),
+        Column("account_state", "varchar", 10),
+    ),
+}
+
+
 def _digits_of_phone(row: dict[str, Any]) -> int | None:
     """Also makes +91… and 91…, which reach the same person, count as one."""
     digits = "".join(c for c in row["phone"] or "" if c in "0123456789")
@@ -92,7 +102,9 @@ def _key(name: str, unique: bool, value: Callable, mandatory: bool = True) -> Ke
 # Each function receives the row as it is stored.
 KEYS: dict[str, Key] = {
     "users": Key(Column("phone_key", "bigint", unique=True), _digits_of_phone),
-    "profiles": _key("browse_key", False, _joined("tenant_id", "status", "gender")),
+    "profiles": _key(
+        "browse_key", False, _joined("tenant_id", "status", "gender", "account_state")
+    ),
     "shortlists": _key("pair_key", True, _joined("from_profile_id", "to_profile_id")),
     "tenant_plan_overrides": _key(
         "centre_plan_key", True, _joined("tenant_id", "plan_template_id")
@@ -229,6 +241,7 @@ def tables() -> dict[str, list[Column]]:
     return {
         table.name: [
             *(column_for(column) for column in table.columns),
+            *COPIES.get(table.name, ()),
             *([KEYS[table.name].column] if table.name in KEYS else []),
         ]
         for table in Base.metadata.sorted_tables

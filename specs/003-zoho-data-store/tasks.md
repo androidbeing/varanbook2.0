@@ -15,14 +15,14 @@
 - [x] T002 Sign in, refresh the access token, and retry when limited, in `app/stores/zoho/client.py`, tested without a connection
 - [x] T003 Add the `DATA_BACKEND` setting in `app/config.py` and choose the stores in `app/stores/__init__.py`
 - [x] T004 Create and check the tables with `scripts/catalyst/setup.py` (all 15 tables are complete on the test project)
-- [x] T004a Settle what Zoho's documentation leaves open with `scripts/catalyst/probe.py` (all 16 checks passed on 24 December 2026)
+- [x] T004a Settle what Zoho's documentation leaves open with `scripts/catalyst/probe.py` (all 23 checks passed on 24 December 2026)
 
 ## Phase 3: User Story 1 - Know early that it is fast and safe (P1)
 
 **Goal**: Limits known before the rest is built. **Independent test**: `proof-report.md`.
 
 - [x] T005 [US1] Build centres and accounts in `app/stores/zoho/`, passing their suites
-- [ ] T006 [US1] Build profiles, with `browse_key`, and interests, with `pair_key`, in `app/stores/zoho/`, passing their suites
+- [ ] T006 [US1] Build profiles, with `browse_key`, and interests, with `pair_key`, in `app/stores/zoho/`, passing their suites (profiles are done; interests follow 002 T010)
 - [ ] T007 [US1] Remove half-made records in `app/stores/zoho/repair.py`
 - [ ] T008 [US1] Fill the test project with invented members in `scripts/catalyst/seed_invented.py`, and measure 20 people browsing in `scripts/catalyst/load_test.py`
 - [ ] T009 [US1] Check what an outside sign-up can read

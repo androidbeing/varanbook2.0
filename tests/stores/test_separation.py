@@ -4,7 +4,12 @@ import pytest
 
 from app.models.user import UserRole
 from app.stores import OutsideScope, Scope, UnitOfWork
-from tests.stores.builders import add_account, add_centre
+from tests.stores.builders import (
+    add_account,
+    add_centre,
+    add_interest,
+    add_profile,
+)
 
 pytestmark = pytest.mark.asyncio
 
@@ -81,3 +86,37 @@ async def test_signing_in_must_look_across_centres_openly(uow: UnitOfWork):
     ):
         with pytest.raises(OutsideScope):
             await attempt
+
+
+async def test_profiles(uow: UnitOfWork):
+    mine, other = await add_centre(uow), await add_centre(uow)
+    own = await add_profile(uow, mine)
+    theirs = await add_profile(uow, other, horoscope_key="horoscope/x/1.pdf")
+    profiles = uow.profiles(Scope.centre(mine.id))
+
+    assert await profiles.get(theirs.id) is None
+    assert await profiles.find_by_account(theirs.user_id) is None
+    assert await profiles.find_by_file("horoscope/x/1.pdf") is None
+    assert await profiles.get_preference(theirs) is None
+    staff = await add_account(uow, mine, role=UserRole.ADMIN)
+    for filters in ({}, {"search": "name"}):
+        found, total = await profiles.browse(staff, page=1, page_size=9, **filters)
+        assert ([p.id for p in found], total) == ([own.id], 1)
+    outsider = await add_account(uow, other)
+    for attempt in (
+        profiles.update(theirs, caste="Taken over"),
+        profiles.save_preference(theirs, age_min=20),
+        profiles.create(outsider),
+        uow.accounts(Scope.centre(mine.id)).delete(theirs.user),
+        uow.profiles(Scope.all_centres()).browse(staff, page=1, page_size=9),
+    ):
+        with pytest.raises(OutsideScope):
+            await attempt
+
+
+async def test_interests(uow: UnitOfWork):
+    mine, other = await add_centre(uow), await add_centre(uow)
+    one, two = await add_profile(uow, other), await add_profile(uow, other)
+    await add_interest(uow, one, two)
+    interests = uow.interests(Scope.centre(mine.id))
+    assert await interests.accepted_among(one.id, [two.id]) == set()

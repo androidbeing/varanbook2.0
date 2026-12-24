@@ -40,7 +40,9 @@ from app.schemas.shortlist import (
     ShortlistRead,
     ShortlistStatusUpdate,
 )
-from app.services.profile_access import assert_reachable, reachable_by, read_for_viewer
+from app.services.profile_access import assert_reachable, read_for_viewer
+from app.stores import UnitOfWork, get_uow
+from app.stores.postgres.profiles import reachable_by
 
 router = APIRouter(prefix="/shortlists", tags=["Shortlist / Accept"])
 
@@ -67,6 +69,7 @@ async def create_shortlist(
     body: ShortlistCreate,
     request: Request,
     db: Annotated["AsyncSession", Depends(get_db)],
+    uow: Annotated[UnitOfWork, Depends(get_uow)],
     current_user: Annotated[User, Depends(require_member)],
 ) -> ShortlistRead:
     caller = await _get_caller_profile(current_user, db)
@@ -78,7 +81,7 @@ async def create_shortlist(
     target = await db.get(Profile, body.to_profile_id)
     if not target or target.tenant_id != current_user.tenant_id:
         raise HTTPException(status_code=404, detail="Target profile not found.")
-    await assert_reachable(db, current_user, target)
+    await assert_reachable(uow, current_user, target)
 
     # Duplicate check
     existing = await db.execute(
@@ -265,6 +268,7 @@ async def admin_list_pairs(
 )
 async def list_shortlisted_profiles(
     db: Annotated["AsyncSession", Depends(get_db)],
+    uow: Annotated[UnitOfWork, Depends(get_uow)],
     current_user: Annotated[User, Depends(require_member)],
     page: int = Query(1, ge=1),
     size: int = Query(20, ge=1, le=100),
@@ -283,7 +287,7 @@ async def list_shortlisted_profiles(
         .offset((page - 1) * size)
         .limit(size)
     )
-    items = await read_for_viewer(db, current_user, items_result.scalars().all())
+    items = await read_for_viewer(uow, current_user, items_result.scalars().all())
     pages = max(1, -(-total // size))
     return {"items": items, "total": total, "page": page, "size": size, "pages": pages}
 
@@ -319,6 +323,7 @@ async def delete_shortlist_by_profile(
 )
 async def list_sent_interests(
     db: Annotated["AsyncSession", Depends(get_db)],
+    uow: Annotated[UnitOfWork, Depends(get_uow)],
     current_user: Annotated[User, Depends(require_member)],
     page: int = Query(1, ge=1),
     size: int = Query(20, ge=1, le=100),
@@ -338,7 +343,7 @@ async def list_sent_interests(
     rows = (
         (await db.execute(query.offset((page - 1) * size).limit(size))).scalars().all()
     )
-    profiles = await read_for_viewer(db, current_user, [r.to_profile for r in rows])
+    profiles = await read_for_viewer(uow, current_user, [r.to_profile for r in rows])
     items = [
         InterestRead(
             shortlist_id=r.id,
@@ -360,6 +365,7 @@ async def list_sent_interests(
 )
 async def list_received_interests(
     db: Annotated["AsyncSession", Depends(get_db)],
+    uow: Annotated[UnitOfWork, Depends(get_uow)],
     current_user: Annotated[User, Depends(require_member)],
     status_filter: str | None = Query(None, alias="status"),
     page: int = Query(1, ge=1),
@@ -383,7 +389,7 @@ async def list_received_interests(
     rows = (
         (await db.execute(query.offset((page - 1) * size).limit(size))).scalars().all()
     )
-    profiles = await read_for_viewer(db, current_user, [r.from_profile for r in rows])
+    profiles = await read_for_viewer(uow, current_user, [r.from_profile for r in rows])
     items = [
         InterestRead(
             shortlist_id=r.id,
@@ -405,6 +411,7 @@ async def update_shortlist_status(
     shortlist_id: uuid.UUID,
     body: ShortlistStatusUpdate,
     db: Annotated["AsyncSession", Depends(get_db)],
+    uow: Annotated[UnitOfWork, Depends(get_uow)],
     current_user: Annotated[User, Depends(require_member)],
 ) -> ShortlistRead:
     entry = await db.get(Shortlist, shortlist_id)
@@ -419,7 +426,7 @@ async def update_shortlist_status(
             status_code=403, detail="Only the recipient can update status."
         )
     await assert_reachable(
-        db, current_user, await db.get(Profile, entry.from_profile_id)
+        uow, current_user, await db.get(Profile, entry.from_profile_id)
     )
 
     if entry.status != ShortlistStatus.SHORTLISTED:

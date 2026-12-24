@@ -16,12 +16,10 @@ from typing import Annotated
 import bcrypt as _bcrypt
 from fastapi import APIRouter, Depends, HTTPException, status
 from pydantic import BaseModel
-from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.auth.dependencies import require_admin
 from app.config import get_settings
-from app.database import get_db
-from app.models.profile import Profile, ProfileStatus
+from app.models.profile import ProfileStatus
 from app.models.tenant import Tenant
 from app.models.user import User, UserRole
 from app.schemas.tenant import SelfRegisterRequest, TenantPublicInfo
@@ -102,7 +100,6 @@ async def get_app_config() -> AppConfig:
 async def self_register(
     slug: str,
     payload: SelfRegisterRequest,
-    db: Annotated[AsyncSession, Depends(get_db)],
     uow: Annotated[UnitOfWork, Depends(get_uow)],
 ) -> UserRead:
     tenant = await _get_tenant_by_slug(slug, uow)
@@ -152,18 +149,9 @@ async def self_register(
         )
 
     # Pre-create profile with gender (same pattern as admin onboard)
-    profile = Profile(
-        user_id=user.id,
-        tenant_id=user.tenant_id,
-        gender=payload.gender,
-        mobile=user.phone,
-        status=ProfileStatus.ACTIVE,
+    await uow.profiles(Scope.centre(tenant.id)).create(
+        user, gender=payload.gender, mobile=user.phone, status=ProfileStatus.ACTIVE
     )
-    db.add(profile)
-    try:
-        await db.flush()
-    except Exception:
-        pass  # profile creation should not block the user record
 
     return UserRead.model_validate(user)
 

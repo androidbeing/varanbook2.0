@@ -12,7 +12,9 @@ from collections.abc import Collection
 from contextlib import AbstractAsyncContextManager
 from typing import Any, Protocol
 
+from app.models.partner_preference import PartnerPreference
 from app.models.password_reset import PasswordResetToken
+from app.models.profile import Profile
 from app.models.refresh_token import RefreshToken
 from app.models.tenant import Tenant
 from app.models.user import User
@@ -118,6 +120,14 @@ class AccountStore(Protocol):
         """
         ...
 
+    async def delete(self, account: User) -> None:
+        """Remove the account with its profile, interests and everything else."""
+        ...
+
+    async def is_avatar_of_another(self, key: str, account_id: uuid.UUID) -> bool:
+        """Whether someone else has this picture. Needs all centres."""
+        ...
+
     # ── Sessions ──────────────────────────────────────────────────────────────
     async def add_session(self, **fields: Any) -> None: ...
 
@@ -143,6 +153,74 @@ class AccountStore(Protocol):
     async def use_password_reset(self, reset: PasswordResetToken) -> None: ...
 
 
+class ProfileStore(Protocol):
+    """Biodata profiles, with their partner preferences."""
+
+    # Every profile is returned with its account in `profile.user`.
+
+    async def get(self, profile_id: uuid.UUID) -> Profile | None: ...
+
+    async def find_by_account(self, account_id: uuid.UUID) -> Profile | None: ...
+
+    async def find_by_file(self, key: str) -> Profile | None:
+        """Return the profile that has this photo or horoscope."""
+        ...
+
+    async def browse(
+        self,
+        viewer: User,
+        *,
+        page: int,
+        page_size: int,
+        gender: str | None = None,
+        status: str | None = None,
+        caste: str | None = None,
+        dhosam: str | None = None,
+        city: str | None = None,
+        search: str | None = None,
+    ) -> tuple[list[Profile], int]:
+        """
+        Return one page, newest first and counted from 1, and the total.
+
+        Only profiles that the viewer can reach are included, and never a
+        member's own. `city` and `search`, which looks at the name, match a part
+        of the text in capital or small letters. Needs one centre.
+        """
+        ...
+
+    async def is_reachable(self, profile: Profile, viewer: User) -> bool:
+        """
+        Whether the account is open and neither member has blocked the other.
+
+        Staff also reach closed accounts, until the member asks for deletion.
+        """
+        ...
+
+    async def create(self, account: User, **fields: Any) -> Profile:
+        """Raises NotUnique if the account already has a profile."""
+        ...
+
+    async def update(self, profile: Profile, **changes: Any) -> Profile: ...
+
+    async def get_preference(self, profile: Profile) -> PartnerPreference | None: ...
+
+    async def save_preference(
+        self, profile: Profile, **fields: Any
+    ) -> PartnerPreference:
+        """Create or change the profile's partner preference."""
+        ...
+
+
+class InterestStore(Protocol):
+    """Interests that members send each other."""
+
+    async def accepted_among(
+        self, profile_id: uuid.UUID, others: Collection[uuid.UUID]
+    ) -> set[uuid.UUID]:
+        """Return which of the others share an accepted interest with the profile."""
+        ...
+
+
 class UnitOfWork(Protocol):
     """
     One request's or job's use of the database.
@@ -153,6 +231,10 @@ class UnitOfWork(Protocol):
     def centres(self, scope: Scope) -> CentreStore: ...
 
     def accounts(self, scope: Scope) -> AccountStore: ...
+
+    def profiles(self, scope: Scope) -> ProfileStore: ...
+
+    def interests(self, scope: Scope) -> InterestStore: ...
 
     def savepoint(self) -> AbstractAsyncContextManager[None]:
         """
