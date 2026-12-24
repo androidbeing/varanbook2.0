@@ -1,4 +1,4 @@
-# Tasks: Zoho Data Store trial, then the move
+# Tasks: Varanbook on Catalyst Data Store
 
 **Input**: [Design documents](./)
 
@@ -6,56 +6,53 @@
 
 **Tests**: Required by the constitution.
 
-## Phase 1: Setup (waits for the owner)
+## Phase 1: Setup
 
-- [ ] T001 Owner: create the `varanbook-trial` Catalyst project in the India data centre and save `ZOHO_CLIENT_ID`, `ZOHO_CLIENT_SECRET`, `ZOHO_REFRESH_TOKEN` and `CATALYST_PROJECT_ID` in the project's environment settings
+- [ ] T001 Owner: create a Catalyst project for testing in the India data centre and save `ZOHO_CLIENT_ID`, `ZOHO_CLIENT_SECRET`, `ZOHO_REFRESH_TOKEN` and `CATALYST_PROJECT_ID` in the project's environment settings
 
 ## Phase 2: Foundational
 
-- [ ] T002 Connect, refresh the access token and retry when limited in `trials/zoho/client.py`
-- [ ] T003 Create the trial tables from `data-model.md` and fill them with invented members in `trials/zoho/seed.py`
+- [x] T002 Sign in, refresh the access token, and retry when limited, in `app/stores/zoho/client.py`, tested without a connection
+- [x] T003 Add the `DATA_BACKEND` setting in `app/config.py` and choose the stores in `app/stores/__init__.py`
+- [ ] T004 Create and check the tables with `scripts/catalyst/setup.py` (written and tested offline; still to be run on Zoho)
+- [ ] T004a Settle what Zoho's documentation leaves open with `scripts/catalyst/probe.py` (written; still to be run on Zoho)
 
-## Phase 3: User Story 1 - Decide from evidence (P1)
+## Phase 3: User Story 1 - Know early that it is fast and safe (P1)
 
-**Goal**: A report the owner can decide from. **Independent test**: `trials/zoho/scenarios.py`.
+**Goal**: Limits known before the rest is built. **Independent test**: `proof-report.md`.
 
-- [ ] T004 [US1] Compare browsing results with PostgreSQL for each filter in `trials/zoho/scenarios.py`
-- [ ] T005 [US1] Test duplicate interests, blank phone numbers and interrupted registration in `trials/zoho/scenarios.py`
-- [ ] T006 [P] [US1] Measure browsing with 20 simultaneous users in `trials/zoho/load.py`
-- [ ] T007 [US1] Check what an outside sign-up can read in `trials/zoho/scenarios.py`
-- [ ] T008 [US1] Write results, measured cost and open questions for Zoho in `specs/003-zoho-data-store/trial-report.md`
+- [ ] T005 [US1] Build centres and accounts in `app/stores/zoho/`, passing their suites (centres and creating an account are done; the rest follows 002 T008)
+- [ ] T006 [US1] Build profiles, with `browse_key`, and interests, with `pair_key`, in `app/stores/zoho/`, passing their suites
+- [ ] T007 [US1] Remove half-made records in `app/stores/zoho/repair.py`
+- [ ] T008 [US1] Fill the test project with invented members in `scripts/catalyst/seed_invented.py`, and measure 20 people browsing in `scripts/catalyst/load_test.py`
+- [ ] T009 [US1] Check what an outside sign-up can read
+- [ ] T010 [US1] Write results and measured cost in `specs/003-zoho-data-store/proof-report.md`
 
-**Gate**: The owner decides. If the answer is no, delete `trials/zoho/` and close this feature.
+**Checkpoint**: If a scenario fails, tell the owner before going on.
 
-## Phase 4: User Story 2 - The same service on Data Store (P2, needs 002)
+## Phase 4: User Story 2 - The whole service on Data Store (P1)
 
-**Goal**: Either database by one setting. **Independent test**: the store suites on both.
+**Goal**: No AWS database needed. **Independent test**: the store suites on Data Store.
 
-- [ ] T009 [US2] Add the `DATA_BACKEND` setting in `app/config.py` and choose the stores in `app/database.py`
-- [ ] T010 [US2] Build centres and accounts in `app/stores/zoho/`, passing their suites
-- [ ] T011 [US2] Build profiles, with `browse_key`, and interests, with `pair_key`, in `app/stores/zoho/`
-- [ ] T012 [US2] Build plans, with prices in paise and `active_key`, in `app/stores/zoho/plans.py`
-- [ ] T013 [P] [US2] Build files, safety and the activity log in `app/stores/zoho/`
-- [ ] T014 [US2] Add the repair job for half-made records in `app/stores/zoho/repair.py`
+- [ ] T011 [US2] Build plans, with prices in paise and `active_key`, in `app/stores/zoho/plans.py`
+- [ ] T012 [P] [US2] Build files, safety and the activity log in `app/stores/zoho/`
+- [ ] T013 [US2] Start the server without `DATABASE_URL` when Data Store is chosen, in `app/config.py` and `app/database.py`
+- [ ] T014 [US2] Send the Catalyst settings instead of the AWS database settings in `scripts/deploy.ps1`, `scripts/_do_deploy.py` and `terraform/`
 
-## Phase 5: User Story 3 - Move without losing data (P3)
+## Phase 5: User Story 3 - Open with a clean database (P2)
 
-**Goal**: A rehearsed, reversible move. **Independent test**: `scripts/move/verify.py`.
+**Goal**: An empty live project, ready for the first centre. **Independent test**: a second empty project.
 
-- [ ] T015 [US3] Export and load, parents first, in `scripts/move/export.py` and `scripts/move/load.py`
-- [ ] T016 [US3] Compare counts, links, prices and sample profiles in `scripts/move/verify.py`
-- [ ] T017 [US3] Copy new records back to PostgreSQL in `scripts/move/copy_back.py`
-- [ ] T018 [US3] Rehearse with a copy, and record the timing in `specs/003-zoho-data-store/rehearsal.md`
-- [ ] T019 [US3] Owner: approve the date, then switch over and test all three roles
+- [ ] T015 [US3] Create the first admin and the membership plans, safely repeatable, in `scripts/catalyst/setup.py`
+- [ ] T016 [US3] Copy and restore the data in `scripts/catalyst/backup.py` and `scripts/catalyst/restore.py`, and try it once
+- [ ] T017 [US3] Owner: create the live Catalyst project, approve the date and start the release
 
 ## Phase 6: Polish
 
-- [ ] T020 Owner: approve deleting RDS after 30 days read-only and a final backup
+- [ ] T018 Remove the PostgreSQL checks and migrations, and describe Data Store in `README.md`
+- [ ] T019 Owner: delete the unused AWS database, if one still exists
 
 ## Dependencies & Execution Order
 
-T001 blocks everything. T002 to T008 do not need feature 002. T009 onwards need the gate and 002.
-
-## Implementation Strategy
-
-The trial report is the first deliverable. Phases 4 to 6 are re-planned from its findings.
+T002 and T003 need only the first part of 002. T005 onwards each need their area from 002, and their
+suites run against Zoho only after T001. T018 waits until the live service has run on Data Store.

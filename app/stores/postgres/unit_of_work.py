@@ -1,0 +1,20 @@
+"""stores/postgres/unit_of_work.py – All stores on one database session."""
+
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from app.stores.base import Scope
+from app.stores.postgres.accounts import PostgresAccountStore
+from app.stores.postgres.centres import PostgresCentreStore
+
+
+class PostgresUnitOfWork:
+    """Whoever opened the session commits it or rolls it back."""
+
+    def __init__(self, session: AsyncSession) -> None:
+        self._session = session
+
+    def centres(self, scope: Scope) -> PostgresCentreStore:
+        return PostgresCentreStore(self._session, scope)
+
+    def accounts(self, scope: Scope) -> PostgresAccountStore:
+        return PostgresAccountStore(self._session, scope)

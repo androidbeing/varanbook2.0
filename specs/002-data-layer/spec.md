@@ -7,7 +7,8 @@
 **Status**: Ready
 
 **Input**: "AWS RDS DB used, we need to make it point to Zoho Catalyst Data Store keeping the same data
-models." This is step 3 of the database plan. It is useful even if the move stops here.
+models." On 24 December 2026 the owner chose Catalyst Data Store. This feature puts all database calls
+in one place, so that feature 003 can replace them.
 
 ## User Scenarios & Testing *(mandatory)*
 
@@ -44,7 +45,7 @@ another centre.
 
 ### User Story 3 - The database can be exchanged (Priority: P2)
 
-The owner decides on Zoho Data Store, or another database, and only the data layer needs a second version.
+Varanbook changes to Catalyst Data Store, and only the data layer needs a second version.
 
 **Why this priority**: It turns a rewrite of the whole server into one contained piece of work.
 
@@ -89,5 +90,6 @@ The owner decides on Zoho Data Store, or another database, and only the data lay
 
 ## Assumptions
 
-- PostgreSQL stays the live database throughout.
+- No AWS database is in use. The existing SQL code moves first, so that today's tests prove each area
+  before its Data Store version is written.
 - Work is merged one area at a time, so each pull request stays reviewable.

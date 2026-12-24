@@ -6,8 +6,9 @@ every value at startup, giving fail-fast behaviour before any DB connection.
 """
 
 from functools import lru_cache
+from typing import Literal, Self
 
-from pydantic import Field, PostgresDsn, field_validator
+from pydantic import Field, PostgresDsn, field_validator, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
@@ -22,6 +23,16 @@ class Settings(BaseSettings):
     DATABASE_URL: PostgresDsn  # e.g. postgresql+asyncpg://user:pass@host/db
     DATABASE_POOL_SIZE: int = 10
     DATABASE_MAX_OVERFLOW: int = 20
+
+    # ── Zoho Catalyst Data Store ──────────────────────────────────────────────
+    # "zoho" is for trying the stores that are ready. Until feature 002 and 003
+    # are finished, the rest of the server still uses DATABASE_URL.
+    DATA_BACKEND: Literal["postgres", "zoho"] = "postgres"
+    ZOHO_CLIENT_ID: str = ""
+    ZOHO_CLIENT_SECRET: str = ""
+    ZOHO_REFRESH_TOKEN: str = ""
+    CATALYST_PROJECT_ID: str = ""
+    CATALYST_ENVIRONMENT: Literal["Development", "Production"] = "Development"
 
     # ── JWT ───────────────────────────────────────────────────────────────────
     JWT_ALGORITHM: str = "HS256"
@@ -81,6 +92,25 @@ class Settings(BaseSettings):
         if "asyncpg" not in v and "postgresql" in v:
             return v.replace("postgresql://", "postgresql+asyncpg://", 1)
         return v
+
+    @model_validator(mode="after")
+    def validate_data_backend(self) -> Self:
+        if self.DATA_BACKEND == "zoho":
+            if self.APP_ENV == "production":
+                raise ValueError("DATA_BACKEND=zoho is not ready for production yet.")
+            missing = [
+                name
+                for name in (
+                    "ZOHO_CLIENT_ID",
+                    "ZOHO_CLIENT_SECRET",
+                    "ZOHO_REFRESH_TOKEN",
+                    "CATALYST_PROJECT_ID",
+                )
+                if not getattr(self, name)
+            ]
+            if missing:
+                raise ValueError(f"DATA_BACKEND=zoho also needs {', '.join(missing)}.")
+        return self
 
 
 @lru_cache  # singleton – created once per worker process

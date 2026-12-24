@@ -1,0 +1,9274 @@
+{
+ "components": {
+  "schemas": {
+   "AccountDeletionRequest": {
+    "description": "Proof that the account owner is asking: password, or a fresh phone code.",
+    "properties": {
+     "password": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Password"
+     },
+     "phone": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Phone"
+     },
+     "phone_firebase_token": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Phone Firebase Token"
+     }
+    },
+    "title": "AccountDeletionRequest",
+    "type": "object"
+   },
+   "AccountDeletionResponse": {
+    "properties": {
+     "erase_after": {
+      "format": "date-time",
+      "title": "Erase After",
+      "type": "string"
+     }
+    },
+    "required": [
+     "erase_after"
+    ],
+    "title": "AccountDeletionResponse",
+    "type": "object"
+   },
+   "AdminOnboardRequest": {
+    "description": "Super-admin-initiated onboarding for a new tenant admin account.\n\nNo password required — a secure temp password is auto-generated and\nemailed to the new admin.",
+    "properties": {
+     "email": {
+      "format": "email",
+      "title": "Email",
+      "type": "string"
+     },
+     "full_name": {
+      "maxLength": 200,
+      "minLength": 2,
+      "title": "Full Name",
+      "type": "string"
+     },
+     "phone": {
+      "anyOf": [
+       {
+        "pattern": "^\\+?[1-9]\\d{6,14}$",
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Phone"
+     },
+     "tenant_id": {
+      "format": "uuid",
+      "title": "Tenant Id",
+      "type": "string"
+     }
+    },
+    "required": [
+     "full_name",
+     "email",
+     "tenant_id"
+    ],
+    "title": "AdminOnboardRequest",
+    "type": "object"
+   },
+   "AdminOnboardResponse": {
+    "description": "Returned after admin onboarding; temp_password shown once.",
+    "properties": {
+     "temp_password": {
+      "title": "Temp Password",
+      "type": "string"
+     },
+     "user": {
+      "$ref": "#/components/schemas/UserRead"
+     }
+    },
+    "required": [
+     "user",
+     "temp_password"
+    ],
+    "title": "AdminOnboardResponse",
+    "type": "object"
+   },
+   "AppConfig": {
+    "properties": {
+     "android": {
+      "$ref": "#/components/schemas/PlatformVersion"
+     },
+     "ios": {
+      "$ref": "#/components/schemas/PlatformVersion"
+     }
+    },
+    "required": [
+     "android",
+     "ios"
+    ],
+    "title": "AppConfig",
+    "type": "object"
+   },
+   "AvatarPresignRequest": {
+    "properties": {
+     "content_type": {
+      "title": "Content Type",
+      "type": "string"
+     },
+     "file_name": {
+      "title": "File Name",
+      "type": "string"
+     },
+     "purpose": {
+      "default": "avatar",
+      "enum": [
+       "avatar",
+       "tenant_logo",
+       "upi_qr"
+      ],
+      "title": "Purpose",
+      "type": "string"
+     }
+    },
+    "required": [
+     "file_name",
+     "content_type"
+    ],
+    "title": "AvatarPresignRequest",
+    "type": "object"
+   },
+   "BlockCreate": {
+    "properties": {
+     "profile_id": {
+      "format": "uuid",
+      "title": "Profile Id",
+      "type": "string"
+     }
+    },
+    "required": [
+     "profile_id"
+    ],
+    "title": "BlockCreate",
+    "type": "object"
+   },
+   "BlockRead": {
+    "properties": {
+     "created_at": {
+      "format": "date-time",
+      "title": "Created At",
+      "type": "string"
+     },
+     "full_name": {
+      "title": "Full Name",
+      "type": "string"
+     },
+     "profile_id": {
+      "format": "uuid",
+      "title": "Profile Id",
+      "type": "string"
+     }
+    },
+    "required": [
+     "profile_id",
+     "full_name",
+     "created_at"
+    ],
+    "title": "BlockRead",
+    "type": "object"
+   },
+   "Body_onboard_members_bulk_users_onboard_bulk_post": {
+    "properties": {
+     "file": {
+      "description": "CSV file with columns: full_name, email, phone (optional)",
+      "format": "binary",
+      "title": "File",
+      "type": "string"
+     }
+    },
+    "required": [
+     "file"
+    ],
+    "title": "Body_onboard_members_bulk_users_onboard_bulk_post",
+    "type": "object"
+   },
+   "BulkOnboardResponse": {
+    "description": "Summary result returned after bulk CSV upload.",
+    "properties": {
+     "created": {
+      "title": "Created",
+      "type": "integer"
+     },
+     "errors": {
+      "title": "Errors",
+      "type": "integer"
+     },
+     "rows": {
+      "items": {
+       "$ref": "#/components/schemas/BulkOnboardRow"
+      },
+      "title": "Rows",
+      "type": "array"
+     },
+     "skipped": {
+      "title": "Skipped",
+      "type": "integer"
+     },
+     "total": {
+      "title": "Total",
+      "type": "integer"
+     }
+    },
+    "required": [
+     "total",
+     "created",
+     "skipped",
+     "errors",
+     "rows"
+    ],
+    "title": "BulkOnboardResponse",
+    "type": "object"
+   },
+   "BulkOnboardRow": {
+    "description": "Per-row result from a bulk CSV onboard operation.",
+    "properties": {
+     "detail": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Detail"
+     },
+     "email": {
+      "title": "Email",
+      "type": "string"
+     },
+     "row": {
+      "title": "Row",
+      "type": "integer"
+     },
+     "status": {
+      "enum": [
+       "created",
+       "skipped",
+       "error"
+      ],
+      "title": "Status",
+      "type": "string"
+     }
+    },
+    "required": [
+     "row",
+     "email",
+     "status"
+    ],
+    "title": "BulkOnboardRow",
+    "type": "object"
+   },
+   "CasteLockStatus": {
+    "properties": {
+     "caste_locked": {
+      "title": "Caste Locked",
+      "type": "boolean"
+     }
+    },
+    "required": [
+     "caste_locked"
+    ],
+    "title": "CasteLockStatus",
+    "type": "object"
+   },
+   "DeviceRead": {
+    "properties": {
+     "app_version": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "App Version"
+     },
+     "id": {
+      "format": "uuid",
+      "title": "Id",
+      "type": "string"
+     },
+     "last_seen_at": {
+      "format": "date-time",
+      "title": "Last Seen At",
+      "type": "string"
+     },
+     "locale": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Locale"
+     },
+     "platform": {
+      "title": "Platform",
+      "type": "string"
+     }
+    },
+    "required": [
+     "id",
+     "platform",
+     "app_version",
+     "locale",
+     "last_seen_at"
+    ],
+    "title": "DeviceRead",
+    "type": "object"
+   },
+   "DeviceRegister": {
+    "properties": {
+     "app_version": {
+      "anyOf": [
+       {
+        "maxLength": 30,
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "App Version"
+     },
+     "locale": {
+      "anyOf": [
+       {
+        "maxLength": 10,
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Locale"
+     },
+     "platform": {
+      "enum": [
+       "android",
+       "ios",
+       "web"
+      ],
+      "title": "Platform",
+      "type": "string"
+     },
+     "token": {
+      "maxLength": 512,
+      "minLength": 1,
+      "title": "Token",
+      "type": "string"
+     }
+    },
+    "required": [
+     "token",
+     "platform"
+    ],
+    "title": "DeviceRegister",
+    "type": "object"
+   },
+   "Dhosam": {
+    "enum": [
+     "none",
+     "chevvai",
+     "rahu",
+     "kethu",
+     "shani",
+     "multiple"
+    ],
+    "title": "Dhosam",
+    "type": "string"
+   },
+   "FileUploadRequest": {
+    "description": "Request for a pre-signed S3 URL.",
+    "properties": {
+     "content_type": {
+      "examples": [
+       "image/jpeg"
+      ],
+      "pattern": "^(image/(jpeg|png|webp|heic)|application/pdf)$",
+      "title": "Content Type",
+      "type": "string"
+     },
+     "file_name": {
+      "examples": [
+       "photo.jpg"
+      ],
+      "maxLength": 255,
+      "title": "File Name",
+      "type": "string"
+     },
+     "upload_purpose": {
+      "examples": [
+       "profile_photo"
+      ],
+      "pattern": "^(profile_photo|horoscope)$",
+      "title": "Upload Purpose",
+      "type": "string"
+     }
+    },
+    "required": [
+     "file_name",
+     "content_type",
+     "upload_purpose"
+    ],
+    "title": "FileUploadRequest",
+    "type": "object"
+   },
+   "FileUploadResponse": {
+    "properties": {
+     "object_key": {
+      "title": "Object Key",
+      "type": "string"
+     },
+     "upload_url": {
+      "title": "Upload Url",
+      "type": "string"
+     }
+    },
+    "required": [
+     "upload_url",
+     "object_key"
+    ],
+    "title": "FileUploadResponse",
+    "type": "object"
+   },
+   "ForgotPasswordPhoneRequest": {
+    "description": "POST /auth/forgot-password-phone – verify phone via OTP then return a reset token.",
+    "properties": {
+     "phone": {
+      "examples": [
+       "+919876543210"
+      ],
+      "title": "Phone",
+      "type": "string"
+     },
+     "phone_firebase_token": {
+      "description": "Firebase ID token from phone OTP verification",
+      "title": "Phone Firebase Token",
+      "type": "string"
+     }
+    },
+    "required": [
+     "phone",
+     "phone_firebase_token"
+    ],
+    "title": "ForgotPasswordPhoneRequest",
+    "type": "object"
+   },
+   "ForgotPasswordPhoneResponse": {
+    "description": "Reset token returned after successful phone OTP verification.\n\nThe frontend should immediately navigate to /reset-password?token=<reset_token>.\nThe token expires in 1 hour.",
+    "properties": {
+     "reset_token": {
+      "title": "Reset Token",
+      "type": "string"
+     }
+    },
+    "required": [
+     "reset_token"
+    ],
+    "title": "ForgotPasswordPhoneResponse",
+    "type": "object"
+   },
+   "Gender": {
+    "enum": [
+     "male",
+     "female",
+     "other"
+    ],
+    "title": "Gender",
+    "type": "string"
+   },
+   "HTTPValidationError": {
+    "properties": {
+     "detail": {
+      "items": {
+       "$ref": "#/components/schemas/ValidationError"
+      },
+      "title": "Detail",
+      "type": "array"
+     }
+    },
+    "title": "HTTPValidationError",
+    "type": "object"
+   },
+   "IncomeRange": {
+    "enum": [
+     "below_2l",
+     "2_to_5l",
+     "5_to_10l",
+     "10_to_20l",
+     "20_to_50l",
+     "above_50l"
+    ],
+    "title": "IncomeRange",
+    "type": "string"
+   },
+   "InterestList": {
+    "properties": {
+     "items": {
+      "items": {
+       "$ref": "#/components/schemas/InterestRead"
+      },
+      "title": "Items",
+      "type": "array"
+     },
+     "page": {
+      "title": "Page",
+      "type": "integer"
+     },
+     "pages": {
+      "title": "Pages",
+      "type": "integer"
+     },
+     "size": {
+      "title": "Size",
+      "type": "integer"
+     },
+     "total": {
+      "title": "Total",
+      "type": "integer"
+     }
+    },
+    "required": [
+     "items",
+     "total",
+     "page",
+     "size",
+     "pages"
+    ],
+    "title": "InterestList",
+    "type": "object"
+   },
+   "InterestRead": {
+    "description": "A shortlist entry enriched with the counterpart's full profile.\n\nUsed by:\n  GET /shortlists/sent-interests     → profile = to_profile (recipient)\n  GET /shortlists/received-interests → profile = from_profile (sender)",
+    "properties": {
+     "created_at": {
+      "format": "date-time",
+      "title": "Created At",
+      "type": "string"
+     },
+     "note": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Note"
+     },
+     "profile": {
+      "$ref": "#/components/schemas/ProfileRead"
+     },
+     "shortlist_id": {
+      "format": "uuid",
+      "title": "Shortlist Id",
+      "type": "string"
+     },
+     "status": {
+      "$ref": "#/components/schemas/ShortlistStatus"
+     }
+    },
+    "required": [
+     "shortlist_id",
+     "status",
+     "note",
+     "created_at",
+     "profile"
+    ],
+    "title": "InterestRead",
+    "type": "object"
+   },
+   "LoginRequest": {
+    "description": "POST /auth/login – supports both email+password and phone+password.",
+    "properties": {
+     "email": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Email"
+     },
+     "password": {
+      "title": "Password",
+      "type": "string"
+     },
+     "phone": {
+      "anyOf": [
+       {
+        "pattern": "^\\+?[1-9]\\d{6,14}$",
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "examples": [
+       "+919876543210"
+      ],
+      "title": "Phone"
+     }
+    },
+    "required": [
+     "password"
+    ],
+    "title": "LoginRequest",
+    "type": "object"
+   },
+   "LogoutRequest": {
+    "description": "POST /auth/logout – revoke a refresh token and stop push to this device.",
+    "properties": {
+     "device_token": {
+      "anyOf": [
+       {
+        "maxLength": 512,
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Device Token"
+     },
+     "refresh_token": {
+      "title": "Refresh Token",
+      "type": "string"
+     }
+    },
+    "required": [
+     "refresh_token"
+    ],
+    "title": "LogoutRequest",
+    "type": "object"
+   },
+   "MaritalStatus": {
+    "enum": [
+     "never_married",
+     "divorced",
+     "widowed",
+     "awaiting_divorce"
+    ],
+    "title": "MaritalStatus",
+    "type": "string"
+   },
+   "MemberOnboardRequest": {
+    "description": "Minimal info required for admin-initiated member onboarding.\n\nEither email or phone (or both) must be provided.\nWhen only phone is given no invite email is sent; the temp_password is\nreturned in the response body and the admin should share it directly.",
+    "properties": {
+     "email": {
+      "anyOf": [
+       {
+        "format": "email",
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Email"
+     },
+     "full_name": {
+      "maxLength": 200,
+      "minLength": 2,
+      "title": "Full Name",
+      "type": "string"
+     },
+     "gender": {
+      "$ref": "#/components/schemas/Gender"
+     },
+     "phone": {
+      "anyOf": [
+       {
+        "pattern": "^\\+?[1-9]\\d{6,14}$",
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Phone"
+     }
+    },
+    "required": [
+     "full_name",
+     "gender"
+    ],
+    "title": "MemberOnboardRequest",
+    "type": "object"
+   },
+   "MemberOnboardResponse": {
+    "description": "Returned after single-member onboard; includes one-time temp_password.",
+    "properties": {
+     "temp_password": {
+      "title": "Temp Password",
+      "type": "string"
+     },
+     "user": {
+      "$ref": "#/components/schemas/UserRead"
+     }
+    },
+    "required": [
+     "user",
+     "temp_password"
+    ],
+    "title": "MemberOnboardResponse",
+    "type": "object"
+   },
+   "NotificationEnqueue": {
+    "description": "Payload for enqueueing a push notification via SQS → Lambda → FCM.",
+    "properties": {
+     "body": {
+      "maxLength": 500,
+      "title": "Body",
+      "type": "string"
+     },
+     "data": {
+      "anyOf": [
+       {
+        "type": "object"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Data"
+     },
+     "title": {
+      "maxLength": 200,
+      "title": "Title",
+      "type": "string"
+     },
+     "user_id": {
+      "format": "uuid",
+      "title": "User Id",
+      "type": "string"
+     }
+    },
+    "required": [
+     "user_id",
+     "title",
+     "body"
+    ],
+    "title": "NotificationEnqueue",
+    "type": "object"
+   },
+   "OTPLoginRequest": {
+    "description": "POST /auth/login-otp – sign in using Firebase phone OTP (no password needed).\n\nThe frontend uses the Firebase JS SDK to send an SMS OTP and, on correct\nentry, receives a Firebase ID token.  That token is posted here along with\nthe phone number.  The backend verifies the token and issues a JWT pair.\nWhen FIREBASE_OTP_ENABLED=False (dev mode) token verification is skipped.",
+    "properties": {
+     "phone": {
+      "examples": [
+       "+919876543210"
+      ],
+      "title": "Phone",
+      "type": "string"
+     },
+     "phone_firebase_token": {
+      "description": "Firebase ID token from phone OTP verification",
+      "title": "Phone Firebase Token",
+      "type": "string"
+     }
+    },
+    "required": [
+     "phone",
+     "phone_firebase_token"
+    ],
+    "title": "OTPLoginRequest",
+    "type": "object"
+   },
+   "PartnerPreferenceRead": {
+    "description": "Response shape with identity fields.",
+    "properties": {
+     "age_max": {
+      "anyOf": [
+       {
+        "maximum": 80.0,
+        "minimum": 18.0,
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Age Max"
+     },
+     "age_min": {
+      "anyOf": [
+       {
+        "maximum": 80.0,
+        "minimum": 18.0,
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Age Min"
+     },
+     "castes": {
+      "items": {
+       "type": "string"
+      },
+      "title": "Castes",
+      "type": "array"
+     },
+     "current_locations": {
+      "items": {
+       "type": "string"
+      },
+      "title": "Current Locations",
+      "type": "array"
+     },
+     "dhosam": {
+      "items": {
+       "$ref": "#/components/schemas/Dhosam"
+      },
+      "title": "Dhosam",
+      "type": "array"
+     },
+     "height_max_cm": {
+      "anyOf": [
+       {
+        "maximum": 200.0,
+        "minimum": 60.0,
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Height Max Cm"
+     },
+     "height_min_cm": {
+      "anyOf": [
+       {
+        "maximum": 200.0,
+        "minimum": 60.0,
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Height Min Cm"
+     },
+     "id": {
+      "format": "uuid",
+      "title": "Id",
+      "type": "string"
+     },
+     "income_ranges": {
+      "items": {
+       "$ref": "#/components/schemas/IncomeRange"
+      },
+      "title": "Income Ranges",
+      "type": "array"
+     },
+     "marital_statuses": {
+      "items": {
+       "$ref": "#/components/schemas/MaritalStatus"
+      },
+      "title": "Marital Statuses",
+      "type": "array"
+     },
+     "native_locations": {
+      "items": {
+       "type": "string"
+      },
+      "title": "Native Locations",
+      "type": "array"
+     },
+     "profile_id": {
+      "format": "uuid",
+      "title": "Profile Id",
+      "type": "string"
+     },
+     "qualifications": {
+      "items": {
+       "$ref": "#/components/schemas/Qualification"
+      },
+      "title": "Qualifications",
+      "type": "array"
+     },
+     "rashi": {
+      "items": {
+       "$ref": "#/components/schemas/Rashi"
+      },
+      "title": "Rashi",
+      "type": "array"
+     },
+     "religions": {
+      "items": {
+       "type": "string"
+      },
+      "title": "Religions",
+      "type": "array"
+     },
+     "star": {
+      "items": {
+       "$ref": "#/components/schemas/Star"
+      },
+      "title": "Star",
+      "type": "array"
+     },
+     "updated_at": {
+      "format": "date-time",
+      "title": "Updated At",
+      "type": "string"
+     },
+     "weight_max_kg": {
+      "anyOf": [
+       {
+        "maximum": 120.0,
+        "minimum": 35.0,
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Weight Max Kg"
+     },
+     "weight_min_kg": {
+      "anyOf": [
+       {
+        "maximum": 120.0,
+        "minimum": 35.0,
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Weight Min Kg"
+     }
+    },
+    "required": [
+     "id",
+     "profile_id",
+     "updated_at"
+    ],
+    "title": "PartnerPreferenceRead",
+    "type": "object"
+   },
+   "PartnerPreferenceUpsert": {
+    "description": "PUT /profiles/{id}/preferences – create or replace preferences.",
+    "properties": {
+     "age_max": {
+      "anyOf": [
+       {
+        "maximum": 80.0,
+        "minimum": 18.0,
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Age Max"
+     },
+     "age_min": {
+      "anyOf": [
+       {
+        "maximum": 80.0,
+        "minimum": 18.0,
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Age Min"
+     },
+     "castes": {
+      "items": {
+       "type": "string"
+      },
+      "title": "Castes",
+      "type": "array"
+     },
+     "current_locations": {
+      "items": {
+       "type": "string"
+      },
+      "title": "Current Locations",
+      "type": "array"
+     },
+     "dhosam": {
+      "items": {
+       "$ref": "#/components/schemas/Dhosam"
+      },
+      "title": "Dhosam",
+      "type": "array"
+     },
+     "height_max_cm": {
+      "anyOf": [
+       {
+        "maximum": 200.0,
+        "minimum": 60.0,
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Height Max Cm"
+     },
+     "height_min_cm": {
+      "anyOf": [
+       {
+        "maximum": 200.0,
+        "minimum": 60.0,
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Height Min Cm"
+     },
+     "income_ranges": {
+      "items": {
+       "$ref": "#/components/schemas/IncomeRange"
+      },
+      "title": "Income Ranges",
+      "type": "array"
+     },
+     "marital_statuses": {
+      "items": {
+       "$ref": "#/components/schemas/MaritalStatus"
+      },
+      "title": "Marital Statuses",
+      "type": "array"
+     },
+     "native_locations": {
+      "items": {
+       "type": "string"
+      },
+      "title": "Native Locations",
+      "type": "array"
+     },
+     "qualifications": {
+      "items": {
+       "$ref": "#/components/schemas/Qualification"
+      },
+      "title": "Qualifications",
+      "type": "array"
+     },
+     "rashi": {
+      "items": {
+       "$ref": "#/components/schemas/Rashi"
+      },
+      "title": "Rashi",
+      "type": "array"
+     },
+     "religions": {
+      "items": {
+       "type": "string"
+      },
+      "title": "Religions",
+      "type": "array"
+     },
+     "star": {
+      "items": {
+       "$ref": "#/components/schemas/Star"
+      },
+      "title": "Star",
+      "type": "array"
+     },
+     "weight_max_kg": {
+      "anyOf": [
+       {
+        "maximum": 120.0,
+        "minimum": 35.0,
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Weight Max Kg"
+     },
+     "weight_min_kg": {
+      "anyOf": [
+       {
+        "maximum": 120.0,
+        "minimum": 35.0,
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Weight Min Kg"
+     }
+    },
+    "title": "PartnerPreferenceUpsert",
+    "type": "object"
+   },
+   "PasswordChange": {
+    "properties": {
+     "current_password": {
+      "title": "Current Password",
+      "type": "string"
+     },
+     "new_password": {
+      "maxLength": 128,
+      "minLength": 8,
+      "title": "New Password",
+      "type": "string"
+     }
+    },
+    "required": [
+     "current_password",
+     "new_password"
+    ],
+    "title": "PasswordChange",
+    "type": "object"
+   },
+   "PasswordResetConfirm": {
+    "description": "POST /auth/reset-password – set new password with token.",
+    "properties": {
+     "new_password": {
+      "maxLength": 128,
+      "minLength": 8,
+      "title": "New Password",
+      "type": "string"
+     },
+     "token": {
+      "maxLength": 128,
+      "minLength": 32,
+      "title": "Token",
+      "type": "string"
+     }
+    },
+    "required": [
+     "token",
+     "new_password"
+    ],
+    "title": "PasswordResetConfirm",
+    "type": "object"
+   },
+   "PasswordResetRequest": {
+    "description": "POST /auth/forgot-password – send reset email.",
+    "properties": {
+     "email": {
+      "format": "email",
+      "title": "Email",
+      "type": "string"
+     }
+    },
+    "required": [
+     "email"
+    ],
+    "title": "PasswordResetRequest",
+    "type": "object"
+   },
+   "PlanTemplateCreate": {
+    "description": "Payload for POST /admin/plan-templates (SuperAdmin only).",
+    "properties": {
+     "base_price_inr": {
+      "anyOf": [
+       {
+        "exclusiveMinimum": 0.0,
+        "type": "number"
+       },
+       {
+        "type": "string"
+       }
+      ],
+      "examples": [
+       599.0
+      ],
+      "title": "Base Price Inr"
+     },
+     "description": {
+      "anyOf": [
+       {
+        "maxLength": 1000,
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Description"
+     },
+     "duration_months": {
+      "description": "Fixed plan duration in months – immutable after creation",
+      "enum": [
+       3,
+       6,
+       12
+      ],
+      "title": "Duration Months",
+      "type": "integer"
+     },
+     "features": {
+      "examples": [
+       [
+        "Unlimited browsing",
+        "10 interest requests"
+       ]
+      ],
+      "items": {
+       "type": "string"
+      },
+      "title": "Features",
+      "type": "array"
+     },
+     "is_active": {
+      "default": true,
+      "title": "Is Active",
+      "type": "boolean"
+     },
+     "name": {
+      "examples": [
+       "Silver"
+      ],
+      "maxLength": 100,
+      "minLength": 1,
+      "title": "Name",
+      "type": "string"
+     },
+     "sort_order": {
+      "default": 0,
+      "minimum": 0.0,
+      "title": "Sort Order",
+      "type": "integer"
+     },
+     "tagline": {
+      "anyOf": [
+       {
+        "maxLength": 200,
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "examples": [
+       "Start your search"
+      ],
+      "title": "Tagline"
+     }
+    },
+    "required": [
+     "name",
+     "duration_months",
+     "base_price_inr"
+    ],
+    "title": "PlanTemplateCreate",
+    "type": "object"
+   },
+   "PlanTemplateRead": {
+    "description": "Full plan template detail returned by the API.",
+    "properties": {
+     "base_price_inr": {
+      "title": "Base Price Inr",
+      "type": "string"
+     },
+     "created_at": {
+      "format": "date-time",
+      "title": "Created At",
+      "type": "string"
+     },
+     "description": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Description"
+     },
+     "duration_months": {
+      "title": "Duration Months",
+      "type": "integer"
+     },
+     "features": {
+      "anyOf": [
+       {
+        "items": {
+         "type": "string"
+        },
+        "type": "array"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Features"
+     },
+     "id": {
+      "format": "uuid",
+      "title": "Id",
+      "type": "string"
+     },
+     "is_active": {
+      "title": "Is Active",
+      "type": "boolean"
+     },
+     "name": {
+      "title": "Name",
+      "type": "string"
+     },
+     "sort_order": {
+      "title": "Sort Order",
+      "type": "integer"
+     },
+     "tagline": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Tagline"
+     },
+     "updated_at": {
+      "format": "date-time",
+      "title": "Updated At",
+      "type": "string"
+     }
+    },
+    "required": [
+     "id",
+     "name",
+     "tagline",
+     "duration_months",
+     "base_price_inr",
+     "description",
+     "features",
+     "is_active",
+     "sort_order",
+     "created_at",
+     "updated_at"
+    ],
+    "title": "PlanTemplateRead",
+    "type": "object"
+   },
+   "PlanTemplateUpdate": {
+    "description": "Payload for PATCH /admin/plan-templates/{id}.\n\nduration_months is intentionally excluded – it is immutable after creation.",
+    "properties": {
+     "base_price_inr": {
+      "anyOf": [
+       {
+        "exclusiveMinimum": 0.0,
+        "type": "number"
+       },
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Base Price Inr"
+     },
+     "description": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Description"
+     },
+     "features": {
+      "anyOf": [
+       {
+        "items": {
+         "type": "string"
+        },
+        "type": "array"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Features"
+     },
+     "is_active": {
+      "anyOf": [
+       {
+        "type": "boolean"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Is Active"
+     },
+     "name": {
+      "anyOf": [
+       {
+        "maxLength": 100,
+        "minLength": 1,
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Name"
+     },
+     "sort_order": {
+      "anyOf": [
+       {
+        "minimum": 0.0,
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Sort Order"
+     },
+     "tagline": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Tagline"
+     }
+    },
+    "title": "PlanTemplateUpdate",
+    "type": "object"
+   },
+   "PlatformVersion": {
+    "properties": {
+     "min_version": {
+      "title": "Min Version",
+      "type": "string"
+     },
+     "store_url": {
+      "title": "Store Url",
+      "type": "string"
+     }
+    },
+    "required": [
+     "min_version",
+     "store_url"
+    ],
+    "title": "PlatformVersion",
+    "type": "object"
+   },
+   "PresignedGetResponse": {
+    "properties": {
+     "expires_in": {
+      "default": 900,
+      "title": "Expires In",
+      "type": "integer"
+     },
+     "url": {
+      "title": "Url",
+      "type": "string"
+     }
+    },
+    "required": [
+     "url"
+    ],
+    "title": "PresignedGetResponse",
+    "type": "object"
+   },
+   "ProfileCreate": {
+    "description": "Initial profile creation payload submitted by a member.",
+    "properties": {
+     "annual_income_inr": {
+      "anyOf": [
+       {
+        "minimum": 0.0,
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Annual Income Inr"
+     },
+     "birth_place": {
+      "anyOf": [
+       {
+        "maxLength": 200,
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Birth Place"
+     },
+     "birth_visible": {
+      "default": false,
+      "title": "Birth Visible",
+      "type": "boolean"
+     },
+     "blood_group": {
+      "anyOf": [
+       {
+        "pattern": "^(A|B|AB|O)[+-]$",
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Blood Group"
+     },
+     "caste": {
+      "anyOf": [
+       {
+        "maxLength": 100,
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Caste"
+     },
+     "city": {
+      "anyOf": [
+       {
+        "maxLength": 100,
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "City"
+     },
+     "complexion": {
+      "anyOf": [
+       {
+        "maxLength": 50,
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Complexion"
+     },
+     "contact_visible": {
+      "default": false,
+      "title": "Contact Visible",
+      "type": "boolean"
+     },
+     "country": {
+      "default": "India",
+      "maxLength": 100,
+      "title": "Country",
+      "type": "string"
+     },
+     "current_location": {
+      "anyOf": [
+       {
+        "maxLength": 100,
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Current Location"
+     },
+     "date_of_birth": {
+      "anyOf": [
+       {
+        "format": "date",
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Date Of Birth"
+     },
+     "dhosam": {
+      "anyOf": [
+       {
+        "$ref": "#/components/schemas/Dhosam"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "disabilities": {
+      "anyOf": [
+       {
+        "maxLength": 500,
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Disabilities"
+     },
+     "education": {
+      "anyOf": [
+       {
+        "maxLength": 200,
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Education"
+     },
+     "family_visible": {
+      "default": false,
+      "title": "Family Visible",
+      "type": "boolean"
+     },
+     "father_name": {
+      "anyOf": [
+       {
+        "maxLength": 200,
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Father Name"
+     },
+     "father_occupation": {
+      "anyOf": [
+       {
+        "maxLength": 200,
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Father Occupation"
+     },
+     "gender": {
+      "anyOf": [
+       {
+        "$ref": "#/components/schemas/Gender"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "gotra": {
+      "anyOf": [
+       {
+        "maxLength": 100,
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Gotra"
+     },
+     "height_cm": {
+      "anyOf": [
+       {
+        "maximum": 200.0,
+        "minimum": 60.0,
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Height Cm"
+     },
+     "horoscope_visible": {
+      "default": false,
+      "title": "Horoscope Visible",
+      "type": "boolean"
+     },
+     "income_range": {
+      "anyOf": [
+       {
+        "$ref": "#/components/schemas/IncomeRange"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "manglik": {
+      "anyOf": [
+       {
+        "type": "boolean"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Manglik"
+     },
+     "marital_status": {
+      "allOf": [
+       {
+        "$ref": "#/components/schemas/MaritalStatus"
+       }
+      ],
+      "default": "never_married"
+     },
+     "mobile": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "examples": [
+       "+919876543210",
+       "9876543210"
+      ],
+      "title": "Mobile"
+     },
+     "mother_name": {
+      "anyOf": [
+       {
+        "maxLength": 200,
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Mother Name"
+     },
+     "mother_occupation": {
+      "anyOf": [
+       {
+        "maxLength": 200,
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Mother Occupation"
+     },
+     "mother_tongue": {
+      "anyOf": [
+       {
+        "maxLength": 100,
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Mother Tongue"
+     },
+     "nakshatra": {
+      "anyOf": [
+       {
+        "maxLength": 100,
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Nakshatra"
+     },
+     "native_place": {
+      "anyOf": [
+       {
+        "maxLength": 100,
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Native Place"
+     },
+     "occupation": {
+      "anyOf": [
+       {
+        "maxLength": 200,
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Occupation"
+     },
+     "personal_visible": {
+      "default": true,
+      "title": "Personal Visible",
+      "type": "boolean"
+     },
+     "photo_visible": {
+      "default": false,
+      "title": "Photo Visible",
+      "type": "boolean"
+     },
+     "profession": {
+      "anyOf": [
+       {
+        "maxLength": 200,
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Profession"
+     },
+     "professional_visible": {
+      "default": false,
+      "title": "Professional Visible",
+      "type": "boolean"
+     },
+     "qualification": {
+      "anyOf": [
+       {
+        "$ref": "#/components/schemas/Qualification"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "rashi": {
+      "anyOf": [
+       {
+        "$ref": "#/components/schemas/Rashi"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "religion": {
+      "anyOf": [
+       {
+        "maxLength": 100,
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Religion"
+     },
+     "siblings": {
+      "anyOf": [
+       {
+        "maximum": 20.0,
+        "minimum": 0.0,
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Siblings"
+     },
+     "siblings_details": {
+      "anyOf": [
+       {
+        "maxLength": 1000,
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Siblings Details"
+     },
+     "star": {
+      "anyOf": [
+       {
+        "$ref": "#/components/schemas/Star"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "state": {
+      "anyOf": [
+       {
+        "maxLength": 100,
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "State"
+     },
+     "sub_caste": {
+      "anyOf": [
+       {
+        "maxLength": 100,
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Sub Caste"
+     },
+     "time_of_birth": {
+      "anyOf": [
+       {
+        "format": "time",
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Time Of Birth"
+     },
+     "weight_kg": {
+      "anyOf": [
+       {
+        "maximum": 120.0,
+        "minimum": 35.0,
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Weight Kg"
+     },
+     "whatsapp": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "examples": [
+       "+919876543210",
+       "9876543210"
+      ],
+      "title": "Whatsapp"
+     },
+     "working_at": {
+      "anyOf": [
+       {
+        "maxLength": 200,
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Working At"
+     }
+    },
+    "title": "ProfileCreate",
+    "type": "object"
+   },
+   "ProfileRead": {
+    "properties": {
+     "birth_place": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Birth Place"
+     },
+     "birth_visible": {
+      "title": "Birth Visible",
+      "type": "boolean"
+     },
+     "blood_group": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Blood Group"
+     },
+     "caste": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Caste"
+     },
+     "city": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "City"
+     },
+     "complexion": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Complexion"
+     },
+     "connection_status": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Connection Status"
+     },
+     "contact_visible": {
+      "title": "Contact Visible",
+      "type": "boolean"
+     },
+     "country": {
+      "title": "Country",
+      "type": "string"
+     },
+     "created_at": {
+      "format": "date-time",
+      "title": "Created At",
+      "type": "string"
+     },
+     "current_location": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Current Location"
+     },
+     "date_of_birth": {
+      "anyOf": [
+       {
+        "format": "date",
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Date Of Birth"
+     },
+     "dhosam": {
+      "anyOf": [
+       {
+        "$ref": "#/components/schemas/Dhosam"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "disabilities": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Disabilities"
+     },
+     "family_visible": {
+      "title": "Family Visible",
+      "type": "boolean"
+     },
+     "father_name": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Father Name"
+     },
+     "father_occupation": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Father Occupation"
+     },
+     "full_name": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Full Name"
+     },
+     "gender": {
+      "anyOf": [
+       {
+        "$ref": "#/components/schemas/Gender"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "gotra": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Gotra"
+     },
+     "height_cm": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Height Cm"
+     },
+     "horoscope_key": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Horoscope Key"
+     },
+     "horoscope_visible": {
+      "title": "Horoscope Visible",
+      "type": "boolean"
+     },
+     "id": {
+      "format": "uuid",
+      "title": "Id",
+      "type": "string"
+     },
+     "income_range": {
+      "anyOf": [
+       {
+        "$ref": "#/components/schemas/IncomeRange"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "manglik": {
+      "anyOf": [
+       {
+        "type": "boolean"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Manglik"
+     },
+     "marital_status": {
+      "anyOf": [
+       {
+        "$ref": "#/components/schemas/MaritalStatus"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "mobile": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Mobile"
+     },
+     "mother_name": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Mother Name"
+     },
+     "mother_occupation": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Mother Occupation"
+     },
+     "mother_tongue": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Mother Tongue"
+     },
+     "native_place": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Native Place"
+     },
+     "personal_visible": {
+      "title": "Personal Visible",
+      "type": "boolean"
+     },
+     "photo_keys": {
+      "anyOf": [
+       {
+        "items": {
+         "type": "string"
+        },
+        "type": "array"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Photo Keys"
+     },
+     "photo_visible": {
+      "title": "Photo Visible",
+      "type": "boolean"
+     },
+     "profession": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Profession"
+     },
+     "professional_visible": {
+      "title": "Professional Visible",
+      "type": "boolean"
+     },
+     "qualification": {
+      "anyOf": [
+       {
+        "$ref": "#/components/schemas/Qualification"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "rashi": {
+      "anyOf": [
+       {
+        "$ref": "#/components/schemas/Rashi"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "religion": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Religion"
+     },
+     "siblings_details": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Siblings Details"
+     },
+     "star": {
+      "anyOf": [
+       {
+        "$ref": "#/components/schemas/Star"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "state": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "State"
+     },
+     "status": {
+      "$ref": "#/components/schemas/ProfileStatus"
+     },
+     "sub_caste": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Sub Caste"
+     },
+     "tenant_id": {
+      "format": "uuid",
+      "title": "Tenant Id",
+      "type": "string"
+     },
+     "time_of_birth": {
+      "anyOf": [
+       {
+        "format": "time",
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Time Of Birth"
+     },
+     "updated_at": {
+      "format": "date-time",
+      "title": "Updated At",
+      "type": "string"
+     },
+     "user_id": {
+      "format": "uuid",
+      "title": "User Id",
+      "type": "string"
+     },
+     "weight_kg": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Weight Kg"
+     },
+     "whatsapp": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Whatsapp"
+     },
+     "working_at": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Working At"
+     }
+    },
+    "required": [
+     "id",
+     "user_id",
+     "tenant_id",
+     "gender",
+     "date_of_birth",
+     "height_cm",
+     "weight_kg",
+     "complexion",
+     "blood_group",
+     "marital_status",
+     "disabilities",
+     "mobile",
+     "whatsapp",
+     "native_place",
+     "current_location",
+     "city",
+     "state",
+     "country",
+     "religion",
+     "caste",
+     "sub_caste",
+     "gotra",
+     "mother_tongue",
+     "time_of_birth",
+     "birth_place",
+     "rashi",
+     "star",
+     "dhosam",
+     "manglik",
+     "qualification",
+     "profession",
+     "working_at",
+     "income_range",
+     "father_name",
+     "father_occupation",
+     "mother_name",
+     "mother_occupation",
+     "siblings_details",
+     "personal_visible",
+     "photo_visible",
+     "birth_visible",
+     "professional_visible",
+     "family_visible",
+     "contact_visible",
+     "horoscope_visible",
+     "horoscope_key",
+     "photo_keys",
+     "status",
+     "created_at",
+     "updated_at"
+    ],
+    "title": "ProfileRead",
+    "type": "object"
+   },
+   "ProfileStatus": {
+    "enum": [
+     "draft",
+     "active",
+     "suspended",
+     "matched"
+    ],
+    "title": "ProfileStatus",
+    "type": "string"
+   },
+   "ProfileStatusUpdate": {
+    "description": "Admin-only payload to toggle a profile's visibility status.",
+    "properties": {
+     "status": {
+      "allOf": [
+       {
+        "$ref": "#/components/schemas/ProfileStatus"
+       }
+      ],
+      "description": "Target status: 'active' or 'suspended'"
+     }
+    },
+    "required": [
+     "status"
+    ],
+    "title": "ProfileStatusUpdate",
+    "type": "object"
+   },
+   "ProfileSummary": {
+    "description": "Lightweight profile summary embedded in admin pair view.",
+    "properties": {
+     "city": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "City"
+     },
+     "date_of_birth": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Date Of Birth"
+     },
+     "full_name": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Full Name"
+     },
+     "gender": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Gender"
+     },
+     "id": {
+      "format": "uuid",
+      "title": "Id",
+      "type": "string"
+     },
+     "state": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "State"
+     }
+    },
+    "required": [
+     "id"
+    ],
+    "title": "ProfileSummary",
+    "type": "object"
+   },
+   "ProfileUpdate": {
+    "description": "All fields optional for PATCH operations.",
+    "properties": {
+     "annual_income_inr": {
+      "anyOf": [
+       {
+        "minimum": 0.0,
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Annual Income Inr"
+     },
+     "birth_place": {
+      "anyOf": [
+       {
+        "maxLength": 200,
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Birth Place"
+     },
+     "birth_visible": {
+      "anyOf": [
+       {
+        "type": "boolean"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Birth Visible"
+     },
+     "blood_group": {
+      "anyOf": [
+       {
+        "pattern": "^(A|B|AB|O)[+-]$",
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Blood Group"
+     },
+     "caste": {
+      "anyOf": [
+       {
+        "maxLength": 100,
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Caste"
+     },
+     "city": {
+      "anyOf": [
+       {
+        "maxLength": 100,
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "City"
+     },
+     "complexion": {
+      "anyOf": [
+       {
+        "maxLength": 50,
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Complexion"
+     },
+     "contact_visible": {
+      "anyOf": [
+       {
+        "type": "boolean"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Contact Visible"
+     },
+     "country": {
+      "anyOf": [
+       {
+        "maxLength": 100,
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Country"
+     },
+     "current_location": {
+      "anyOf": [
+       {
+        "maxLength": 100,
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Current Location"
+     },
+     "date_of_birth": {
+      "anyOf": [
+       {
+        "format": "date",
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Date Of Birth"
+     },
+     "dhosam": {
+      "anyOf": [
+       {
+        "$ref": "#/components/schemas/Dhosam"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "disabilities": {
+      "anyOf": [
+       {
+        "maxLength": 500,
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Disabilities"
+     },
+     "education": {
+      "anyOf": [
+       {
+        "maxLength": 200,
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Education"
+     },
+     "family_visible": {
+      "anyOf": [
+       {
+        "type": "boolean"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Family Visible"
+     },
+     "father_name": {
+      "anyOf": [
+       {
+        "maxLength": 200,
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Father Name"
+     },
+     "father_occupation": {
+      "anyOf": [
+       {
+        "maxLength": 200,
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Father Occupation"
+     },
+     "gender": {
+      "anyOf": [
+       {
+        "$ref": "#/components/schemas/Gender"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "gotra": {
+      "anyOf": [
+       {
+        "maxLength": 100,
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Gotra"
+     },
+     "height_cm": {
+      "anyOf": [
+       {
+        "maximum": 200.0,
+        "minimum": 60.0,
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Height Cm"
+     },
+     "horoscope_visible": {
+      "anyOf": [
+       {
+        "type": "boolean"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Horoscope Visible"
+     },
+     "income_range": {
+      "anyOf": [
+       {
+        "$ref": "#/components/schemas/IncomeRange"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "manglik": {
+      "anyOf": [
+       {
+        "type": "boolean"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Manglik"
+     },
+     "marital_status": {
+      "anyOf": [
+       {
+        "$ref": "#/components/schemas/MaritalStatus"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "mobile": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "examples": [
+       "+919876543210",
+       "9876543210"
+      ],
+      "title": "Mobile"
+     },
+     "mother_name": {
+      "anyOf": [
+       {
+        "maxLength": 200,
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Mother Name"
+     },
+     "mother_occupation": {
+      "anyOf": [
+       {
+        "maxLength": 200,
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Mother Occupation"
+     },
+     "mother_tongue": {
+      "anyOf": [
+       {
+        "maxLength": 100,
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Mother Tongue"
+     },
+     "nakshatra": {
+      "anyOf": [
+       {
+        "maxLength": 100,
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Nakshatra"
+     },
+     "native_place": {
+      "anyOf": [
+       {
+        "maxLength": 100,
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Native Place"
+     },
+     "occupation": {
+      "anyOf": [
+       {
+        "maxLength": 200,
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Occupation"
+     },
+     "personal_visible": {
+      "anyOf": [
+       {
+        "type": "boolean"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Personal Visible"
+     },
+     "photo_visible": {
+      "anyOf": [
+       {
+        "type": "boolean"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Photo Visible"
+     },
+     "profession": {
+      "anyOf": [
+       {
+        "maxLength": 200,
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Profession"
+     },
+     "professional_visible": {
+      "anyOf": [
+       {
+        "type": "boolean"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Professional Visible"
+     },
+     "qualification": {
+      "anyOf": [
+       {
+        "$ref": "#/components/schemas/Qualification"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "rashi": {
+      "anyOf": [
+       {
+        "$ref": "#/components/schemas/Rashi"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "religion": {
+      "anyOf": [
+       {
+        "maxLength": 100,
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Religion"
+     },
+     "siblings": {
+      "anyOf": [
+       {
+        "maximum": 20.0,
+        "minimum": 0.0,
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Siblings"
+     },
+     "siblings_details": {
+      "anyOf": [
+       {
+        "maxLength": 1000,
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Siblings Details"
+     },
+     "star": {
+      "anyOf": [
+       {
+        "$ref": "#/components/schemas/Star"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "state": {
+      "anyOf": [
+       {
+        "maxLength": 100,
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "State"
+     },
+     "sub_caste": {
+      "anyOf": [
+       {
+        "maxLength": 100,
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Sub Caste"
+     },
+     "time_of_birth": {
+      "anyOf": [
+       {
+        "format": "time",
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Time Of Birth"
+     },
+     "weight_kg": {
+      "anyOf": [
+       {
+        "maximum": 120.0,
+        "minimum": 35.0,
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Weight Kg"
+     },
+     "whatsapp": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "examples": [
+       "+919876543210",
+       "9876543210"
+      ],
+      "title": "Whatsapp"
+     },
+     "working_at": {
+      "anyOf": [
+       {
+        "maxLength": 200,
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Working At"
+     }
+    },
+    "title": "ProfileUpdate",
+    "type": "object"
+   },
+   "Qualification": {
+    "enum": [
+     "below_10th",
+     "sslc",
+     "hsc",
+     "diploma",
+     "bachelor",
+     "master",
+     "doctorate",
+     "professional",
+     "other"
+    ],
+    "title": "Qualification",
+    "type": "string"
+   },
+   "Rashi": {
+    "enum": [
+     "mesha",
+     "vrishabha",
+     "mithuna",
+     "karka",
+     "simha",
+     "kanya",
+     "tula",
+     "vrishchika",
+     "dhanu",
+     "makara",
+     "kumbha",
+     "meena"
+    ],
+    "title": "Rashi",
+    "type": "string"
+   },
+   "RefreshRequest": {
+    "description": "POST /auth/refresh – exchange refresh token.",
+    "properties": {
+     "refresh_token": {
+      "title": "Refresh Token",
+      "type": "string"
+     }
+    },
+    "required": [
+     "refresh_token"
+    ],
+    "title": "RefreshRequest",
+    "type": "object"
+   },
+   "ReportCreate": {
+    "properties": {
+     "details": {
+      "anyOf": [
+       {
+        "maxLength": 1000,
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Details"
+     },
+     "profile_id": {
+      "format": "uuid",
+      "title": "Profile Id",
+      "type": "string"
+     },
+     "reason": {
+      "enum": [
+       "fake_profile",
+       "wrong_details",
+       "already_married",
+       "harassment",
+       "asks_for_money",
+       "other"
+      ],
+      "title": "Reason",
+      "type": "string"
+     }
+    },
+    "required": [
+     "profile_id",
+     "reason"
+    ],
+    "title": "ReportCreate",
+    "type": "object"
+   },
+   "ReportCreated": {
+    "properties": {
+     "id": {
+      "format": "uuid",
+      "title": "Id",
+      "type": "string"
+     },
+     "status": {
+      "title": "Status",
+      "type": "string"
+     }
+    },
+    "required": [
+     "id",
+     "status"
+    ],
+    "title": "ReportCreated",
+    "type": "object"
+   },
+   "ReportList": {
+    "properties": {
+     "items": {
+      "items": {
+       "$ref": "#/components/schemas/ReportRead"
+      },
+      "title": "Items",
+      "type": "array"
+     },
+     "page": {
+      "title": "Page",
+      "type": "integer"
+     },
+     "size": {
+      "title": "Size",
+      "type": "integer"
+     },
+     "total": {
+      "title": "Total",
+      "type": "integer"
+     }
+    },
+    "required": [
+     "items",
+     "total",
+     "page",
+     "size"
+    ],
+    "title": "ReportList",
+    "type": "object"
+   },
+   "ReportRead": {
+    "properties": {
+     "created_at": {
+      "format": "date-time",
+      "title": "Created At",
+      "type": "string"
+     },
+     "details": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Details"
+     },
+     "id": {
+      "format": "uuid",
+      "title": "Id",
+      "type": "string"
+     },
+     "reason": {
+      "title": "Reason",
+      "type": "string"
+     },
+     "reported_name": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Reported Name"
+     },
+     "reported_user_id": {
+      "anyOf": [
+       {
+        "format": "uuid",
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Reported User Id"
+     },
+     "reporter_name": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Reporter Name"
+     },
+     "reporter_user_id": {
+      "anyOf": [
+       {
+        "format": "uuid",
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Reporter User Id"
+     },
+     "resolution_note": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Resolution Note"
+     },
+     "resolved_at": {
+      "anyOf": [
+       {
+        "format": "date-time",
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Resolved At"
+     },
+     "status": {
+      "title": "Status",
+      "type": "string"
+     },
+     "tenant_id": {
+      "format": "uuid",
+      "title": "Tenant Id",
+      "type": "string"
+     }
+    },
+    "required": [
+     "id",
+     "tenant_id",
+     "reporter_user_id",
+     "reported_user_id",
+     "reason",
+     "details",
+     "status",
+     "resolution_note",
+     "resolved_at",
+     "created_at"
+    ],
+    "title": "ReportRead",
+    "type": "object"
+   },
+   "ReportResolve": {
+    "properties": {
+     "note": {
+      "anyOf": [
+       {
+        "maxLength": 1000,
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Note"
+     },
+     "status": {
+      "enum": [
+       "resolved",
+       "dismissed"
+      ],
+      "title": "Status",
+      "type": "string"
+     }
+    },
+    "required": [
+     "status"
+    ],
+    "title": "ReportResolve",
+    "type": "object"
+   },
+   "SelfRegisterRequest": {
+    "description": "Payload for public member self-registration via /join/<slug>.\n\nEither email or phone (or both) must be supplied.\nWhen FIREBASE_OTP_ENABLED=True, phone must be accompanied by\nphone_firebase_token so the backend can verify OTP ownership.\nWhen FIREBASE_OTP_ENABLED=False (dev mode) the token field is ignored.",
+    "properties": {
+     "email": {
+      "anyOf": [
+       {
+        "format": "email",
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Email"
+     },
+     "full_name": {
+      "maxLength": 200,
+      "minLength": 2,
+      "title": "Full Name",
+      "type": "string"
+     },
+     "gender": {
+      "description": "male or female",
+      "title": "Gender",
+      "type": "string"
+     },
+     "password": {
+      "maxLength": 128,
+      "minLength": 8,
+      "title": "Password",
+      "type": "string"
+     },
+     "phone": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "description": "E.164 phone number. Required when authenticating via OTP.",
+      "examples": [
+       "+919876543210"
+      ],
+      "title": "Phone"
+     },
+     "phone_firebase_token": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "description": "Firebase ID token obtained after phone OTP verification. Required when phone is provided and FIREBASE_OTP_ENABLED=true.",
+      "title": "Phone Firebase Token"
+     }
+    },
+    "required": [
+     "full_name",
+     "gender",
+     "password"
+    ],
+    "title": "SelfRegisterRequest",
+    "type": "object"
+   },
+   "SelfRegistrationStatus": {
+    "properties": {
+     "enabled": {
+      "title": "Enabled",
+      "type": "boolean"
+     },
+     "join_url_slug": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Join Url Slug"
+     }
+    },
+    "required": [
+     "enabled"
+    ],
+    "title": "SelfRegistrationStatus",
+    "type": "object"
+   },
+   "ShortlistCreate": {
+    "description": "POST /shortlists – express interest in a profile.",
+    "properties": {
+     "note": {
+      "anyOf": [
+       {
+        "maxLength": 500,
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Note"
+     },
+     "to_profile_id": {
+      "format": "uuid",
+      "title": "To Profile Id",
+      "type": "string"
+     }
+    },
+    "required": [
+     "to_profile_id"
+    ],
+    "title": "ShortlistCreate",
+    "type": "object"
+   },
+   "ShortlistList": {
+    "properties": {
+     "items": {
+      "items": {
+       "$ref": "#/components/schemas/ShortlistRead"
+      },
+      "title": "Items",
+      "type": "array"
+     },
+     "total": {
+      "title": "Total",
+      "type": "integer"
+     }
+    },
+    "required": [
+     "items",
+     "total"
+    ],
+    "title": "ShortlistList",
+    "type": "object"
+   },
+   "ShortlistPairList": {
+    "properties": {
+     "items": {
+      "items": {
+       "$ref": "#/components/schemas/ShortlistPairRead"
+      },
+      "title": "Items",
+      "type": "array"
+     },
+     "page": {
+      "title": "Page",
+      "type": "integer"
+     },
+     "pages": {
+      "title": "Pages",
+      "type": "integer"
+     },
+     "size": {
+      "title": "Size",
+      "type": "integer"
+     },
+     "total": {
+      "title": "Total",
+      "type": "integer"
+     }
+    },
+    "required": [
+     "items",
+     "total",
+     "page",
+     "size",
+     "pages"
+    ],
+    "title": "ShortlistPairList",
+    "type": "object"
+   },
+   "ShortlistPairRead": {
+    "description": "Admin view of a shortlist pair with embedded profile summaries.",
+    "properties": {
+     "created_at": {
+      "format": "date-time",
+      "title": "Created At",
+      "type": "string"
+     },
+     "from_profile": {
+      "$ref": "#/components/schemas/ProfileSummary"
+     },
+     "id": {
+      "format": "uuid",
+      "title": "Id",
+      "type": "string"
+     },
+     "note": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Note"
+     },
+     "status": {
+      "$ref": "#/components/schemas/ShortlistStatus"
+     },
+     "to_profile": {
+      "$ref": "#/components/schemas/ProfileSummary"
+     },
+     "updated_at": {
+      "format": "date-time",
+      "title": "Updated At",
+      "type": "string"
+     }
+    },
+    "required": [
+     "id",
+     "from_profile",
+     "to_profile",
+     "status",
+     "note",
+     "created_at",
+     "updated_at"
+    ],
+    "title": "ShortlistPairRead",
+    "type": "object"
+   },
+   "ShortlistRead": {
+    "properties": {
+     "created_at": {
+      "format": "date-time",
+      "title": "Created At",
+      "type": "string"
+     },
+     "from_profile_id": {
+      "format": "uuid",
+      "title": "From Profile Id",
+      "type": "string"
+     },
+     "id": {
+      "format": "uuid",
+      "title": "Id",
+      "type": "string"
+     },
+     "note": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Note"
+     },
+     "status": {
+      "$ref": "#/components/schemas/ShortlistStatus"
+     },
+     "tenant_id": {
+      "format": "uuid",
+      "title": "Tenant Id",
+      "type": "string"
+     },
+     "to_profile_id": {
+      "format": "uuid",
+      "title": "To Profile Id",
+      "type": "string"
+     },
+     "updated_at": {
+      "format": "date-time",
+      "title": "Updated At",
+      "type": "string"
+     }
+    },
+    "required": [
+     "id",
+     "tenant_id",
+     "from_profile_id",
+     "to_profile_id",
+     "status",
+     "note",
+     "created_at",
+     "updated_at"
+    ],
+    "title": "ShortlistRead",
+    "type": "object"
+   },
+   "ShortlistStatus": {
+    "enum": [
+     "shortlisted",
+     "accepted",
+     "rejected"
+    ],
+    "title": "ShortlistStatus",
+    "type": "string"
+   },
+   "ShortlistStatusUpdate": {
+    "description": "PATCH /shortlists/{id} – accept or reject an expression of interest.",
+    "properties": {
+     "status": {
+      "$ref": "#/components/schemas/ShortlistStatus"
+     }
+    },
+    "required": [
+     "status"
+    ],
+    "title": "ShortlistStatusUpdate",
+    "type": "object"
+   },
+   "Star": {
+    "enum": [
+     "ashwini",
+     "bharani",
+     "krittika",
+     "rohini",
+     "mrigashira",
+     "ardra",
+     "punarvasu",
+     "pushya",
+     "ashlesha",
+     "magha",
+     "purva_phalguni",
+     "uttara_phalguni",
+     "hasta",
+     "chitra",
+     "swati",
+     "vishakha",
+     "anuradha",
+     "jyeshtha",
+     "moola",
+     "purva_ashadha",
+     "uttara_ashadha",
+     "shravana",
+     "dhanishtha",
+     "shatabhisha",
+     "purva_bhadrapada",
+     "uttara_bhadrapada",
+     "revati"
+    ],
+    "title": "Star",
+    "type": "string"
+   },
+   "SubscriptionCreate": {
+    "description": "Payload for POST /subscriptions (tenant ADMIN assigns a plan to a member).",
+    "properties": {
+     "notes": {
+      "anyOf": [
+       {
+        "maxLength": 500,
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Notes"
+     },
+     "plan_template_id": {
+      "description": "UUID of the plan template to assign",
+      "format": "uuid",
+      "title": "Plan Template Id",
+      "type": "string"
+     },
+     "starts_at": {
+      "anyOf": [
+       {
+        "format": "date-time",
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "description": "Subscription start date/time (UTC). Defaults to now if omitted.",
+      "title": "Starts At"
+     },
+     "user_id": {
+      "description": "UUID of the member user to subscribe",
+      "format": "uuid",
+      "title": "User Id",
+      "type": "string"
+     }
+    },
+    "required": [
+     "user_id",
+     "plan_template_id"
+    ],
+    "title": "SubscriptionCreate",
+    "type": "object"
+   },
+   "SubscriptionRead": {
+    "description": "Full subscription detail returned by the API.",
+    "properties": {
+     "created_at": {
+      "format": "date-time",
+      "title": "Created At",
+      "type": "string"
+     },
+     "created_by_id": {
+      "anyOf": [
+       {
+        "format": "uuid",
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Created By Id"
+     },
+     "duration_months": {
+      "title": "Duration Months",
+      "type": "integer"
+     },
+     "expires_at": {
+      "format": "date-time",
+      "title": "Expires At",
+      "type": "string"
+     },
+     "id": {
+      "format": "uuid",
+      "title": "Id",
+      "type": "string"
+     },
+     "notes": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Notes"
+     },
+     "plan_name": {
+      "title": "Plan Name",
+      "type": "string"
+     },
+     "plan_tagline": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Plan Tagline"
+     },
+     "plan_template_id": {
+      "format": "uuid",
+      "title": "Plan Template Id",
+      "type": "string"
+     },
+     "price_paid_inr": {
+      "title": "Price Paid Inr",
+      "type": "string"
+     },
+     "starts_at": {
+      "format": "date-time",
+      "title": "Starts At",
+      "type": "string"
+     },
+     "status": {
+      "title": "Status",
+      "type": "string"
+     },
+     "tenant_id": {
+      "format": "uuid",
+      "title": "Tenant Id",
+      "type": "string"
+     },
+     "updated_at": {
+      "format": "date-time",
+      "title": "Updated At",
+      "type": "string"
+     },
+     "user_id": {
+      "format": "uuid",
+      "title": "User Id",
+      "type": "string"
+     }
+    },
+    "required": [
+     "id",
+     "user_id",
+     "tenant_id",
+     "plan_template_id",
+     "plan_name",
+     "plan_tagline",
+     "duration_months",
+     "price_paid_inr",
+     "starts_at",
+     "expires_at",
+     "status",
+     "notes",
+     "created_by_id",
+     "created_at",
+     "updated_at"
+    ],
+    "title": "SubscriptionRead",
+    "type": "object"
+   },
+   "SubscriptionUpdate": {
+    "description": "Payload for PATCH /subscriptions/{id} (cancel or update notes).",
+    "properties": {
+     "notes": {
+      "anyOf": [
+       {
+        "maxLength": 500,
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Notes"
+     },
+     "status": {
+      "anyOf": [
+       {
+        "const": "cancelled",
+        "enum": [
+         "cancelled"
+        ],
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "description": "Only 'cancelled' is accepted; use POST /subscriptions to re-assign.",
+      "title": "Status"
+     }
+    },
+    "title": "SubscriptionUpdate",
+    "type": "object"
+   },
+   "TenantCreate": {
+    "description": "Payload for POST /tenants – creates a new matrimonial centre.",
+    "properties": {
+     "address": {
+      "anyOf": [
+       {
+        "maxLength": 500,
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Address"
+     },
+     "admin_email": {
+      "anyOf": [
+       {
+        "format": "email",
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "description": "If provided, an ADMIN user is created for this tenant and a welcome email is dispatched.",
+      "title": "Admin Email"
+     },
+     "admin_name": {
+      "anyOf": [
+       {
+        "maxLength": 200,
+        "minLength": 2,
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Admin Name"
+     },
+     "can_override_plan_prices": {
+      "default": false,
+      "description": "When True, the tenant admin may set custom membership plan prices",
+      "title": "Can Override Plan Prices",
+      "type": "boolean"
+     },
+     "caste_locked": {
+      "default": false,
+      "description": "When True, members only see profiles of their own caste",
+      "title": "Caste Locked",
+      "type": "boolean"
+     },
+     "castes": {
+      "examples": [
+       [
+        "Brahmin",
+        "Iyer"
+       ]
+      ],
+      "items": {
+       "type": "string"
+      },
+      "title": "Castes",
+      "type": "array"
+     },
+     "contact_email": {
+      "format": "email",
+      "title": "Contact Email",
+      "type": "string"
+     },
+     "contact_number": {
+      "examples": [
+       "+919876543210"
+      ],
+      "title": "Contact Number",
+      "type": "string"
+     },
+     "contact_person": {
+      "examples": [
+       "Ravi Sharma"
+      ],
+      "maxLength": 200,
+      "minLength": 2,
+      "title": "Contact Person",
+      "type": "string"
+     },
+     "domain": {
+      "anyOf": [
+       {
+        "maxLength": 255,
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "examples": [
+       "sharma.matrimony.in"
+      ],
+      "title": "Domain"
+     },
+     "max_admins": {
+      "default": 5,
+      "maximum": 500.0,
+      "minimum": 1.0,
+      "title": "Max Admins",
+      "type": "integer"
+     },
+     "max_users": {
+      "default": 500,
+      "maximum": 100000.0,
+      "minimum": 10.0,
+      "title": "Max Users",
+      "type": "integer"
+     },
+     "name": {
+      "examples": [
+       "Sharma Vivah Kendra"
+      ],
+      "maxLength": 200,
+      "minLength": 2,
+      "title": "Name",
+      "type": "string"
+     },
+     "payment_whatsapp": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "examples": [
+       "+919876543210"
+      ],
+      "title": "Payment Whatsapp"
+     },
+     "pin": {
+      "examples": [
+       "600001"
+      ],
+      "pattern": "^\\d{6}$",
+      "title": "Pin",
+      "type": "string"
+     },
+     "plan": {
+      "default": "starter",
+      "enum": [
+       "starter",
+       "growth",
+       "enterprise"
+      ],
+      "title": "Plan",
+      "type": "string"
+     },
+     "self_registration_enabled": {
+      "default": false,
+      "description": "When True, members can self-register via /join/<slug>",
+      "title": "Self Registration Enabled",
+      "type": "boolean"
+     },
+     "slug": {
+      "description": "URL-safe unique identifier",
+      "title": "Slug",
+      "type": "string"
+     },
+     "upi_id": {
+      "anyOf": [
+       {
+        "pattern": "^[\\w.\\-]+@[\\w.\\-]+$",
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "examples": [
+       "sharma@upi"
+      ],
+      "title": "Upi Id"
+     },
+     "upi_name": {
+      "anyOf": [
+       {
+        "maxLength": 200,
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "examples": [
+       "Sharma Vivah Kendra"
+      ],
+      "title": "Upi Name"
+     },
+     "whatsapp_number": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "examples": [
+       "+919876543210"
+      ],
+      "title": "Whatsapp Number"
+     }
+    },
+    "required": [
+     "name",
+     "slug",
+     "contact_email",
+     "contact_person",
+     "contact_number",
+     "pin"
+    ],
+    "title": "TenantCreate",
+    "type": "object"
+   },
+   "TenantList": {
+    "description": "Paginated list wrapper.",
+    "properties": {
+     "items": {
+      "items": {
+       "$ref": "#/components/schemas/TenantRead"
+      },
+      "title": "Items",
+      "type": "array"
+     },
+     "page": {
+      "title": "Page",
+      "type": "integer"
+     },
+     "page_size": {
+      "title": "Page Size",
+      "type": "integer"
+     },
+     "total": {
+      "title": "Total",
+      "type": "integer"
+     }
+    },
+    "required": [
+     "items",
+     "total",
+     "page",
+     "page_size"
+    ],
+    "title": "TenantList",
+    "type": "object"
+   },
+   "TenantPaymentInfoRead": {
+    "description": "Payment information shown to members for making payments.",
+    "properties": {
+     "payment_whatsapp": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Payment Whatsapp"
+     },
+     "tenant_name": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Tenant Name"
+     },
+     "upi_id": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Upi Id"
+     },
+     "upi_name": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Upi Name"
+     },
+     "upi_qr_key": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Upi Qr Key"
+     }
+    },
+    "title": "TenantPaymentInfoRead",
+    "type": "object"
+   },
+   "TenantPlanOverrideUpsert": {
+    "description": "Payload for PUT /plans/{template_id}/price (tenant ADMIN only).",
+    "properties": {
+     "custom_price_inr": {
+      "anyOf": [
+       {
+        "minimum": 0.0,
+        "type": "number"
+       },
+       {
+        "type": "string"
+       }
+      ],
+      "description": "Custom price for this plan in this tenant (0 means free).",
+      "examples": [
+       899.0
+      ],
+      "title": "Custom Price Inr"
+     },
+     "is_active": {
+      "default": true,
+      "title": "Is Active",
+      "type": "boolean"
+     }
+    },
+    "required": [
+     "custom_price_inr"
+    ],
+    "title": "TenantPlanOverrideUpsert",
+    "type": "object"
+   },
+   "TenantPlanRead": {
+    "description": "Effective plan as seen by tenants.\n\nMerges the platform template with any tenant-specific override.\neffective_price_inr = custom_price_inr if has_override else base_price_inr.",
+    "properties": {
+     "base_price_inr": {
+      "title": "Base Price Inr",
+      "type": "string"
+     },
+     "description": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Description"
+     },
+     "duration_months": {
+      "title": "Duration Months",
+      "type": "integer"
+     },
+     "effective_price_inr": {
+      "title": "Effective Price Inr",
+      "type": "string"
+     },
+     "features": {
+      "anyOf": [
+       {
+        "items": {
+         "type": "string"
+        },
+        "type": "array"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Features"
+     },
+     "has_override": {
+      "title": "Has Override",
+      "type": "boolean"
+     },
+     "id": {
+      "format": "uuid",
+      "title": "Id",
+      "type": "string"
+     },
+     "is_active": {
+      "title": "Is Active",
+      "type": "boolean"
+     },
+     "name": {
+      "title": "Name",
+      "type": "string"
+     },
+     "sort_order": {
+      "title": "Sort Order",
+      "type": "integer"
+     },
+     "tagline": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Tagline"
+     }
+    },
+    "required": [
+     "id",
+     "name",
+     "tagline",
+     "duration_months",
+     "base_price_inr",
+     "effective_price_inr",
+     "has_override",
+     "description",
+     "features",
+     "is_active",
+     "sort_order"
+    ],
+    "title": "TenantPlanRead",
+    "type": "object"
+   },
+   "TenantPublicInfo": {
+    "description": "Minimal tenant info returned on the public /join page (no sensitive data).",
+    "properties": {
+     "logo_key": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Logo Key"
+     },
+     "name": {
+      "title": "Name",
+      "type": "string"
+     },
+     "phone_otp_enabled": {
+      "default": false,
+      "title": "Phone Otp Enabled",
+      "type": "boolean"
+     },
+     "self_registration_enabled": {
+      "default": false,
+      "title": "Self Registration Enabled",
+      "type": "boolean"
+     },
+     "slug": {
+      "title": "Slug",
+      "type": "string"
+     }
+    },
+    "required": [
+     "name",
+     "slug"
+    ],
+    "title": "TenantPublicInfo",
+    "type": "object"
+   },
+   "TenantRead": {
+    "description": "Public representation of a Tenant returned by the API.",
+    "properties": {
+     "active_members_count": {
+      "default": 0,
+      "title": "Active Members Count",
+      "type": "integer"
+     },
+     "can_override_plan_prices": {
+      "default": false,
+      "title": "Can Override Plan Prices",
+      "type": "boolean"
+     },
+     "caste_locked": {
+      "default": false,
+      "title": "Caste Locked",
+      "type": "boolean"
+     },
+     "castes": {
+      "anyOf": [
+       {
+        "items": {
+         "type": "string"
+        },
+        "type": "array"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Castes"
+     },
+     "contact_email": {
+      "title": "Contact Email",
+      "type": "string"
+     },
+     "contact_number": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Contact Number"
+     },
+     "contact_person": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Contact Person"
+     },
+     "created_at": {
+      "format": "date-time",
+      "title": "Created At",
+      "type": "string"
+     },
+     "domain": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Domain"
+     },
+     "id": {
+      "format": "uuid",
+      "title": "Id",
+      "type": "string"
+     },
+     "is_active": {
+      "title": "Is Active",
+      "type": "boolean"
+     },
+     "logo_key": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Logo Key"
+     },
+     "max_admins": {
+      "title": "Max Admins",
+      "type": "integer"
+     },
+     "max_users": {
+      "title": "Max Users",
+      "type": "integer"
+     },
+     "name": {
+      "title": "Name",
+      "type": "string"
+     },
+     "payment_whatsapp": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Payment Whatsapp"
+     },
+     "pin": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Pin"
+     },
+     "plan": {
+      "title": "Plan",
+      "type": "string"
+     },
+     "self_registration_enabled": {
+      "default": false,
+      "title": "Self Registration Enabled",
+      "type": "boolean"
+     },
+     "slug": {
+      "title": "Slug",
+      "type": "string"
+     },
+     "temp_password": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Temp Password"
+     },
+     "updated_at": {
+      "format": "date-time",
+      "title": "Updated At",
+      "type": "string"
+     },
+     "upi_id": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Upi Id"
+     },
+     "upi_name": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Upi Name"
+     },
+     "upi_qr_key": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Upi Qr Key"
+     },
+     "whatsapp_number": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Whatsapp Number"
+     }
+    },
+    "required": [
+     "id",
+     "name",
+     "slug",
+     "domain",
+     "contact_email",
+     "plan",
+     "max_users",
+     "max_admins",
+     "is_active",
+     "contact_person",
+     "contact_number",
+     "whatsapp_number",
+     "pin",
+     "upi_id",
+     "castes",
+     "created_at",
+     "updated_at"
+    ],
+    "title": "TenantRead",
+    "type": "object"
+   },
+   "TenantUpdate": {
+    "description": "Payload for PATCH /tenants/{id} – partial update.",
+    "properties": {
+     "address": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Address"
+     },
+     "can_override_plan_prices": {
+      "anyOf": [
+       {
+        "type": "boolean"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "description": "Toggle tenant admin ability to set custom plan prices (SuperAdmin only)",
+      "title": "Can Override Plan Prices"
+     },
+     "caste_locked": {
+      "anyOf": [
+       {
+        "type": "boolean"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Caste Locked"
+     },
+     "castes": {
+      "anyOf": [
+       {
+        "items": {
+         "type": "string"
+        },
+        "type": "array"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Castes"
+     },
+     "contact_email": {
+      "anyOf": [
+       {
+        "format": "email",
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Contact Email"
+     },
+     "contact_number": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Contact Number"
+     },
+     "contact_person": {
+      "anyOf": [
+       {
+        "maxLength": 200,
+        "minLength": 2,
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Contact Person"
+     },
+     "domain": {
+      "anyOf": [
+       {
+        "maxLength": 255,
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Domain"
+     },
+     "is_active": {
+      "anyOf": [
+       {
+        "type": "boolean"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Is Active"
+     },
+     "max_admins": {
+      "anyOf": [
+       {
+        "maximum": 500.0,
+        "minimum": 1.0,
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Max Admins"
+     },
+     "max_users": {
+      "anyOf": [
+       {
+        "maximum": 100000.0,
+        "minimum": 10.0,
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Max Users"
+     },
+     "name": {
+      "anyOf": [
+       {
+        "maxLength": 200,
+        "minLength": 2,
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Name"
+     },
+     "payment_whatsapp": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Payment Whatsapp"
+     },
+     "pin": {
+      "anyOf": [
+       {
+        "pattern": "^\\d{6}$",
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Pin"
+     },
+     "plan": {
+      "anyOf": [
+       {
+        "enum": [
+         "starter",
+         "growth",
+         "enterprise"
+        ],
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Plan"
+     },
+     "self_registration_enabled": {
+      "anyOf": [
+       {
+        "type": "boolean"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Self Registration Enabled"
+     },
+     "upi_id": {
+      "anyOf": [
+       {
+        "pattern": "^[\\w.\\-]+@[\\w.\\-]+$",
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Upi Id"
+     },
+     "upi_name": {
+      "anyOf": [
+       {
+        "maxLength": 200,
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Upi Name"
+     },
+     "whatsapp_number": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Whatsapp Number"
+     }
+    },
+    "title": "TenantUpdate",
+    "type": "object"
+   },
+   "TokenResponse": {
+    "properties": {
+     "access_token": {
+      "title": "Access Token",
+      "type": "string"
+     },
+     "expires_in": {
+      "title": "Expires In",
+      "type": "integer"
+     },
+     "refresh_token": {
+      "title": "Refresh Token",
+      "type": "string"
+     },
+     "token_type": {
+      "default": "bearer",
+      "title": "Token Type",
+      "type": "string"
+     }
+    },
+    "required": [
+     "access_token",
+     "refresh_token",
+     "expires_in"
+    ],
+    "title": "TokenResponse",
+    "type": "object"
+   },
+   "UserCreate": {
+    "description": "Payload for registering a new member / admin.",
+    "properties": {
+     "email": {
+      "format": "email",
+      "title": "Email",
+      "type": "string"
+     },
+     "full_name": {
+      "maxLength": 200,
+      "minLength": 2,
+      "title": "Full Name",
+      "type": "string"
+     },
+     "password": {
+      "maxLength": 128,
+      "minLength": 8,
+      "title": "Password",
+      "type": "string"
+     },
+     "phone": {
+      "anyOf": [
+       {
+        "pattern": "^\\+?[1-9]\\d{6,14}$",
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "examples": [
+       "+919876543210"
+      ],
+      "title": "Phone"
+     },
+     "role": {
+      "allOf": [
+       {
+        "$ref": "#/components/schemas/UserRole"
+       }
+      ],
+      "default": "member"
+     }
+    },
+    "required": [
+     "email",
+     "password",
+     "full_name"
+    ],
+    "title": "UserCreate",
+    "type": "object"
+   },
+   "UserList": {
+    "description": "Paginated list of users returned to tenant admins.",
+    "properties": {
+     "items": {
+      "items": {
+       "$ref": "#/components/schemas/UserRead"
+      },
+      "title": "Items",
+      "type": "array"
+     },
+     "page": {
+      "title": "Page",
+      "type": "integer"
+     },
+     "page_size": {
+      "title": "Page Size",
+      "type": "integer"
+     },
+     "total": {
+      "title": "Total",
+      "type": "integer"
+     }
+    },
+    "required": [
+     "items",
+     "total",
+     "page",
+     "page_size"
+    ],
+    "title": "UserList",
+    "type": "object"
+   },
+   "UserRead": {
+    "properties": {
+     "avatar_key": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Avatar Key"
+     },
+     "created_at": {
+      "format": "date-time",
+      "title": "Created At",
+      "type": "string"
+     },
+     "email": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Email"
+     },
+     "full_name": {
+      "title": "Full Name",
+      "type": "string"
+     },
+     "id": {
+      "format": "uuid",
+      "title": "Id",
+      "type": "string"
+     },
+     "is_active": {
+      "title": "Is Active",
+      "type": "boolean"
+     },
+     "is_verified": {
+      "title": "Is Verified",
+      "type": "boolean"
+     },
+     "phone": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Phone"
+     },
+     "role": {
+      "$ref": "#/components/schemas/UserRole"
+     },
+     "tenant_id": {
+      "anyOf": [
+       {
+        "format": "uuid",
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Tenant Id"
+     },
+     "updated_at": {
+      "format": "date-time",
+      "title": "Updated At",
+      "type": "string"
+     }
+    },
+    "required": [
+     "id",
+     "tenant_id",
+     "email",
+     "full_name",
+     "phone",
+     "role",
+     "is_active",
+     "is_verified",
+     "created_at",
+     "updated_at"
+    ],
+    "title": "UserRead",
+    "type": "object"
+   },
+   "UserRole": {
+    "enum": [
+     "super_admin",
+     "admin",
+     "member"
+    ],
+    "title": "UserRole",
+    "type": "string"
+   },
+   "UserUpdate": {
+    "description": "Partial update – every field is optional.",
+    "properties": {
+     "avatar_key": {
+      "anyOf": [
+       {
+        "maxLength": 512,
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "description": "S3 object key for profile picture",
+      "title": "Avatar Key"
+     },
+     "fcm_token": {
+      "anyOf": [
+       {
+        "maxLength": 512,
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Fcm Token"
+     },
+     "full_name": {
+      "anyOf": [
+       {
+        "maxLength": 200,
+        "minLength": 2,
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Full Name"
+     },
+     "is_active": {
+      "anyOf": [
+       {
+        "type": "boolean"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Is Active"
+     },
+     "phone": {
+      "anyOf": [
+       {
+        "pattern": "^\\+?[1-9]\\d{6,14}$",
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Phone"
+     }
+    },
+    "title": "UserUpdate",
+    "type": "object"
+   },
+   "ValidationError": {
+    "properties": {
+     "loc": {
+      "items": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "integer"
+        }
+       ]
+      },
+      "title": "Location",
+      "type": "array"
+     },
+     "msg": {
+      "title": "Message",
+      "type": "string"
+     },
+     "type": {
+      "title": "Error Type",
+      "type": "string"
+     }
+    },
+    "required": [
+     "loc",
+     "msg",
+     "type"
+    ],
+    "title": "ValidationError",
+    "type": "object"
+   }
+  },
+  "securitySchemes": {
+   "HTTPBearer": {
+    "scheme": "bearer",
+    "type": "http"
+   }
+  }
+ },
+ "info": {
+  "description": "Multi-tenant SaaS backend for matrimonial information centres. Provides tenant onboarding, member biodata management, file uploads (S3), and push notifications.",
+  "version": "1.0.0"
+ },
+ "openapi": "3.1.0",
+ "paths": {
+  "/admin/plan-templates/": {
+   "get": {
+    "operationId": "list_plan_templates_admin_plan_templates__get",
+    "parameters": [
+     {
+      "in": "query",
+      "name": "include_inactive",
+      "required": false,
+      "schema": {
+       "default": false,
+       "title": "Include Inactive",
+       "type": "boolean"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "items": {
+          "$ref": "#/components/schemas/PlanTemplateRead"
+         },
+         "title": "Response List Plan Templates Admin Plan Templates  Get",
+         "type": "array"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "security": [
+     {
+      "HTTPBearer": []
+     }
+    ],
+    "summary": "List all platform plan templates (SuperAdmin)",
+    "tags": [
+     "Membership Plans – Admin"
+    ]
+   },
+   "post": {
+    "operationId": "create_plan_template_admin_plan_templates__post",
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/PlanTemplateCreate"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "201": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/PlanTemplateRead"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "security": [
+     {
+      "HTTPBearer": []
+     }
+    ],
+    "summary": "Create a platform plan template (SuperAdmin)",
+    "tags": [
+     "Membership Plans – Admin"
+    ]
+   }
+  },
+  "/admin/plan-templates/{template_id}": {
+   "patch": {
+    "operationId": "update_plan_template_admin_plan_templates__template_id__patch",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "template_id",
+      "required": true,
+      "schema": {
+       "format": "uuid",
+       "title": "Template Id",
+       "type": "string"
+      }
+     }
+    ],
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/PlanTemplateUpdate"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/PlanTemplateRead"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "security": [
+     {
+      "HTTPBearer": []
+     }
+    ],
+    "summary": "Update a platform plan template (SuperAdmin) – duration_months is immutable",
+    "tags": [
+     "Membership Plans – Admin"
+    ]
+   }
+  },
+  "/admin/tenants/": {
+   "get": {
+    "description": "Return paginated list of tenants. Optionally filter by active status.",
+    "operationId": "list_tenants_admin_tenants__get",
+    "parameters": [
+     {
+      "in": "query",
+      "name": "page",
+      "required": false,
+      "schema": {
+       "default": 1,
+       "minimum": 1,
+       "title": "Page",
+       "type": "integer"
+      }
+     },
+     {
+      "in": "query",
+      "name": "page_size",
+      "required": false,
+      "schema": {
+       "default": 20,
+       "maximum": 100,
+       "minimum": 1,
+       "title": "Page Size",
+       "type": "integer"
+      }
+     },
+     {
+      "in": "query",
+      "name": "is_active",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "boolean"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Is Active"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/TenantList"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "security": [
+     {
+      "HTTPBearer": []
+     }
+    ],
+    "summary": "List all tenants (paginated)",
+    "tags": [
+     "Tenant Management"
+    ]
+   },
+   "post": {
+    "description": "Create a new tenant/matrimonial centre.\n\n- slug must be globally unique\n- only SUPER_ADMINs can create tenants\n- if `admin_email` is supplied, an ADMIN user is created for this tenant\n  with a generated temp password and a welcome email is dispatched",
+    "operationId": "create_tenant_admin_tenants__post",
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/TenantCreate"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "201": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/TenantRead"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "security": [
+     {
+      "HTTPBearer": []
+     }
+    ],
+    "summary": "Onboard a new matrimonial centre (tenant)",
+    "tags": [
+     "Tenant Management"
+    ]
+   }
+  },
+  "/admin/tenants/{tenant_id}": {
+   "delete": {
+    "operationId": "deactivate_tenant_admin_tenants__tenant_id__delete",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "tenant_id",
+      "required": true,
+      "schema": {
+       "format": "uuid",
+       "title": "Tenant Id",
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "204": {
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "security": [
+     {
+      "HTTPBearer": []
+     }
+    ],
+    "summary": "Soft-deactivate a tenant",
+    "tags": [
+     "Tenant Management"
+    ]
+   },
+   "get": {
+    "operationId": "get_tenant_admin_tenants__tenant_id__get",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "tenant_id",
+      "required": true,
+      "schema": {
+       "format": "uuid",
+       "title": "Tenant Id",
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/TenantRead"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "security": [
+     {
+      "HTTPBearer": []
+     }
+    ],
+    "summary": "Get a single tenant by ID",
+    "tags": [
+     "Tenant Management"
+    ]
+   },
+   "patch": {
+    "operationId": "update_tenant_admin_tenants__tenant_id__patch",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "tenant_id",
+      "required": true,
+      "schema": {
+       "format": "uuid",
+       "title": "Tenant Id",
+       "type": "string"
+      }
+     }
+    ],
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/TenantUpdate"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/TenantRead"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "security": [
+     {
+      "HTTPBearer": []
+     }
+    ],
+    "summary": "Update tenant details",
+    "tags": [
+     "Tenant Management"
+    ]
+   }
+  },
+  "/auth/change-password": {
+   "post": {
+    "operationId": "change_password_auth_change_password_post",
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/PasswordChange"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "204": {
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "security": [
+     {
+      "HTTPBearer": []
+     }
+    ],
+    "summary": "Change own password",
+    "tags": [
+     "Authentication"
+    ]
+   }
+  },
+  "/auth/forgot-password": {
+   "post": {
+    "description": "Always returns 204 to prevent user enumeration.\nIf the email exists, we store a reset token and queue an email.",
+    "operationId": "forgot_password_auth_forgot_password_post",
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/PasswordResetRequest"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "204": {
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Request password reset email",
+    "tags": [
+     "Authentication"
+    ]
+   }
+  },
+  "/auth/forgot-password-phone": {
+   "post": {
+    "description": "Phone-based password reset — two steps in one:\n\n1. Verify the Firebase phone OTP token (proves the caller owns the phone).\n2. Look up the user by phone number.\n3. Generate a one-time reset token and return it directly (no email needed).\n\nThe frontend should navigate to /reset-password?token=<reset_token>.\nWhen FIREBASE_OTP_ENABLED=False (dev mode) token verification is skipped.",
+    "operationId": "forgot_password_phone_auth_forgot_password_phone_post",
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/ForgotPasswordPhoneRequest"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ForgotPasswordPhoneResponse"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Request password reset via phone OTP",
+    "tags": [
+     "Authentication"
+    ]
+   }
+  },
+  "/auth/login": {
+   "post": {
+    "operationId": "login_auth_login_post",
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/LoginRequest"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/TokenResponse"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Obtain JWT pair",
+    "tags": [
+     "Authentication"
+    ]
+   }
+  },
+  "/auth/login-otp": {
+   "post": {
+    "description": "Phone OTP login – two steps in one:\n\n1. Verify the Firebase phone OTP token (proves the caller owns the phone).\n2. Look up the active user account by verified phone number.\n3. Issue access + refresh token pair (same as password login).\n\nWhen FIREBASE_OTP_ENABLED=False (dev mode) token verification is skipped\nand the claimed phone is trusted directly – never use in production.",
+    "operationId": "login_otp_auth_login_otp_post",
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/OTPLoginRequest"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/TokenResponse"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Sign in via Firebase phone OTP (no password required)",
+    "tags": [
+     "Authentication"
+    ]
+   }
+  },
+  "/auth/logout": {
+   "post": {
+    "operationId": "logout_auth_logout_post",
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/LogoutRequest"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "204": {
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Revoke refresh token",
+    "tags": [
+     "Authentication"
+    ]
+   }
+  },
+  "/auth/refresh": {
+   "post": {
+    "operationId": "refresh_token_auth_refresh_post",
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/RefreshRequest"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/TokenResponse"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Rotate refresh token",
+    "tags": [
+     "Authentication"
+    ]
+   }
+  },
+  "/auth/reset-password": {
+   "post": {
+    "operationId": "reset_password_auth_reset_password_post",
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/PasswordResetConfirm"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "204": {
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Confirm password reset",
+    "tags": [
+     "Authentication"
+    ]
+   }
+  },
+  "/castes/": {
+   "get": {
+    "description": "Return the caste list configured for the authenticated user's tenant.",
+    "operationId": "list_castes_castes__get",
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "items": {
+          "type": "string"
+         },
+         "title": "Response List Castes Castes  Get",
+         "type": "array"
+        }
+       }
+      },
+      "description": "Successful Response"
+     }
+    },
+    "security": [
+     {
+      "HTTPBearer": []
+     }
+    ],
+    "summary": "List castes for the current tenant",
+    "tags": [
+     "Caste Master"
+    ]
+   },
+   "post": {
+    "description": "Append a single caste to the tenant's list if not already present.",
+    "operationId": "add_caste_castes__post",
+    "parameters": [
+     {
+      "in": "query",
+      "name": "caste",
+      "required": true,
+      "schema": {
+       "title": "Caste",
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "201": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "items": {
+          "type": "string"
+         },
+         "title": "Response Add Caste Castes  Post",
+         "type": "array"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "security": [
+     {
+      "HTTPBearer": []
+     }
+    ],
+    "summary": "Add a caste to the tenant list (admin only)",
+    "tags": [
+     "Caste Master"
+    ]
+   },
+   "put": {
+    "description": "Overwrite the tenant's caste list. Duplicates are removed.",
+    "operationId": "replace_castes_castes__put",
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "items": {
+         "type": "string"
+        },
+        "title": "Castes",
+        "type": "array"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "items": {
+          "type": "string"
+         },
+         "title": "Response Replace Castes Castes  Put",
+         "type": "array"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "security": [
+     {
+      "HTTPBearer": []
+     }
+    ],
+    "summary": "Replace the full caste list (admin only)",
+    "tags": [
+     "Caste Master"
+    ]
+   }
+  },
+  "/castes/lock-status": {
+   "get": {
+    "description": "Return whether the tenant has caste-based profile filtering enabled.",
+    "operationId": "get_lock_status_castes_lock_status_get",
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/CasteLockStatus"
+        }
+       }
+      },
+      "description": "Successful Response"
+     }
+    },
+    "security": [
+     {
+      "HTTPBearer": []
+     }
+    ],
+    "summary": "Get caste lock status for the current tenant",
+    "tags": [
+     "Caste Master"
+    ]
+   },
+   "put": {
+    "description": "Enable or disable caste-based profile filtering for the tenant.",
+    "operationId": "set_lock_status_castes_lock_status_put",
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/CasteLockStatus"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/CasteLockStatus"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "security": [
+     {
+      "HTTPBearer": []
+     }
+    ],
+    "summary": "Toggle caste lock (admin only)",
+    "tags": [
+     "Caste Master"
+    ]
+   }
+  },
+  "/castes/{caste_name}": {
+   "delete": {
+    "description": "Remove a single caste from the tenant's list.",
+    "operationId": "remove_caste_castes__caste_name__delete",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "caste_name",
+      "required": true,
+      "schema": {
+       "title": "Caste Name",
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "items": {
+          "type": "string"
+         },
+         "title": "Response Remove Caste Castes  Caste Name  Delete",
+         "type": "array"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "security": [
+     {
+      "HTTPBearer": []
+     }
+    ],
+    "summary": "Remove a caste from the tenant list (admin only)",
+    "tags": [
+     "Caste Master"
+    ]
+   }
+  },
+  "/files/avatar/presign": {
+   "post": {
+    "description": "Generate a presigned PUT URL for avatar (any user type) or tenant logo.\n\n- purpose = \"avatar\"       → for member or admin profile picture\n- purpose = \"tenant_logo\"  → for tenant branding logo (admin+ only)\n- purpose = \"upi_qr\"       → for tenant UPI QR code image (admin+ only)",
+    "operationId": "get_avatar_presigned_url_files_avatar_presign_post",
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/AvatarPresignRequest"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/FileUploadResponse"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "security": [
+     {
+      "HTTPBearer": []
+     }
+    ],
+    "summary": "Get a pre-signed S3 PUT URL for a user avatar or tenant logo",
+    "tags": [
+     "File Upload"
+    ]
+   }
+  },
+  "/files/presign": {
+   "post": {
+    "description": "Generate a pre-signed S3 PUT URL.\n\n- Only authenticated users may request URLs.\n- Object keys are scoped to the tenant to prevent cross-tenant access.\n- The caller must PUT the file to upload_url within the expiry window\n  (default 3600 seconds).",
+    "operationId": "get_presigned_url_files_presign_post",
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/FileUploadRequest"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/FileUploadResponse"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "security": [
+     {
+      "HTTPBearer": []
+     }
+    ],
+    "summary": "Get a pre-signed S3 PUT URL for photo or horoscope upload",
+    "tags": [
+     "File Upload"
+    ]
+   }
+  },
+  "/files/presign-get": {
+   "get": {
+    "description": "Returns a time-limited (15 min) HTTPS URL the browser can use to display\na private S3 object (photo, avatar, horoscope, logo).\n\nMembers open their own files, their centre's branding, and photos or\nhoroscopes another member shares with them. Staff open files in their centre.",
+    "operationId": "get_presigned_view_url_files_presign_get_get",
+    "parameters": [
+     {
+      "in": "query",
+      "name": "key",
+      "required": true,
+      "schema": {
+       "title": "Key",
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/PresignedGetResponse"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "security": [
+     {
+      "HTTPBearer": []
+     }
+    ],
+    "summary": "Get a short-lived presigned GET URL to display a private S3 object",
+    "tags": [
+     "File Upload"
+    ]
+   }
+  },
+  "/files/profiles/{profile_id}/media": {
+   "patch": {
+    "description": "After a successful S3 PUT, call this endpoint to persist the object_key.\n\n- purpose = \"profile_photo\" → appended to photo_keys list\n- purpose = \"horoscope\"     → stored in horoscope_key (overwrites)",
+    "operationId": "register_media_files_profiles__profile_id__media_patch",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "profile_id",
+      "required": true,
+      "schema": {
+       "format": "uuid",
+       "title": "Profile Id",
+       "type": "string"
+      }
+     },
+     {
+      "in": "query",
+      "name": "object_key",
+      "required": true,
+      "schema": {
+       "title": "Object Key",
+       "type": "string"
+      }
+     },
+     {
+      "in": "query",
+      "name": "purpose",
+      "required": true,
+      "schema": {
+       "title": "Purpose",
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "204": {
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "security": [
+     {
+      "HTTPBearer": []
+     }
+    ],
+    "summary": "Register an uploaded S3 object key on a profile",
+    "tags": [
+     "File Upload"
+    ]
+   }
+  },
+  "/files/profiles/{profile_id}/photos": {
+   "delete": {
+    "description": "Remove a single photo from the profile's photo_keys list and delete from S3.",
+    "operationId": "delete_photo_files_profiles__profile_id__photos_delete",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "profile_id",
+      "required": true,
+      "schema": {
+       "format": "uuid",
+       "title": "Profile Id",
+       "type": "string"
+      }
+     },
+     {
+      "in": "query",
+      "name": "object_key",
+      "required": true,
+      "schema": {
+       "title": "Object Key",
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "204": {
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "security": [
+     {
+      "HTTPBearer": []
+     }
+    ],
+    "summary": "Remove a photo from a profile (deletes S3 object and deregisters key)",
+    "tags": [
+     "File Upload"
+    ]
+   }
+  },
+  "/files/tenant/logo": {
+   "patch": {
+    "description": "After a successful S3 PUT, persist the logo object_key on the tenant.\nRequires admin role. Replaces any previously stored logo.",
+    "operationId": "register_tenant_logo_files_tenant_logo_patch",
+    "parameters": [
+     {
+      "in": "query",
+      "name": "object_key",
+      "required": true,
+      "schema": {
+       "title": "Object Key",
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "204": {
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "security": [
+     {
+      "HTTPBearer": []
+     }
+    ],
+    "summary": "Register an uploaded logo S3 object key on the current tenant",
+    "tags": [
+     "File Upload"
+    ]
+   }
+  },
+  "/files/tenant/upi-qr": {
+   "patch": {
+    "description": "After a successful S3 PUT, persist the UPI QR object_key on the tenant.\nRequires admin role. Replaces any previously stored UPI QR.",
+    "operationId": "register_tenant_upi_qr_files_tenant_upi_qr_patch",
+    "parameters": [
+     {
+      "in": "query",
+      "name": "object_key",
+      "required": true,
+      "schema": {
+       "title": "Object Key",
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "204": {
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "security": [
+     {
+      "HTTPBearer": []
+     }
+    ],
+    "summary": "Register an uploaded UPI QR S3 object key on the current tenant",
+    "tags": [
+     "File Upload"
+    ]
+   }
+  },
+  "/files/users/me/avatar": {
+   "patch": {
+    "description": "After a successful S3 PUT, persist the avatar object_key on the current user.\nReplaces any previously stored avatar.",
+    "operationId": "register_avatar_files_users_me_avatar_patch",
+    "parameters": [
+     {
+      "in": "query",
+      "name": "object_key",
+      "required": true,
+      "schema": {
+       "title": "Object Key",
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "204": {
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "security": [
+     {
+      "HTTPBearer": []
+     }
+    ],
+    "summary": "Register an uploaded avatar S3 object key on the current user",
+    "tags": [
+     "File Upload"
+    ]
+   }
+  },
+  "/health": {
+   "get": {
+    "operationId": "health_health_get",
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "title": "Response Health Health Get",
+         "type": "object"
+        }
+       }
+      },
+      "description": "Successful Response"
+     }
+    },
+    "summary": "Liveness probe",
+    "tags": [
+     "Health"
+    ]
+   }
+  },
+  "/notifications/broadcast": {
+   "post": {
+    "description": "Sends a push notification to EVERY active member of the current tenant\non each registered device.\n\nMessages are batched in groups of 10 (SQS batch limit).",
+    "operationId": "broadcast_notification_notifications_broadcast_post",
+    "parameters": [
+     {
+      "in": "query",
+      "name": "title",
+      "required": true,
+      "schema": {
+       "title": "Title",
+       "type": "string"
+      }
+     },
+     {
+      "in": "query",
+      "name": "body",
+      "required": true,
+      "schema": {
+       "title": "Body",
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "202": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "title": "Response Broadcast Notification Notifications Broadcast Post",
+         "type": "object"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "security": [
+     {
+      "HTTPBearer": []
+     }
+    ],
+    "summary": "Broadcast a push notification to all active members in the tenant",
+    "tags": [
+     "Push Notifications"
+    ]
+   }
+  },
+  "/notifications/enqueue": {
+   "post": {
+    "description": "Place a push notification on the SQS queue.\n\n- Loads target user to obtain the FCM tokens of their devices.\n- Admins can only notify users in their own tenant.\n- Returns 202 Accepted immediately; delivery is async.",
+    "operationId": "enqueue_notification_notifications_enqueue_post",
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/NotificationEnqueue"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "202": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "title": "Response Enqueue Notification Notifications Enqueue Post",
+         "type": "object"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "security": [
+     {
+      "HTTPBearer": []
+     }
+    ],
+    "summary": "Enqueue a push notification to a specific user",
+    "tags": [
+     "Push Notifications"
+    ]
+   }
+  },
+  "/plans": {
+   "get": {
+    "description": "Returns all active platform plan templates, with the tenant's custom price\napplied wherever an override exists.\n\nAvailable to any authenticated user so members can see plan options.",
+    "operationId": "list_effective_plans_plans_get",
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "items": {
+          "$ref": "#/components/schemas/TenantPlanRead"
+         },
+         "title": "Response List Effective Plans Plans Get",
+         "type": "array"
+        }
+       }
+      },
+      "description": "Successful Response"
+     }
+    },
+    "security": [
+     {
+      "HTTPBearer": []
+     }
+    ],
+    "summary": "List effective membership plans for this tenant",
+    "tags": [
+     "Membership Plans"
+    ]
+   }
+  },
+  "/plans/{template_id}/price": {
+   "put": {
+    "description": "Allows a tenant admin to set a tenant-specific price for a platform plan.\n\nRequires the tenant to have `can_override_plan_prices = True` (set by SuperAdmin).\nSuperAdmin can call this on any tenant but is not typical; they manage base prices\nvia PATCH /admin/plan-templates/{id} instead.",
+    "operationId": "override_plan_price_plans__template_id__price_put",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "template_id",
+      "required": true,
+      "schema": {
+       "format": "uuid",
+       "title": "Template Id",
+       "type": "string"
+      }
+     }
+    ],
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/TenantPlanOverrideUpsert"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/TenantPlanRead"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "security": [
+     {
+      "HTTPBearer": []
+     }
+    ],
+    "summary": "Override the price of a plan for this tenant (tenant ADMIN only)",
+    "tags": [
+     "Membership Plans"
+    ]
+   }
+  },
+  "/profiles/": {
+   "get": {
+    "description": "Browse profiles within the current tenant.\n\n- MEMBER: sees only 'active' profiles (excluding their own), automatically\n  filtered to the opposite gender.\n- ADMIN / SUPER_ADMIN: sees all profiles in their tenant.",
+    "operationId": "list_profiles_profiles__get",
+    "parameters": [
+     {
+      "in": "query",
+      "name": "gender",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Gender"
+      }
+     },
+     {
+      "in": "query",
+      "name": "city",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "City"
+      }
+     },
+     {
+      "in": "query",
+      "name": "dhosam",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Dhosam"
+      }
+     },
+     {
+      "in": "query",
+      "name": "status",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Status"
+      }
+     },
+     {
+      "in": "query",
+      "name": "search",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Search"
+      }
+     },
+     {
+      "in": "query",
+      "name": "page",
+      "required": false,
+      "schema": {
+       "default": 1,
+       "minimum": 1,
+       "title": "Page",
+       "type": "integer"
+      }
+     },
+     {
+      "in": "query",
+      "name": "size",
+      "required": false,
+      "schema": {
+       "default": 20,
+       "maximum": 100,
+       "minimum": 1,
+       "title": "Size",
+       "type": "integer"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "title": "Response List Profiles Profiles  Get",
+         "type": "object"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "security": [
+     {
+      "HTTPBearer": []
+     }
+    ],
+    "summary": "Browse profiles in the current tenant",
+    "tags": [
+     "Matrimonial Profiles"
+    ]
+   },
+   "post": {
+    "description": "Create a biodata profile.\n\nOne profile per user (unique constraint on user_id).",
+    "operationId": "create_profile_profiles__post",
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/ProfileCreate"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "201": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ProfileRead"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "security": [
+     {
+      "HTTPBearer": []
+     }
+    ],
+    "summary": "Create matrimonial profile for the current user",
+    "tags": [
+     "Matrimonial Profiles"
+    ]
+   }
+  },
+  "/profiles/me": {
+   "get": {
+    "operationId": "get_my_profile_profiles_me_get",
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ProfileRead"
+        }
+       }
+      },
+      "description": "Successful Response"
+     }
+    },
+    "security": [
+     {
+      "HTTPBearer": []
+     }
+    ],
+    "summary": "Get current user's profile",
+    "tags": [
+     "Matrimonial Profiles"
+    ]
+   },
+   "patch": {
+    "description": "Members use this to update their own profile. No profile UUID needed.",
+    "operationId": "update_my_profile_profiles_me_patch",
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/ProfileUpdate"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ProfileRead"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "security": [
+     {
+      "HTTPBearer": []
+     }
+    ],
+    "summary": "Update current user's own profile",
+    "tags": [
+     "Matrimonial Profiles"
+    ]
+   }
+  },
+  "/profiles/{profile_id}": {
+   "delete": {
+    "description": "Only admins or super-admins can permanently delete a profile and its user account.",
+    "operationId": "delete_profile_profiles__profile_id__delete",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "profile_id",
+      "required": true,
+      "schema": {
+       "format": "uuid",
+       "title": "Profile Id",
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "204": {
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "security": [
+     {
+      "HTTPBearer": []
+     }
+    ],
+    "summary": "Delete a matrimonial profile",
+    "tags": [
+     "Matrimonial Profiles"
+    ]
+   },
+   "get": {
+    "operationId": "get_profile_profiles__profile_id__get",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "profile_id",
+      "required": true,
+      "schema": {
+       "format": "uuid",
+       "title": "Profile Id",
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ProfileRead"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "security": [
+     {
+      "HTTPBearer": []
+     }
+    ],
+    "summary": "Get a profile by ID",
+    "tags": [
+     "Matrimonial Profiles"
+    ]
+   },
+   "patch": {
+    "operationId": "update_profile_profiles__profile_id__patch",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "profile_id",
+      "required": true,
+      "schema": {
+       "format": "uuid",
+       "title": "Profile Id",
+       "type": "string"
+      }
+     }
+    ],
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/ProfileUpdate"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ProfileRead"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "security": [
+     {
+      "HTTPBearer": []
+     }
+    ],
+    "summary": "Update a matrimonial profile",
+    "tags": [
+     "Matrimonial Profiles"
+    ]
+   }
+  },
+  "/profiles/{profile_id}/preferences": {
+   "get": {
+    "operationId": "get_preferences_profiles__profile_id__preferences_get",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "profile_id",
+      "required": true,
+      "schema": {
+       "format": "uuid",
+       "title": "Profile Id",
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "anyOf": [
+          {
+           "$ref": "#/components/schemas/PartnerPreferenceRead"
+          },
+          {
+           "type": "null"
+          }
+         ],
+         "title": "Response Get Preferences Profiles  Profile Id  Preferences Get"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "security": [
+     {
+      "HTTPBearer": []
+     }
+    ],
+    "summary": "Get partner preferences",
+    "tags": [
+     "Partner Preferences"
+    ]
+   },
+   "put": {
+    "operationId": "upsert_preferences_profiles__profile_id__preferences_put",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "profile_id",
+      "required": true,
+      "schema": {
+       "format": "uuid",
+       "title": "Profile Id",
+       "type": "string"
+      }
+     }
+    ],
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/PartnerPreferenceUpsert"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/PartnerPreferenceRead"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "security": [
+     {
+      "HTTPBearer": []
+     }
+    ],
+    "summary": "Upsert partner preferences",
+    "tags": [
+     "Partner Preferences"
+    ]
+   }
+  },
+  "/profiles/{profile_id}/status": {
+   "patch": {
+    "description": "Allow tenant admins to activate, suspend, or mark a member's profile as matched.",
+    "operationId": "update_profile_status_profiles__profile_id__status_patch",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "profile_id",
+      "required": true,
+      "schema": {
+       "format": "uuid",
+       "title": "Profile Id",
+       "type": "string"
+      }
+     }
+    ],
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/ProfileStatusUpdate"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ProfileRead"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "security": [
+     {
+      "HTTPBearer": []
+     }
+    ],
+    "summary": "Toggle profile active/suspended (admin only)",
+    "tags": [
+     "Matrimonial Profiles"
+    ]
+   }
+  },
+  "/public/app-config": {
+   "get": {
+    "operationId": "get_app_config_public_app_config_get",
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/AppConfig"
+        }
+       }
+      },
+      "description": "Successful Response"
+     }
+    },
+    "summary": "Oldest app versions still supported",
+    "tags": [
+     "Public"
+    ]
+   }
+  },
+  "/public/register/{slug}": {
+   "post": {
+    "operationId": "self_register_public_register__slug__post",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "slug",
+      "required": true,
+      "schema": {
+       "title": "Slug",
+       "type": "string"
+      }
+     }
+    ],
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/SelfRegisterRequest"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "201": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/UserRead"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Member self-registration via shareable link",
+    "tags": [
+     "Public"
+    ]
+   }
+  },
+  "/public/tenant/{slug}": {
+   "get": {
+    "operationId": "get_public_tenant_public_tenant__slug__get",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "slug",
+      "required": true,
+      "schema": {
+       "title": "Slug",
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/TenantPublicInfo"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Public tenant info for the join page",
+    "tags": [
+     "Public"
+    ]
+   }
+  },
+  "/safety/blocks": {
+   "get": {
+    "operationId": "list_blocks_safety_blocks_get",
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "items": {
+          "$ref": "#/components/schemas/BlockRead"
+         },
+         "title": "Response List Blocks Safety Blocks Get",
+         "type": "array"
+        }
+       }
+      },
+      "description": "Successful Response"
+     }
+    },
+    "security": [
+     {
+      "HTTPBearer": []
+     }
+    ],
+    "summary": "List Blocks",
+    "tags": [
+     "Member Safety"
+    ]
+   },
+   "post": {
+    "description": "Hide both members from each other. Blocking twice is harmless.",
+    "operationId": "block_member_safety_blocks_post",
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/BlockCreate"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "201": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/BlockRead"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "security": [
+     {
+      "HTTPBearer": []
+     }
+    ],
+    "summary": "Block Member",
+    "tags": [
+     "Member Safety"
+    ]
+   }
+  },
+  "/safety/blocks/{profile_id}": {
+   "delete": {
+    "operationId": "unblock_member_safety_blocks__profile_id__delete",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "profile_id",
+      "required": true,
+      "schema": {
+       "format": "uuid",
+       "title": "Profile Id",
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "204": {
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "security": [
+     {
+      "HTTPBearer": []
+     }
+    ],
+    "summary": "Unblock Member",
+    "tags": [
+     "Member Safety"
+    ]
+   }
+  },
+  "/safety/reports": {
+   "get": {
+    "operationId": "list_reports_safety_reports_get",
+    "parameters": [
+     {
+      "in": "query",
+      "name": "status",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "enum": [
+          "open",
+          "resolved",
+          "dismissed"
+         ],
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Status"
+      }
+     },
+     {
+      "in": "query",
+      "name": "page",
+      "required": false,
+      "schema": {
+       "default": 1,
+       "minimum": 1,
+       "title": "Page",
+       "type": "integer"
+      }
+     },
+     {
+      "in": "query",
+      "name": "size",
+      "required": false,
+      "schema": {
+       "default": 20,
+       "maximum": 100,
+       "minimum": 1,
+       "title": "Size",
+       "type": "integer"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ReportList"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "security": [
+     {
+      "HTTPBearer": []
+     }
+    ],
+    "summary": "List Reports",
+    "tags": [
+     "Member Safety"
+    ]
+   },
+   "post": {
+    "operationId": "report_member_safety_reports_post",
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/ReportCreate"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "201": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ReportCreated"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "security": [
+     {
+      "HTTPBearer": []
+     }
+    ],
+    "summary": "Report Member",
+    "tags": [
+     "Member Safety"
+    ]
+   }
+  },
+  "/safety/reports/{report_id}": {
+   "patch": {
+    "operationId": "resolve_report_safety_reports__report_id__patch",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "report_id",
+      "required": true,
+      "schema": {
+       "format": "uuid",
+       "title": "Report Id",
+       "type": "string"
+      }
+     }
+    ],
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/ReportResolve"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ReportRead"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "security": [
+     {
+      "HTTPBearer": []
+     }
+    ],
+    "summary": "Resolve Report",
+    "tags": [
+     "Member Safety"
+    ]
+   }
+  },
+  "/self-registration/status": {
+   "get": {
+    "operationId": "get_self_registration_status_self_registration_status_get",
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/SelfRegistrationStatus"
+        }
+       }
+      },
+      "description": "Successful Response"
+     }
+    },
+    "security": [
+     {
+      "HTTPBearer": []
+     }
+    ],
+    "summary": "Get self-registration status for current tenant",
+    "tags": [
+     "Self-Registration"
+    ]
+   },
+   "put": {
+    "operationId": "set_self_registration_status_self_registration_status_put",
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/SelfRegistrationStatus"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/SelfRegistrationStatus"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "security": [
+     {
+      "HTTPBearer": []
+     }
+    ],
+    "summary": "Enable or disable self-registration (admin)",
+    "tags": [
+     "Self-Registration"
+    ]
+   }
+  },
+  "/shortlists/": {
+   "post": {
+    "operationId": "create_shortlist_shortlists__post",
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/ShortlistCreate"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "201": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ShortlistRead"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "security": [
+     {
+      "HTTPBearer": []
+     }
+    ],
+    "summary": "Express interest in a profile",
+    "tags": [
+     "Shortlist / Accept"
+    ]
+   }
+  },
+  "/shortlists/admin/pairs": {
+   "get": {
+    "operationId": "admin_list_pairs_shortlists_admin_pairs_get",
+    "parameters": [
+     {
+      "in": "query",
+      "name": "status",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Status"
+      }
+     },
+     {
+      "in": "query",
+      "name": "page",
+      "required": false,
+      "schema": {
+       "default": 1,
+       "minimum": 1,
+       "title": "Page",
+       "type": "integer"
+      }
+     },
+     {
+      "in": "query",
+      "name": "size",
+      "required": false,
+      "schema": {
+       "default": 20,
+       "maximum": 100,
+       "minimum": 1,
+       "title": "Size",
+       "type": "integer"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ShortlistPairList"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "security": [
+     {
+      "HTTPBearer": []
+     }
+    ],
+    "summary": "[Admin] List all shortlist pairs in this tenant",
+    "tags": [
+     "Shortlist / Accept"
+    ]
+   }
+  },
+  "/shortlists/by-profile/{to_profile_id}": {
+   "delete": {
+    "operationId": "delete_shortlist_by_profile_shortlists_by_profile__to_profile_id__delete",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "to_profile_id",
+      "required": true,
+      "schema": {
+       "format": "uuid",
+       "title": "To Profile Id",
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "204": {
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "security": [
+     {
+      "HTTPBearer": []
+     }
+    ],
+    "summary": "Unshortlist a profile by its ID (sender only)",
+    "tags": [
+     "Shortlist / Accept"
+    ]
+   }
+  },
+  "/shortlists/received": {
+   "get": {
+    "operationId": "list_received_shortlists_received_get",
+    "parameters": [
+     {
+      "in": "query",
+      "name": "skip",
+      "required": false,
+      "schema": {
+       "default": 0,
+       "title": "Skip",
+       "type": "integer"
+      }
+     },
+     {
+      "in": "query",
+      "name": "limit",
+      "required": false,
+      "schema": {
+       "default": 50,
+       "title": "Limit",
+       "type": "integer"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ShortlistList"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "security": [
+     {
+      "HTTPBearer": []
+     }
+    ],
+    "summary": "Shortlists received by me",
+    "tags": [
+     "Shortlist / Accept"
+    ]
+   }
+  },
+  "/shortlists/received-interests": {
+   "get": {
+    "operationId": "list_received_interests_shortlists_received_interests_get",
+    "parameters": [
+     {
+      "in": "query",
+      "name": "status",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Status"
+      }
+     },
+     {
+      "in": "query",
+      "name": "page",
+      "required": false,
+      "schema": {
+       "default": 1,
+       "minimum": 1,
+       "title": "Page",
+       "type": "integer"
+      }
+     },
+     {
+      "in": "query",
+      "name": "size",
+      "required": false,
+      "schema": {
+       "default": 20,
+       "maximum": 100,
+       "minimum": 1,
+       "title": "Size",
+       "type": "integer"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/InterestList"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "security": [
+     {
+      "HTTPBearer": []
+     }
+    ],
+    "summary": "Interests received by me – with full profile of the sender and current status",
+    "tags": [
+     "Shortlist / Accept"
+    ]
+   }
+  },
+  "/shortlists/sent": {
+   "get": {
+    "operationId": "list_sent_shortlists_sent_get",
+    "parameters": [
+     {
+      "in": "query",
+      "name": "skip",
+      "required": false,
+      "schema": {
+       "default": 0,
+       "title": "Skip",
+       "type": "integer"
+      }
+     },
+     {
+      "in": "query",
+      "name": "limit",
+      "required": false,
+      "schema": {
+       "default": 50,
+       "title": "Limit",
+       "type": "integer"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ShortlistList"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "security": [
+     {
+      "HTTPBearer": []
+     }
+    ],
+    "summary": "Shortlists sent by me",
+    "tags": [
+     "Shortlist / Accept"
+    ]
+   }
+  },
+  "/shortlists/sent-interests": {
+   "get": {
+    "operationId": "list_sent_interests_shortlists_sent_interests_get",
+    "parameters": [
+     {
+      "in": "query",
+      "name": "page",
+      "required": false,
+      "schema": {
+       "default": 1,
+       "minimum": 1,
+       "title": "Page",
+       "type": "integer"
+      }
+     },
+     {
+      "in": "query",
+      "name": "size",
+      "required": false,
+      "schema": {
+       "default": 20,
+       "maximum": 100,
+       "minimum": 1,
+       "title": "Size",
+       "type": "integer"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/InterestList"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "security": [
+     {
+      "HTTPBearer": []
+     }
+    ],
+    "summary": "Interests sent by me – with full profile of the recipient and current status",
+    "tags": [
+     "Shortlist / Accept"
+    ]
+   }
+  },
+  "/shortlists/shortlisted-profiles": {
+   "get": {
+    "operationId": "list_shortlisted_profiles_shortlists_shortlisted_profiles_get",
+    "parameters": [
+     {
+      "in": "query",
+      "name": "page",
+      "required": false,
+      "schema": {
+       "default": 1,
+       "minimum": 1,
+       "title": "Page",
+       "type": "integer"
+      }
+     },
+     {
+      "in": "query",
+      "name": "size",
+      "required": false,
+      "schema": {
+       "default": 20,
+       "maximum": 100,
+       "minimum": 1,
+       "title": "Size",
+       "type": "integer"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "title": "Response List Shortlisted Profiles Shortlists Shortlisted Profiles Get",
+         "type": "object"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "security": [
+     {
+      "HTTPBearer": []
+     }
+    ],
+    "summary": "Browse shortlisted profiles (paginated, same shape as GET /profiles/)",
+    "tags": [
+     "Shortlist / Accept"
+    ]
+   }
+  },
+  "/shortlists/{shortlist_id}": {
+   "delete": {
+    "operationId": "delete_shortlist_shortlists__shortlist_id__delete",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "shortlist_id",
+      "required": true,
+      "schema": {
+       "format": "uuid",
+       "title": "Shortlist Id",
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "204": {
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "security": [
+     {
+      "HTTPBearer": []
+     }
+    ],
+    "summary": "Withdraw interest",
+    "tags": [
+     "Shortlist / Accept"
+    ]
+   },
+   "patch": {
+    "operationId": "update_shortlist_status_shortlists__shortlist_id__patch",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "shortlist_id",
+      "required": true,
+      "schema": {
+       "format": "uuid",
+       "title": "Shortlist Id",
+       "type": "string"
+      }
+     }
+    ],
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/ShortlistStatusUpdate"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ShortlistRead"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "security": [
+     {
+      "HTTPBearer": []
+     }
+    ],
+    "summary": "Accept or reject",
+    "tags": [
+     "Shortlist / Accept"
+    ]
+   }
+  },
+  "/subscriptions": {
+   "get": {
+    "operationId": "list_subscriptions_subscriptions_get",
+    "parameters": [
+     {
+      "in": "query",
+      "name": "status",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Status"
+      }
+     },
+     {
+      "in": "query",
+      "name": "user_id",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "format": "uuid",
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "User Id"
+      }
+     },
+     {
+      "in": "query",
+      "name": "search",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Search"
+      }
+     },
+     {
+      "in": "query",
+      "name": "page",
+      "required": false,
+      "schema": {
+       "default": 1,
+       "minimum": 1,
+       "title": "Page",
+       "type": "integer"
+      }
+     },
+     {
+      "in": "query",
+      "name": "size",
+      "required": false,
+      "schema": {
+       "default": 20,
+       "maximum": 100,
+       "minimum": 1,
+       "title": "Size",
+       "type": "integer"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "title": "Response List Subscriptions Subscriptions Get",
+         "type": "object"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "security": [
+     {
+      "HTTPBearer": []
+     }
+    ],
+    "summary": "List subscriptions in this tenant (ADMIN)",
+    "tags": [
+     "Membership Plans"
+    ]
+   },
+   "post": {
+    "description": "Assigns a plan to a member. Automatically computes expires_at from\nstarts_at + plan.duration_months. Captures the effective price as a\nbilling-history snapshot.",
+    "operationId": "create_subscription_subscriptions_post",
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/SubscriptionCreate"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "201": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/SubscriptionRead"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "security": [
+     {
+      "HTTPBearer": []
+     }
+    ],
+    "summary": "Assign a membership plan to a member (ADMIN)",
+    "tags": [
+     "Membership Plans"
+    ]
+   }
+  },
+  "/subscriptions/me": {
+   "get": {
+    "description": "Returns the most recent active subscription for the authenticated member.",
+    "operationId": "get_my_subscription_subscriptions_me_get",
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "anyOf": [
+          {
+           "$ref": "#/components/schemas/SubscriptionRead"
+          },
+          {
+           "type": "null"
+          }
+         ],
+         "title": "Response Get My Subscription Subscriptions Me Get"
+        }
+       }
+      },
+      "description": "Successful Response"
+     }
+    },
+    "security": [
+     {
+      "HTTPBearer": []
+     }
+    ],
+    "summary": "Get the current user's active subscription",
+    "tags": [
+     "Membership Plans"
+    ]
+   }
+  },
+  "/subscriptions/{subscription_id}": {
+   "patch": {
+    "operationId": "update_subscription_subscriptions__subscription_id__patch",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "subscription_id",
+      "required": true,
+      "schema": {
+       "format": "uuid",
+       "title": "Subscription Id",
+       "type": "string"
+      }
+     }
+    ],
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/SubscriptionUpdate"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/SubscriptionRead"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "security": [
+     {
+      "HTTPBearer": []
+     }
+    ],
+    "summary": "Cancel a subscription or update notes (ADMIN)",
+    "tags": [
+     "Membership Plans"
+    ]
+   }
+  },
+  "/tenant/payment-info": {
+   "get": {
+    "description": "Returns the tenant's payment details (UPI name, UPI ID, QR key, WhatsApp).\nAvailable to any authenticated user so members can view payment info.",
+    "operationId": "get_tenant_payment_info_tenant_payment_info_get",
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/TenantPaymentInfoRead"
+        }
+       }
+      },
+      "description": "Successful Response"
+     }
+    },
+    "security": [
+     {
+      "HTTPBearer": []
+     }
+    ],
+    "summary": "Get the tenant's payment information (UPI details, WhatsApp)",
+    "tags": [
+     "Membership Plans"
+    ]
+   },
+   "put": {
+    "description": "Allows an admin to update their tenant's payment information.\nOnly updates payment-related fields: upi_id, upi_name, payment_whatsapp.",
+    "operationId": "update_tenant_payment_info_tenant_payment_info_put",
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/TenantUpdate"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/TenantPaymentInfoRead"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "security": [
+     {
+      "HTTPBearer": []
+     }
+    ],
+    "summary": "Update the tenant's payment information (Admin only)",
+    "tags": [
+     "Membership Plans"
+    ]
+   }
+  },
+  "/users/": {
+   "post": {
+    "operationId": "register_member_users__post",
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/UserCreate"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "201": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/UserRead"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Member self-registration",
+    "tags": [
+     "User Management"
+    ]
+   }
+  },
+  "/users/admin": {
+   "post": {
+    "description": "Create a new ADMIN user for a tenant.\n\nA secure temp password is auto-generated, returned in the response (once),\nand emailed to the new admin. The admin should change it on first login.",
+    "operationId": "onboard_admin_users_admin_post",
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/AdminOnboardRequest"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "201": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/AdminOnboardResponse"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "security": [
+     {
+      "HTTPBearer": []
+     }
+    ],
+    "summary": "Admin onboarding",
+    "tags": [
+     "User Management"
+    ]
+   }
+  },
+  "/users/me": {
+   "get": {
+    "operationId": "get_me_users_me_get",
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/UserRead"
+        }
+       }
+      },
+      "description": "Successful Response"
+     }
+    },
+    "security": [
+     {
+      "HTTPBearer": []
+     }
+    ],
+    "summary": "Get current user info",
+    "tags": [
+     "User Management"
+    ]
+   },
+   "patch": {
+    "operationId": "update_me_users_me_patch",
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/UserUpdate"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/UserRead"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "security": [
+     {
+      "HTTPBearer": []
+     }
+    ],
+    "summary": "Update current user",
+    "tags": [
+     "User Management"
+    ]
+   }
+  },
+  "/users/me/deletion": {
+   "post": {
+    "description": "Hides and signs out the member at once; personal data is erased 30 days later.",
+    "operationId": "delete_my_account_users_me_deletion_post",
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/AccountDeletionRequest"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/AccountDeletionResponse"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "security": [
+     {
+      "HTTPBearer": []
+     }
+    ],
+    "summary": "Delete my account (members only)",
+    "tags": [
+     "User Management"
+    ]
+   }
+  },
+  "/users/me/devices": {
+   "post": {
+    "operationId": "register_my_device_users_me_devices_post",
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/DeviceRegister"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/DeviceRead"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "security": [
+     {
+      "HTTPBearer": []
+     }
+    ],
+    "summary": "Receive push notifications on this device",
+    "tags": [
+     "User Management"
+    ]
+   }
+  },
+  "/users/members": {
+   "get": {
+    "description": "Return paginated list of MEMBER-role users belonging to the caller's tenant.\n\n- ADMIN sees only their own tenant's members.\n- SUPER_ADMIN must use the /admin/tenants routes; this endpoint always\n  scopes to the caller's tenant_id.",
+    "operationId": "list_members_users_members_get",
+    "parameters": [
+     {
+      "in": "query",
+      "name": "page",
+      "required": false,
+      "schema": {
+       "default": 1,
+       "minimum": 1,
+       "title": "Page",
+       "type": "integer"
+      }
+     },
+     {
+      "in": "query",
+      "name": "page_size",
+      "required": false,
+      "schema": {
+       "default": 20,
+       "maximum": 100,
+       "minimum": 1,
+       "title": "Page Size",
+       "type": "integer"
+      }
+     },
+     {
+      "in": "query",
+      "name": "is_active",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "boolean"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Is Active"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/UserList"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "security": [
+     {
+      "HTTPBearer": []
+     }
+    ],
+    "summary": "List members of the current tenant (admin only)",
+    "tags": [
+     "User Management"
+    ]
+   }
+  },
+  "/users/onboard": {
+   "post": {
+    "description": "Tenant admin creates a member account with minimal info (name + email + optional phone).\nA secure temporary password is auto-generated and returned in the response (visible once).\nAn invite email is sent to the member with login instructions.\nThe member is expected to log in and complete their profile details afterwards.",
+    "operationId": "onboard_member_users_onboard_post",
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/MemberOnboardRequest"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "201": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/MemberOnboardResponse"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "security": [
+     {
+      "HTTPBearer": []
+     }
+    ],
+    "summary": "Admin: onboard a single member with basic info",
+    "tags": [
+     "User Management"
+    ]
+   }
+  },
+  "/users/onboard/bulk": {
+   "post": {
+    "description": "Upload a CSV file to onboard multiple members at once.\n\nRequired CSV columns:\n    full_name, email\nOptional columns:\n    phone\n\nEach row is processed individually using savepoints so that one duplicate\nemail does not abort the entire batch. A per-row status report is returned:\n    created  – user account created successfully (invite email queued)\n    skipped  – email already exists in the system\n    error    – row was malformed (missing required fields)",
+    "operationId": "onboard_members_bulk_users_onboard_bulk_post",
+    "requestBody": {
+     "content": {
+      "multipart/form-data": {
+       "schema": {
+        "$ref": "#/components/schemas/Body_onboard_members_bulk_users_onboard_bulk_post"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/BulkOnboardResponse"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "security": [
+     {
+      "HTTPBearer": []
+     }
+    ],
+    "summary": "Admin: bulk onboard members via CSV upload",
+    "tags": [
+     "User Management"
+    ]
+   }
+  }
+ }
+}

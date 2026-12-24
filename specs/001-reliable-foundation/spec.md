@@ -4,7 +4,7 @@
 
 **Created**: 2026-12-24
 
-**Status**: Built, in review
+**Status**: Done, merged 24 December 2026
 
 **Input**: "Prepare the tasks using Spec Kit and take one after another." This is the first step of
 the database plan ("make today's system safe"), and the redesign and mobile work rely on it too.

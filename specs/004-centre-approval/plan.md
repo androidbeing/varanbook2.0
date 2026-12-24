@@ -13,7 +13,7 @@ before an interest is sent. Add a basic approval list to the present website.
 
 **Primary Dependencies**: Existing only
 
-**Storage**: PostgreSQL, migration 017, through the stores from 002
+**Storage**: Through the stores from 002. New fields go in 003's data-model.md, and in migration 017 while tests use SQL
 
 **Testing**: pytest on both databases, and the website type check and build
 

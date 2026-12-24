@@ -14,7 +14,7 @@ receive the stores through one unit of work.
 
 **Primary Dependencies**: FastAPI, SQLAlchemy 2.0. No new library.
 
-**Storage**: PostgreSQL now. The interface must also fit Data Store.
+**Storage**: The existing SQL code now, Catalyst Data Store in feature 003. The interface is shaped for Data Store.
 
 **Testing**: pytest on SQLite and PostgreSQL
 
@@ -50,8 +50,9 @@ free-form queries.
 
 ```text
 app/stores/
-├── base.py            # Scope, UnitOfWork, errors (NotUnique)
-├── interfaces.py      # one interface per store
+├── __init__.py        # get_uow, open_uow
+├── base.py            # Scope, errors (NotUnique, OutsideScope)
+├── interfaces.py      # one interface per store, and UnitOfWork
 └── postgres/          # accounts, centres, profiles, interests, plans, files, safety, audit
 tests/stores/          # one contract suite per store, reused for Data Store later
 tests/test_architecture.py

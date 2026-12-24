@@ -27,7 +27,8 @@ Rationale: a phone app cannot be updated for everyone at once.
 - The server suite MUST pass on SQLite and on PostgreSQL before merge.
 - Migrations MUST run on an empty database and on one at the previous version.
 
-Rationale: production runs PostgreSQL, and SQLite alone has hidden broken migrations.
+Rationale: SQLite alone has hidden broken migrations. When feature 003 ends, the store suites on
+Catalyst Data Store replace the PostgreSQL and migration checks.
 
 ### IV. Real data and live systems change only on purpose
 
@@ -60,7 +61,8 @@ Decided by the owner on 23 December 2026. A spec that changes one MUST name it.
 - The first mobile release serves Members and Info Centres. Admin stays on the website.
 - Admin sees counts, limits and staff, not member profiles.
 - No automatic horoscope matching in the first release.
-- Zoho Data Store is tried with invented data before any decision to move.
+- Catalyst Data Store is the live database from now on (decided 24 December 2026). The AWS database is
+  not in use, so there is no data to move. PostgreSQL and SQLite remain for tests until feature 003 ends.
 
 ## Development Workflow
 
@@ -76,4 +78,4 @@ amendments through a pull request that explains the change. Versions follow sema
 major for removing or redefining a principle, minor for a new principle or section, patch for
 wording. Every plan includes a Constitution Check, and every pull request review confirms it.
 
-**Version**: 1.0.0 | **Ratified**: 2026-12-24 | **Last Amended**: 2026-12-24
+**Version**: 1.1.0 | **Ratified**: 2026-12-24 | **Last Amended**: 2026-12-24
