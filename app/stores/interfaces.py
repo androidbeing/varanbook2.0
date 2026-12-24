@@ -10,12 +10,15 @@ Each database has its own version of these classes. To keep that possible:
 import uuid
 from collections.abc import Collection
 from contextlib import AbstractAsyncContextManager
+from datetime import datetime
 from typing import Any, Protocol
 
+from app.models.membership_plan import MemberSubscription
 from app.models.partner_preference import PartnerPreference
 from app.models.password_reset import PasswordResetToken
 from app.models.profile import Profile
 from app.models.refresh_token import RefreshToken
+from app.models.shortlist import Shortlist
 from app.models.tenant import Tenant
 from app.models.user import User
 from app.stores.base import Scope
@@ -212,12 +215,90 @@ class ProfileStore(Protocol):
 
 
 class InterestStore(Protocol):
-    """Interests that members send each other."""
+    """Interests (shortlists) that members send each other."""
+
+    async def get(self, interest_id: uuid.UUID) -> Shortlist | None: ...
+
+    async def find(
+        self, sender_id: uuid.UUID, recipient_id: uuid.UUID
+    ) -> Shortlist | None:
+        """Return the interest that one profile sent to the other."""
+        ...
+
+    async def count_sent_since(self, profile_id: uuid.UUID, moment: datetime) -> int:
+        """Withdrawn interests are not counted."""
+        ...
+
+    async def list_plain(
+        self,
+        *,
+        sender_id: uuid.UUID | None = None,
+        recipient_id: uuid.UUID | None = None,
+        offset: int,
+        limit: int,
+    ) -> list[Shortlist]:
+        """Return interests without profiles, oldest first. Name one side."""
+        ...
+
+    async def page_sent(
+        self, viewer: User, profile_id: uuid.UUID, *, page: int, page_size: int
+    ) -> tuple[list[Shortlist], int]:
+        """
+        Return one page, newest first and counted from 1, and the total.
+
+        Each has its recipient in `to_profile`. Recipients whom the viewer cannot
+        reach are left out.
+        """
+        ...
+
+    async def page_received(
+        self,
+        viewer: User,
+        profile_id: uuid.UUID,
+        *,
+        status: str | None,
+        page: int,
+        page_size: int,
+    ) -> tuple[list[Shortlist], int]:
+        """Like page_sent, with each sender in `from_profile`."""
+        ...
+
+    async def page_recipients(
+        self, viewer: User, profile_id: uuid.UUID, *, page: int, page_size: int
+    ) -> tuple[list[Profile], int]:
+        """Return the reachable recipients, the newest profile first, and the total."""
+        ...
+
+    async def page_pairs(
+        self, *, status: str | None, page: int, page_size: int
+    ) -> tuple[list[Shortlist], int]:
+        """
+        Return every interest in one centre, newest first, and the total.
+
+        Both profiles are present, reachable or not.
+        """
+        ...
+
+    async def create(self, **fields: Any) -> Shortlist:
+        """Raises NotUnique if this interest was already sent."""
+        ...
+
+    async def update(self, interest: Shortlist, **changes: Any) -> Shortlist: ...
+
+    async def delete(self, interest: Shortlist) -> None: ...
 
     async def accepted_among(
         self, profile_id: uuid.UUID, others: Collection[uuid.UUID]
     ) -> set[uuid.UUID]:
         """Return which of the others share an accepted interest with the profile."""
+        ...
+
+
+class PlanStore(Protocol):
+    """Membership plans and who has joined them."""
+
+    async def find_active_membership(self, account: User) -> MemberSubscription | None:
+        """Return the only one, with its plan in `plan_template`."""
         ...
 
 
@@ -235,6 +316,8 @@ class UnitOfWork(Protocol):
     def profiles(self, scope: Scope) -> ProfileStore: ...
 
     def interests(self, scope: Scope) -> InterestStore: ...
+
+    def plans(self, scope: Scope) -> PlanStore: ...
 
     def savepoint(self) -> AbstractAsyncContextManager[None]:
         """

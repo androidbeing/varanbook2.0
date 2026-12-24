@@ -17,7 +17,6 @@ STILL_DIRECT = {
     "app/routers/membership_plans.py",
     "app/routers/notifications.py",
     "app/routers/safety.py",
-    "app/routers/shortlist.py",
     "app/routers/users.py",
     "app/services/account_deletion.py",
     "app/services/devices.py",

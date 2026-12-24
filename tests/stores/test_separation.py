@@ -1,7 +1,11 @@
 """One centre can never read, change or delete another centre's records."""
 
+import uuid
+from datetime import UTC, datetime
+
 import pytest
 
+from app.models.membership_plan import MembershipPlanTemplate, MemberSubscription
 from app.models.user import UserRole
 from app.stores import OutsideScope, Scope, UnitOfWork
 from tests.stores.builders import (
@@ -9,6 +13,7 @@ from tests.stores.builders import (
     add_centre,
     add_interest,
     add_profile,
+    add_row,
 )
 
 pytestmark = pytest.mark.asyncio
@@ -117,6 +122,56 @@ async def test_profiles(uow: UnitOfWork):
 async def test_interests(uow: UnitOfWork):
     mine, other = await add_centre(uow), await add_centre(uow)
     one, two = await add_profile(uow, other), await add_profile(uow, other)
-    await add_interest(uow, one, two)
+    theirs = await add_interest(uow, one, two)
     interests = uow.interests(Scope.centre(mine.id))
+    part = {"page": 1, "page_size": 9}
+
+    assert await interests.get(theirs.id) is None
+    assert await interests.find(one.id, two.id) is None
     assert await interests.accepted_among(one.id, [two.id]) == set()
+    assert await interests.count_sent_since(one.id, theirs.created_at) == 0
+    assert await interests.list_plain(sender_id=one.id, offset=0, limit=9) == []
+    assert await interests.page_sent(one.user, one.id, **part) == ([], 0)
+    assert await interests.page_received(two.user, two.id, status=None, **part) == (
+        [],
+        0,
+    )
+    assert await interests.page_recipients(one.user, one.id, **part) == ([], 0)
+    assert await interests.page_pairs(status=None, **part) == ([], 0)
+    for attempt in (
+        interests.update(theirs, note="Taken over"),
+        interests.delete(theirs),
+        interests.create(
+            tenant_id=other.id, from_profile_id=two.id, to_profile_id=one.id
+        ),
+        uow.interests(Scope.all_centres()).page_pairs(status=None, **part),
+    ):
+        with pytest.raises(OutsideScope):
+            await attempt
+
+
+async def test_memberships(uow: UnitOfWork):
+    mine, other = await add_centre(uow), await add_centre(uow)
+    theirs = await add_account(uow, other)
+    plan_id, now = uuid.uuid4(), datetime.now(UTC)
+    await add_row(
+        uow,
+        MembershipPlanTemplate,
+        id=plan_id,
+        name="Gold",
+        duration_months=3,
+        base_price_inr=999,
+    )
+    await add_row(
+        uow,
+        MemberSubscription,
+        user_id=theirs.id,
+        tenant_id=other.id,
+        plan_template_id=plan_id,
+        price_paid_inr=999,
+        starts_at=now,
+        expires_at=now,
+        status="active",
+    )
+    plans = uow.plans(Scope.centre(mine.id))
+    assert await plans.find_active_membership(theirs) is None

@@ -2,7 +2,7 @@
 
 import asyncio
 import uuid
-from collections.abc import Sequence
+from collections.abc import Collection, Sequence
 from typing import Any
 
 from app.models.partner_preference import PartnerPreference
@@ -40,11 +40,37 @@ class ZohoProfileStore:
         allowed = [p for p in profiles if self._scope.allows(p.tenant_id)]
         if not allowed:
             return []
-        accounts = await self._accounts.select({"id": [p.user_id for p in allowed]})
+        accounts = await self._accounts.select_any("id", [p.user_id for p in allowed])
         by_id = {account.id: account for account in accounts}
         for profile in allowed:
             profile.user = by_id.get(profile.user_id)
         return [profile for profile in allowed if profile.user]
+
+    async def load(
+        self, profile_ids: Collection[uuid.UUID]
+    ) -> dict[uuid.UUID, Profile]:
+        """Return the profiles with their accounts, for the other stores."""
+        found = await self._profiles.select_any("id", profile_ids)
+        return {profile.id: profile for profile in await self._with_accounts(found)}
+
+    async def reachable_among(
+        self, viewer: User, profile_ids: Collection[uuid.UUID]
+    ) -> list[uuid.UUID]:
+        """Return those that the viewer can reach, the newest profile first."""
+        profiles = await self._profiles.select_any("id", profile_ids)
+        if viewer.role == UserRole.MEMBER:
+            states, blocked = ["open"], set(await self._blocked_with(viewer.id))
+        else:
+            states, blocked = ["open", "closed"], set()
+        reachable = [
+            p
+            for p in profiles
+            if p._copies["account_state"] in states
+            and p.user_id not in blocked
+            and self._scope.allows(p.tenant_id)
+        ]
+        reachable.sort(key=lambda p: int(p._rowid), reverse=True)
+        return [p.id for p in reachable]
 
     async def _find(self, **equals: Any) -> Profile | None:
         found = await self._with_accounts(await self._profiles.select(equals, limit=1))

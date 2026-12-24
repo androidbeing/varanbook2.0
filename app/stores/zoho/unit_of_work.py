@@ -8,6 +8,7 @@ from app.stores.zoho.accounts import ZohoAccountStore
 from app.stores.zoho.centres import ZohoCentreStore
 from app.stores.zoho.client import CatalystClient
 from app.stores.zoho.interests import ZohoInterestStore
+from app.stores.zoho.plans import ZohoPlanStore
 from app.stores.zoho.profiles import ZohoProfileStore
 from app.stores.zoho.table import UndoLog
 
@@ -30,6 +31,9 @@ class ZohoUnitOfWork:
 
     def interests(self, scope: Scope) -> ZohoInterestStore:
         return ZohoInterestStore(self._client, scope, self._undo)
+
+    def plans(self, scope: Scope) -> ZohoPlanStore:
+        return ZohoPlanStore(self._client, scope, self._undo)
 
     def savepoint(self) -> AbstractAsyncContextManager[None]:
         return self._undo.savepoint()

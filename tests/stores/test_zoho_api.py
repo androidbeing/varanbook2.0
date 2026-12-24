@@ -224,3 +224,54 @@ async def test_browsing_and_editing_profiles(client, on_zoho, admin):
     assert await names() == ["Anu", "Ravi"]
     assert on_zoho.rows("partner_preferences") == []
     assert (await client.get("/users/me", headers=banu)).status_code == 401
+
+
+async def test_interests(client, on_zoho, admin, monkeypatch):
+    async def _ignore(*_args):
+        return None
+
+    monkeypatch.setattr(EmailService, "send_shortlist_notification", _ignore)
+    monkeypatch.setattr(EmailService, "send_accept_notification", _ignore)
+    await client.post("/admin/tenants/", json=CENTRE, headers=admin)
+    centre_id = on_zoho.rows("tenants")[0]["id"]
+    people = {}
+    for name, gender in (("Ravi", "male"), ("Anu", "female")):
+        person = {"email": f"{name}@example.com", "password": "Test@1234"}
+        await client.post(
+            "/users/",
+            json={**person, "full_name": name},
+            headers={"X-Tenant-ID": centre_id},
+        )
+        token = (await client.post("/auth/login", json=person)).json()["access_token"]
+        headers = {"Authorization": f"Bearer {token}"}
+        profile = await client.post(
+            "/profiles/",
+            json={"gender": gender, "mobile": "9876500001", "caste": "Iyer"},
+            headers=headers,
+        )
+        assert profile.status_code == 201, profile.text
+        people[name] = (headers, profile.json()["id"])
+    (ravi, ravi_id), (anu, anu_id) = people["Ravi"], people["Anu"]
+
+    async def anu_as_seen_by_ravi() -> dict:
+        [seen] = (await client.get("/profiles/", headers=ravi)).json()["items"]
+        return seen
+
+    body = {"to_profile_id": anu_id}
+    sent = await client.post("/shortlists/", json=body, headers=ravi)
+    assert sent.status_code == 201, sent.text
+    assert (await client.post("/shortlists/", json=body, headers=ravi)).status_code == (
+        409
+    )
+    assert (await anu_as_seen_by_ravi())["mobile"] is None
+    [received] = (
+        await client.get("/shortlists/received-interests", headers=anu)
+    ).json()["items"]
+    assert received["profile"]["id"] == ravi_id
+    url = f"/shortlists/{received['shortlist_id']}"
+    accepted = await client.patch(url, json={"status": "accepted"}, headers=anu)
+    assert accepted.json()["status"] == "accepted"
+    # Phone numbers are shared only now.
+    assert (await anu_as_seen_by_ravi())["mobile"] == "+919876500001"
+    assert (await client.delete(url, headers=ravi)).status_code == 204
+    assert on_zoho.rows("shortlists") == []

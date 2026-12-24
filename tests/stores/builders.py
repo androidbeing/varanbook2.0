@@ -92,10 +92,8 @@ async def add_interest(
     sender: Profile,
     recipient: Profile,
     status: ShortlistStatus = ShortlistStatus.ACCEPTED,
-) -> None:
-    await add_row(
-        uow,
-        Shortlist,
+) -> Shortlist:
+    return await uow.interests(Scope.centre(sender.tenant_id)).create(
         tenant_id=sender.tenant_id,
         from_profile_id=sender.id,
         to_profile_id=recipient.id,
