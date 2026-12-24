@@ -9,6 +9,7 @@ from app.models.membership_plan import MembershipPlanTemplate, MemberSubscriptio
 from app.models.profile import Profile
 from app.models.user import User, UserRole
 from app.routers import notifications
+from app.stores.postgres.unit_of_work import PostgresUnitOfWork
 from tests.conftest import make_tenant, make_user
 from tests.helpers import connect, headers_for, make_admin, make_member
 
@@ -313,10 +314,10 @@ async def test_erase_waits_thirty_days_then_removes_everything(client, db):
     a.user.avatar_key = "v1"
     await _requested(db, a, 29)
     s3 = FakeS3()
-    assert await erase_due_accounts(db, s3) == 0
+    assert await erase_due_accounts(PostgresUnitOfWork(db), s3) == 0
 
     await _requested(db, a, 31)
-    assert await erase_due_accounts(db, s3) == 1
+    assert await erase_due_accounts(PostgresUnitOfWork(db), s3) == 1
 
     assert sorted(s3.deleted) == ["h1", "p1", "v1"]
     remaining = await db.scalar(
@@ -348,8 +349,10 @@ async def test_erase_keeps_payment_records_without_personal_details(client, db):
     a.user.phone = "+919876533333"
     await _requested(db, a, 31)
 
-    assert await erase_due_accounts(db, FakeS3()) == 1
-    assert await erase_due_accounts(db, FakeS3()) == 0  # not repeated
+    assert await erase_due_accounts(PostgresUnitOfWork(db), FakeS3()) == 1
+    assert (
+        await erase_due_accounts(PostgresUnitOfWork(db), FakeS3()) == 0
+    )  # not repeated
 
     sub = (await db.execute(select(MemberSubscription))).scalar_one()
     user = await db.get(User, a.user.id)
@@ -370,6 +373,6 @@ async def test_erase_is_retried_when_files_cannot_be_deleted(client, db):
     a.profile.photo_keys = ["p1"]
     await _requested(db, a, 31)
 
-    assert await erase_due_accounts(db, FakeS3(fail=True)) == 0
+    assert await erase_due_accounts(PostgresUnitOfWork(db), FakeS3(fail=True)) == 0
     assert (await db.get(User, a.user.id)).email is not None
-    assert await erase_due_accounts(db, FakeS3()) == 1
+    assert await erase_due_accounts(PostgresUnitOfWork(db), FakeS3()) == 1

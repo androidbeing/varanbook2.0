@@ -5,11 +5,13 @@ from contextlib import AbstractAsyncContextManager, asynccontextmanager
 
 from app.stores.base import Scope
 from app.stores.zoho.accounts import ZohoAccountStore
+from app.stores.zoho.activity import ZohoActivityStore
 from app.stores.zoho.centres import ZohoCentreStore
 from app.stores.zoho.client import CatalystClient
 from app.stores.zoho.interests import ZohoInterestStore
 from app.stores.zoho.plans import ZohoPlanStore
 from app.stores.zoho.profiles import ZohoProfileStore
+from app.stores.zoho.safety import ZohoDeviceStore, ZohoSafetyStore
 from app.stores.zoho.table import UndoLog
 
 
@@ -34,6 +36,15 @@ class ZohoUnitOfWork:
 
     def plans(self, scope: Scope) -> ZohoPlanStore:
         return ZohoPlanStore(self._client, scope, self._undo)
+
+    def safety(self, scope: Scope) -> ZohoSafetyStore:
+        return ZohoSafetyStore(self._client, scope, self._undo)
+
+    def devices(self, scope: Scope) -> ZohoDeviceStore:
+        return ZohoDeviceStore(self._client, scope, self._undo)
+
+    def activity(self, scope: Scope) -> ZohoActivityStore:
+        return ZohoActivityStore(self._client, scope, self._undo)
 
     def savepoint(self) -> AbstractAsyncContextManager[None]:
         return self._undo.savepoint()

@@ -161,6 +161,15 @@ class PostgresPlanStore:
         await self._session.flush()
         return await self.get_membership(membership.id)
 
+    async def clear_notes(self, account_id: uuid.UUID) -> bool:
+        query = update(MemberSubscription).where(
+            MemberSubscription.user_id == account_id
+        )
+        if not self._scope.everything:
+            query = query.where(MemberSubscription.tenant_id == self._scope.centre_id)
+        cleared = await self._session.execute(query.values(notes=None))
+        return cleared.rowcount > 0
+
     async def end_overdue(self, now: datetime) -> list[tuple[MemberSubscription, User]]:
         return await self._change_active(
             MemberSubscription.expires_at < now, status=SubscriptionStatus.EXPIRED

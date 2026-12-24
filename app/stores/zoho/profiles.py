@@ -11,6 +11,7 @@ from app.models.safety import MemberBlock
 from app.models.user import User, UserRole
 from app.stores.base import Scope
 from app.stores.zoho.client import CatalystClient
+from app.stores.zoho.dependants import delete_with_dependants
 from app.stores.zoho.schema import encode
 from app.stores.zoho.table import UndoLog, ZohoTable, holds
 
@@ -25,6 +26,8 @@ def copies_of(account: User) -> dict[str, str]:
 
 class ZohoProfileStore:
     def __init__(self, client: CatalystClient, scope: Scope, undo: UndoLog) -> None:
+        self._client = client
+        self._undo = undo
         self._scope = scope
         self._profiles = ZohoTable(client, Profile, undo)
         self._accounts = ZohoTable(client, User, undo)
@@ -48,6 +51,13 @@ class ZohoProfileStore:
         """Return the profiles with their accounts, for the other stores."""
         found = await self._profiles.select_any("id", profile_ids)
         return {profile.id: profile for profile in await self._with_accounts(found)}
+
+    async def load_by_account(
+        self, account_ids: Collection[uuid.UUID]
+    ) -> dict[uuid.UUID, Profile]:
+        """Like `load`, by the accounts that the profiles belong to."""
+        found = await self._profiles.select_any("user_id", account_ids)
+        return {p.user_id: p for p in await self._with_accounts(found)}
 
     async def reachable_among(
         self, viewer: User, profile_ids: Collection[uuid.UUID]
@@ -191,6 +201,10 @@ class ZohoProfileStore:
     async def update(self, profile: Profile, **changes: Any) -> Profile:
         self._scope.require(profile.tenant_id)
         return await self._profiles.update(profile, changes)
+
+    async def delete(self, profile: Profile) -> None:
+        self._scope.require(profile.tenant_id)
+        await delete_with_dependants(self._client, self._undo, [profile])
 
     # ── Partner preferences ───────────────────────────────────────────────────
     async def get_preference(self, profile: Profile) -> PartnerPreference | None:

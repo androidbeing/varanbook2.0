@@ -3,13 +3,14 @@
 import uuid
 from typing import Any
 
-from sqlalchemy import ColumnElement, String, and_, cast, func, or_, select
+from sqlalchemy import ColumnElement, String, and_, cast, delete, func, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import joinedload
 
 from app.models.partner_preference import PartnerPreference
 from app.models.profile import Profile
 from app.models.safety import MemberBlock
+from app.models.shortlist import Shortlist
 from app.models.user import User, UserRole
 from app.stores.base import Scope
 from app.stores.postgres.common import flush_unique
@@ -143,6 +144,21 @@ class PostgresProfileStore:
             .options(joinedload(Profile.user))
             .execution_options(populate_existing=True)
         )
+
+    async def delete(self, profile: Profile) -> None:
+        self._scope.require(profile.tenant_id)
+        account = profile.user
+        await self._session.execute(
+            delete(Shortlist).where(
+                or_(
+                    Shortlist.from_profile_id == profile.id,
+                    Shortlist.to_profile_id == profile.id,
+                )
+            )
+        )
+        await self._session.delete(profile)
+        await self._session.flush()
+        self._session.expire(account, ["profile"])
 
     # ── Partner preferences ───────────────────────────────────────────────────
     async def get_preference(self, profile: Profile) -> PartnerPreference | None:

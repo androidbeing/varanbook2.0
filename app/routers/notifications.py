@@ -8,10 +8,8 @@ The notification job is placed on SQS for async delivery via Lambda → FCM.
 from typing import Annotated
 
 from fastapi import APIRouter, Depends, HTTPException, status
-from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.auth.dependencies import require_admin
-from app.database import get_db
 from app.models.user import User
 from app.schemas.profile import NotificationEnqueue
 from app.services.devices import push_targets
@@ -29,7 +27,6 @@ _notif_svc = NotificationService()
 )
 async def enqueue_notification(
     payload: NotificationEnqueue,
-    db: Annotated[AsyncSession, Depends(get_db)],
     uow: Annotated[UnitOfWork, Depends(get_uow)],
     current_user: Annotated[User, Depends(require_admin)],
 ) -> dict:
@@ -52,7 +49,7 @@ async def enqueue_notification(
             detail="Cannot send notifications to users in other tenants.",
         )
 
-    targets = await push_targets(db, [target])
+    targets = await push_targets(uow, [target])
     if not targets:
         raise HTTPException(
             status_code=422,
@@ -88,7 +85,6 @@ async def enqueue_notification(
 async def broadcast_notification(
     title: str,
     body: str,
-    db: Annotated[AsyncSession, Depends(get_db)],
     uow: Annotated[UnitOfWork, Depends(get_uow)],
     current_user: Annotated[User, Depends(require_admin)],
 ) -> dict:
@@ -101,7 +97,7 @@ async def broadcast_notification(
     # The platform admin has no centre, and reaches the platform's own accounts.
     accounts = uow.accounts(Scope.all_centres())
     recipients = await accounts.list_active(current_user.tenant_id)
-    targets = await push_targets(db, recipients)
+    targets = await push_targets(uow, recipients)
 
     if not targets:
         return {"status": "no_recipients", "count": 0}

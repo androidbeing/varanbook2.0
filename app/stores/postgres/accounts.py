@@ -5,7 +5,7 @@ from collections.abc import Collection
 from datetime import UTC, datetime
 from typing import Any
 
-from sqlalchemy import ColumnElement, func, select, update
+from sqlalchemy import ColumnElement, delete, func, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.models.password_reset import PasswordResetToken
@@ -80,6 +80,15 @@ class PostgresAccountStore:
             .limit(page_size)
         )
         return list(members.scalars()), total.scalar_one()
+
+    async def get_names(
+        self, account_ids: Collection[uuid.UUID]
+    ) -> dict[uuid.UUID, str]:
+        query = select(User.id, User.full_name).where(User.id.in_(account_ids))
+        if not self._scope.everything:
+            query = query.where(User.tenant_id == self._scope.centre_id)
+        rows = await self._session.execute(query)
+        return {account_id: name for account_id, name in rows}
 
     async def list_active(self, centre_id: uuid.UUID | None) -> list[User]:
         if not self._scope.allows(centre_id):
@@ -165,3 +174,22 @@ class PostgresAccountStore:
         reset.is_used = True
         reset.used_at = datetime.now(tz=UTC)
         await self._session.flush()
+
+    # ── Deletion ──────────────────────────────────────────────────────────────
+    async def delete_sign_ins(self, account_id: uuid.UUID) -> None:
+        self._scope.require_all_centres()
+        for model in (RefreshToken, PasswordResetToken):
+            await self._session.execute(
+                delete(model).where(model.user_id == account_id)
+            )
+
+    async def list_awaiting_erasure(self, requested_before: datetime) -> list[User]:
+        self._scope.require_all_centres()
+        return list(
+            await self._session.scalars(
+                select(User).where(
+                    User.deletion_requested_at < requested_before,
+                    User.erased_at.is_(None),
+                )
+            )
+        )
