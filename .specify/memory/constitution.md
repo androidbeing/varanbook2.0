@@ -31,7 +31,8 @@ Rationale: production runs PostgreSQL, and SQLite alone has hidden broken migrat
 
 ### IV. Real data and live systems change only on purpose
 
-- Merging MUST NOT deploy. A person starts every deployment.
+- Merging MUST NOT change the live API, its database or varanbook.in. A person starts those releases.
+  Vercel's separate copy of the website updates on merge.
 - A migration MUST NOT delete or rewrite members' data without the owner's approval. If it meets
   data that it cannot handle, it MUST stop and say what to fix.
 - Trials and tests MUST use invented data.

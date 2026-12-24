@@ -53,7 +53,7 @@ merged phone sign-in change needs Firebase settings on the live server first.
 
 **Acceptance Scenarios**:
 
-1. **Given** passing checks, **When** a pull request is merged, **Then** nothing is released.
+1. **Given** passing checks, **When** a pull request is merged, **Then** the live API, its database and varanbook.in do not change.
 2. **Given** missing Firebase settings, **When** the owner runs the release script, **Then** it stops
    before changing anything and names what is missing.
 
@@ -99,7 +99,7 @@ Someone reading the public repository finds no working password or key in the cu
 - **FR-002**: Databases that have already run the existing steps MUST NOT need any repair.
 - **FR-003**: Checks MUST run on every pull request and cover style, server tests on both supported
   databases, the full upgrade, model and migration agreement, and the website build.
-- **FR-004**: Pushing or merging MUST NOT release anything.
+- **FR-004**: Pushing or merging MUST NOT change the live API, its database or varanbook.in.
 - **FR-005**: The release script MUST pass the phone verification settings to the live server, and
   MUST stop before any change when they are missing in production.
 - **FR-006**: The database MUST refuse a second active membership for a member in a centre, and the
@@ -112,7 +112,7 @@ Someone reading the public repository finds no working password or key in the cu
 
 - **SC-001**: An empty database is ready with one command and no manual repair.
 - **SC-002**: All checks pass on the pull request, for the first time since at least June 2026.
-- **SC-003**: No release starts without a person starting it.
+- **SC-003**: No release to the live service starts without a person starting it.
 - **SC-004**: Two simultaneous plan assignments never leave a member with two active plans.
 
 ## Assumptions
@@ -120,4 +120,6 @@ Someone reading the public repository finds no working password or key in the cu
 - The live server is the Lightsail service that `scripts/deploy.ps1` releases to. The workflow's
   Lambda release has never succeeded in the visible runs, so it is kept but started by hand only.
 - The owner replaces the exposed password and signing key. Replacing the signing key signs everyone out.
+- Vercel builds its own copy of the website on every merge to `main`. It does not serve varanbook.in, and
+  it is left as it is.
 - Replacing secrets, releasing and running the live upgrade are outside this feature.

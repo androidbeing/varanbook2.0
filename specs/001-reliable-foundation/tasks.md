@@ -59,7 +59,7 @@
 
 - [x] T017 [P] Describe the checks and the release settings in `README.md`
 - [x] T018 Run every step in `specs/001-reliable-foundation/quickstart.md` before the live-release list
-- [ ] T019 See all checks pass on the pull request
+- [x] T019 See all checks pass on the pull request
 
 ## Dependencies & Execution Order
 

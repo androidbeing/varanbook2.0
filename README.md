@@ -262,7 +262,8 @@ Every pull request runs the style check, the full database upgrade, the tests on
 PostgreSQL, and the website build. If you change a model, add a migration: `alembic check` fails
 when the two differ.
 
-**Merging does not deploy.** Releases are started by hand with `scripts\deploy.ps1`.
+**Merging does not change the live API or varanbook.in.** Those releases are started by hand with
+`scripts\deploy.ps1`. Vercel does update its own copy of the website on every merge to `main`.
 
 Planned work and its order are in [specs/README.md](specs/README.md).
 
