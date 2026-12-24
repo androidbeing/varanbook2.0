@@ -125,6 +125,15 @@ class FakeCatalyst:
                     if len(body) > 200:
                         raise ValueError("at most 200 rows")
                     data = [self._update(table, row) for row in body]
+                case "DELETE", ["table", table, row]:
+                    ids = row.removeprefix("row?ids=").replace("%2C", ",").split(",")
+                    if len(ids) > 200:
+                        raise ValueError("at most 200 rows")
+                    marks = ", ".join("?" * len(ids))
+                    self._db.execute(
+                        f"DELETE FROM {table} WHERE ROWID IN ({marks})", ids
+                    )
+                    data = []
                 case "DELETE", ["table", table, "row", rowid]:
                     self._db.execute(f"DELETE FROM {table} WHERE ROWID = ?", [rowid])
                     data = {"ROWID": rowid}
@@ -189,6 +198,8 @@ class FakeCatalyst:
         limit = re.search(r" LIMIT (\d+), (\d+)$", without_text)
         if limit and int(limit[2]) > 300:
             raise ValueError("at most 300 rows")
+        # GLOB is SQLite's search with * for any text.
+        zcql = zcql.replace(" LIKE '", " GLOB '")
         rows = self._db.execute(zcql).fetchall()[:300]
         return [{table: self._as_text(table, row)} for row in rows]
 

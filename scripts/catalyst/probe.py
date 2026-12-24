@@ -162,6 +162,39 @@ async def probe(client: CatalystClient) -> bool:
             "Sorting by a field and then ROWID works",
             [r["ROWID"] for r in ordered] == [added[1], added[0]],
         )
+
+        both = f"ROWID IN ({', '.join(added[:2])})"
+        latest = await find(both, " ORDER BY ROWID DESC LIMIT 0, 300")
+        report("Newest first works", [r["ROWID"] for r in latest] == added[1::-1])
+        rest = await find(f"{both} AND label NOT IN ({literal(f'{run} blank 1')})")
+        report("NOT IN works", [r["ROWID"] for r in rest] == added[:1], len(rest))
+        many = ", ".join(literal(str(uuid.uuid4())) for _ in range(300))
+        rest = await find(f"{both} AND label NOT IN ({many})")
+        report("A list of 300 values is accepted", len(rest) == 2, len(rest))
+
+        photo = "profile_photo/abc/2026/a_1.jpg"
+        await client.call(
+            "PATCH",
+            f"/table/{TABLE}/row",
+            json=[{"ROWID": added[0], "note": f'["x", "{photo}"]'}],
+        )
+        for name, condition in (
+            ("LIKE finds part of a long text", f"note LIKE '*{photo}*'"),
+            ("LIKE does not find other text", "note LIKE '*profile_photo/abd*'"),
+            ("= works on a long text", f'note = \'["x", "{photo}"]\''),
+        ):
+            hits = await find(f"{both} AND {condition}")
+            expected = 0 if "not" in name.split() else 1
+            report(name, len(hits) == expected, len(hits))
+
+        spare = [str((await add(f"spare {n}"))["ROWID"]) for n in range(2)]
+        await client.call(
+            "DELETE", f"/table/{TABLE}/row", params={"ids": ",".join(spare)}
+        )
+        left = await find(f"ROWID IN ({', '.join(spare)})")
+        report("Many rows are deleted in one call", left == [], len(left))
+        if not left:
+            del added[-2:]
         counted = await client.query(
             f"SELECT flag, COUNT(ROWID) FROM {TABLE} GROUP BY flag"
         )
