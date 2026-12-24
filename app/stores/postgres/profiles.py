@@ -1,0 +1,169 @@
+"""stores/postgres/profiles.py – Profiles in SQL. See ProfileStore."""
+
+import uuid
+from typing import Any
+
+from sqlalchemy import ColumnElement, String, and_, cast, func, or_, select
+from sqlalchemy.ext.asyncio import AsyncSession
+from sqlalchemy.orm import joinedload
+
+from app.models.partner_preference import PartnerPreference
+from app.models.profile import Profile
+from app.models.safety import MemberBlock
+from app.models.user import User, UserRole
+from app.stores.base import Scope
+from app.stores.postgres.common import flush_unique
+
+
+def reachable_by(viewer: User) -> ColumnElement[bool]:
+    """The condition behind ProfileStore.is_reachable."""
+    if viewer.role != UserRole.MEMBER:
+        return Profile.user_id.in_(
+            select(User.id).where(User.deletion_requested_at.is_(None))
+        )
+    return and_(
+        Profile.user_id.in_(select(User.id).where(User.is_active.is_(True))),
+        Profile.user_id.not_in(
+            select(MemberBlock.blocked_user_id).where(
+                MemberBlock.blocker_user_id == viewer.id
+            )
+        ),
+        Profile.user_id.not_in(
+            select(MemberBlock.blocker_user_id).where(
+                MemberBlock.blocked_user_id == viewer.id
+            )
+        ),
+    )
+
+
+class PostgresProfileStore:
+    def __init__(self, session: AsyncSession, scope: Scope) -> None:
+        self._session = session
+        self._scope = scope
+
+    async def _find(self, condition: ColumnElement[bool]) -> Profile | None:
+        profile = await self._session.scalar(
+            select(Profile).where(condition).options(joinedload(Profile.user))
+        )
+        if profile is None or not self._scope.allows(profile.tenant_id):
+            return None
+        return profile
+
+    async def get(self, profile_id: uuid.UUID) -> Profile | None:
+        return await self._find(Profile.id == profile_id)
+
+    async def find_by_account(self, account_id: uuid.UUID) -> Profile | None:
+        return await self._find(Profile.user_id == account_id)
+
+    async def find_by_file(self, key: str) -> Profile | None:
+        profiles = await self._session.scalars(
+            select(Profile)
+            .where(
+                or_(
+                    Profile.horoscope_key == key,
+                    cast(Profile.photo_keys, String).contains(key, autoescape=True),
+                )
+            )
+            .options(joinedload(Profile.user))
+        )
+        for profile in profiles:
+            has_file = key == profile.horoscope_key or key in (profile.photo_keys or [])
+            if has_file and self._scope.allows(profile.tenant_id):
+                return profile
+        return None
+
+    async def browse(
+        self,
+        viewer: User,
+        *,
+        page: int,
+        page_size: int,
+        gender: str | None = None,
+        status: str | None = None,
+        caste: str | None = None,
+        dhosam: str | None = None,
+        city: str | None = None,
+        search: str | None = None,
+    ) -> tuple[list[Profile], int]:
+        query = select(Profile).where(
+            Profile.tenant_id == self._scope.one_centre(), reachable_by(viewer)
+        )
+        if viewer.role == UserRole.MEMBER:
+            query = query.where(Profile.user_id != viewer.id)
+        for column, wanted in (
+            (Profile.gender, gender),
+            (Profile.status, status),
+            (Profile.caste, caste),
+            (Profile.dhosam, dhosam),
+        ):
+            if wanted:
+                query = query.where(column == wanted)
+        if city:
+            query = query.where(Profile.city.ilike(f"%{city}%"))
+        if search:
+            query = query.join(User, Profile.user_id == User.id).where(
+                User.full_name.ilike(f"%{search}%")
+            )
+        total = await self._session.execute(
+            select(func.count()).select_from(query.subquery())
+        )
+        profiles = await self._session.scalars(
+            query.options(joinedload(Profile.user))
+            .order_by(Profile.created_at.desc())
+            .offset((page - 1) * page_size)
+            .limit(page_size)
+        )
+        return list(profiles), total.scalar_one()
+
+    async def is_reachable(self, profile: Profile, viewer: User) -> bool:
+        found = await self._session.scalar(
+            select(Profile.id).where(Profile.id == profile.id, reachable_by(viewer))
+        )
+        return found is not None
+
+    async def create(self, account: User, **fields: Any) -> Profile:
+        self._scope.require(account.tenant_id)
+        profile = Profile(user_id=account.id, tenant_id=account.tenant_id, **fields)
+        self._session.add(profile)
+        await flush_unique(self._session)
+        return await self._reload(profile)
+
+    async def update(self, profile: Profile, **changes: Any) -> Profile:
+        self._scope.require(profile.tenant_id)
+        for field, value in changes.items():
+            setattr(profile, field, value)
+        await self._session.flush()
+        return await self._reload(profile)
+
+    async def _reload(self, profile: Profile) -> Profile:
+        """Fetch what the database filled in, and the account."""
+        return await self._session.scalar(
+            select(Profile)
+            .where(Profile.id == profile.id)
+            .options(joinedload(Profile.user))
+            .execution_options(populate_existing=True)
+        )
+
+    # ── Partner preferences ───────────────────────────────────────────────────
+    async def get_preference(self, profile: Profile) -> PartnerPreference | None:
+        if not self._scope.allows(profile.tenant_id):
+            return None
+        return await self._session.scalar(
+            select(PartnerPreference).where(PartnerPreference.profile_id == profile.id)
+        )
+
+    async def save_preference(
+        self, profile: Profile, **fields: Any
+    ) -> PartnerPreference:
+        self._scope.require(profile.tenant_id)
+        preference = await self.get_preference(profile)
+        if preference is None:
+            preference = PartnerPreference(
+                profile_id=profile.id, tenant_id=profile.tenant_id
+            )
+            self._session.add(preference)
+        for field, value in fields.items():
+            setattr(preference, field, value)
+        await self._session.flush()
+        await self._session.refresh(preference)
+        return preference

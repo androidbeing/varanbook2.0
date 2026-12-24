@@ -11,11 +11,15 @@ from app.models.refresh_token import RefreshToken
 from app.models.user import User, UserRole
 from app.stores.base import Scope
 from app.stores.zoho.client import CatalystClient
+from app.stores.zoho.dependants import delete_with_dependants
+from app.stores.zoho.profiles import copies_of
 from app.stores.zoho.table import UndoLog, ZohoTable
 
 
 class ZohoAccountStore:
     def __init__(self, client: CatalystClient, scope: Scope, undo: UndoLog) -> None:
+        self._client = client
+        self._undo = undo
         self._scope = scope
         self._accounts = ZohoTable(client, User, undo)
         self._profiles = ZohoTable(client, Profile, undo)
@@ -87,7 +91,38 @@ class ZohoAccountStore:
 
     async def update(self, account: User, **changes: Any) -> User:
         self._scope.require(account.tenant_id)
-        return await self._accounts.update(account, changes)
+        if not changes.keys() & {"full_name", "is_active", "deletion_requested_at"}:
+            return await self._accounts.update(account, changes)
+
+        profile = await self._profiles.find(user_id=account.id)
+        after = copies_of(
+            User(
+                full_name=changes.get("full_name", account.full_name),
+                is_active=changes.get("is_active", account.is_active),
+                deletion_requested_at=changes.get(
+                    "deletion_requested_at", account.deletion_requested_at
+                ),
+            )
+        )
+        if profile and after["account_state"] != "open":
+            # Hidden first, so nobody sees a closed account if the server stops.
+            await self._profiles.update(profile, {}, after)
+        account = await self._accounts.update(account, changes)
+        if profile:
+            await self._profiles.update(profile, {}, after)
+        return account
+
+    async def delete(self, account: User) -> None:
+        self._scope.require(account.tenant_id)
+        await delete_with_dependants(self._client, self._undo, [account])
+
+    async def is_avatar_of_another(self, key: str, account_id: uuid.UUID) -> bool:
+        self._scope.require_all_centres()
+        return bool(
+            await self._accounts.select(
+                {"avatar_key": key}, excluding={"id": [account_id]}, limit=1
+            )
+        )
 
     # ── Sessions ──────────────────────────────────────────────────────────────
     async def add_session(self, **fields: Any) -> None:

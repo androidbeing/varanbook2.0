@@ -3,9 +3,17 @@
 import uuid
 from datetime import UTC, datetime, timedelta
 
+from sqlalchemy import func, select
+
+from app.database import Base
+from app.models.profile import Gender, Profile, ProfileStatus
+from app.models.safety import MemberBlock
+from app.models.shortlist import Shortlist, ShortlistStatus
 from app.models.tenant import Tenant
 from app.models.user import User, UserRole
 from app.stores import Scope, UnitOfWork
+from app.stores.zoho.table import ZohoTable
+from app.stores.zoho.unit_of_work import ZohoUnitOfWork
 
 
 async def add_centre(uow: UnitOfWork, **fields) -> Tenant:
@@ -40,4 +48,56 @@ async def add_session(uow: UnitOfWork, account: User, token_hash: str) -> None:
         token_hash=token_hash,
         device_info="Test",
         expires_at=datetime.now(UTC) + timedelta(days=30),
+    )
+
+
+async def add_profile(
+    uow: UnitOfWork, centre: Tenant, name: str = "Name", account=None, **fields
+) -> Profile:
+    account = await add_account(uow, centre, full_name=name, **(account or {}))
+    return await uow.profiles(Scope.centre(centre.id)).create(
+        account, **{"status": ProfileStatus.ACTIVE, "gender": Gender.FEMALE, **fields}
+    )
+
+
+async def add_row(uow: UnitOfWork, model: type[Base], **fields) -> None:
+    """Save a record whose area has no store yet."""
+    if isinstance(uow, ZohoUnitOfWork):
+        await ZohoTable(uow._client, model, uow._undo).insert(fields)
+    else:
+        uow._session.add(model(**fields))
+        await uow._session.flush()
+
+
+async def count_rows(uow: UnitOfWork, model: type[Base]) -> int:
+    if isinstance(uow, ZohoUnitOfWork):
+        return await ZohoTable(uow._client, model, uow._undo).count({})
+    return await uow._session.scalar(select(func.count()).select_from(model))
+
+
+async def add_block(uow: UnitOfWork, blocker: Profile, blocked: Profile) -> None:
+    pair = (blocker.user_id, blocked.user_id)
+    await add_row(
+        uow,
+        MemberBlock,
+        tenant_id=blocker.tenant_id,
+        blocker_user_id=pair[0],
+        blocked_user_id=pair[1],
+        pair_key=MemberBlock.key_for(*pair),
+    )
+
+
+async def add_interest(
+    uow: UnitOfWork,
+    sender: Profile,
+    recipient: Profile,
+    status: ShortlistStatus = ShortlistStatus.ACCEPTED,
+) -> None:
+    await add_row(
+        uow,
+        Shortlist,
+        tenant_id=sender.tenant_id,
+        from_profile_id=sender.id,
+        to_profile_id=recipient.id,
+        status=status,
     )

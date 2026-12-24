@@ -12,7 +12,7 @@ import structlog
 from app.database import Base
 from app.stores.base import NotStorable, NotUnique, Unavailable
 from app.stores.zoho.client import CatalystClient
-from app.stores.zoho.schema import KEYS, decode, encode
+from app.stores.zoho.schema import COPIES, KEYS, decode, encode
 
 log = structlog.get_logger(__name__)
 
@@ -101,16 +101,20 @@ class ZohoTable[Model: Base]:
         self,
         equals: dict[str, Any],
         *,
+        excluding: dict[str, Collection] | None = None,
         order_by: str | None = None,
+        newest_first: bool = False,
         offset: int = 0,
         limit: int = PAGE_LIMIT,
     ) -> list[Model]:
-        """Return the matching rows, by the given field and then oldest first."""
+        """Return the matching rows, by the given field and then by age."""
         try:
-            where = self.where(equals)
+            where = self.where(equals, excluding)
         except (Unsearchable, NotStorable):
             return []  # no record can have such a value
         order = f"{order_by}, ROWID" if order_by else "ROWID"
+        if newest_first:
+            order += " DESC"
         rows = await self._client.query(
             f"SELECT * FROM {self.name}{where} ORDER BY {order} LIMIT {offset}, {limit}"
         )
@@ -125,10 +129,53 @@ class ZohoTable[Model: Base]:
             if len(page) < PAGE_LIMIT:
                 return found
 
-    async def count(self, equals: dict[str, Any]) -> int:
+    async def select_containing(self, column: str, text: str) -> list[Model]:
+        """
+        Return rows whose long text holds the given part.
+
+        A * in the text stands for anything, so check the result.
+        """
+        try:
+            pattern = literal(f"*{text}*")
+        except Unsearchable:
+            return []
         rows = await self._client.query(
-            f"SELECT COUNT(ROWID) FROM {self.name}{self.where(equals)}"
+            f"SELECT * FROM {self.name} WHERE {column} LIKE {pattern}"
+            f" ORDER BY ROWID LIMIT 0, {PAGE_LIMIT}"
         )
+        return [self._load(row[self.name]) for row in rows]
+
+    async def scan(
+        self,
+        columns: Collection[str],
+        equals: dict[str, Any],
+        excluding: dict[str, Collection] | None = None,
+    ) -> list[dict[str, Any]]:
+        """Return a few columns, as stored, of every matching row, newest first."""
+        try:
+            where = self.where(equals, excluding)
+        except (Unsearchable, NotStorable):
+            return []
+        found: list[dict[str, Any]] = []
+        while True:
+            page = await self._client.query(
+                f"SELECT {', '.join(columns)} FROM {self.name}{where}"
+                f" ORDER BY ROWID DESC LIMIT {len(found)}, {PAGE_LIMIT}"
+            )
+            found += [row[self.name] for row in page]
+            if len(page) < PAGE_LIMIT:
+                return found
+
+    async def count(
+        self,
+        equals: dict[str, Any],
+        excluding: dict[str, Collection] | None = None,
+    ) -> int:
+        try:
+            where = self.where(equals, excluding)
+        except (Unsearchable, NotStorable):
+            return 0
+        rows = await self._client.query(f"SELECT COUNT(ROWID) FROM {self.name}{where}")
         return int(rows[0][self.name]["COUNT(ROWID)"]) if rows else 0
 
     async def count_by(self, column: str, equals: dict[str, Any]) -> dict[Any, int]:
@@ -144,26 +191,41 @@ class ZohoTable[Model: Base]:
             for row in rows
         }
 
-    def where(self, equals: dict[str, Any]) -> str:
+    def where(
+        self,
+        equals: dict[str, Any],
+        excluding: dict[str, Collection] | None = None,
+    ) -> str:
         """Match every field. A list matches any of its values."""
-        if len(equals) > _CONDITION_LIMIT:
+        excluding = excluding or {}
+        if len(equals) + len(excluding) > _CONDITION_LIMIT:
             raise ValueError(f"Data Store allows {_CONDITION_LIMIT} conditions.")
-        conditions = []
+        conditions = [
+            f"{name} NOT IN ({self._list(name, unwanted)})"
+            for name, unwanted in excluding.items()
+        ]
         for name, wanted in equals.items():
-            column = self._columns[name]
             if wanted is None:
                 conditions.append(f"{name} IS NULL")
             elif isinstance(wanted, Collection) and not isinstance(wanted, str):
-                values = ", ".join(literal(encode(column, item)) for item in wanted)
-                conditions.append(f"{name} IN ({values})")
+                conditions.append(f"{name} IN ({self._list(name, wanted)})")
             else:
-                conditions.append(f"{name} = {literal(encode(column, wanted))}")
+                conditions.append(f"{name} = {self._list(name, [wanted])}")
         return " WHERE " + " AND ".join(conditions) if conditions else ""
 
+    def _list(self, name: str, values: Collection) -> str:
+        column = self._columns.get(name)  # fields in KEYS and COPIES are text
+        return ", ".join(
+            literal(value if column is None else encode(column, value))
+            for value in values
+        )
+
     # ── Writing ───────────────────────────────────────────────────────────────
-    async def insert(self, fields: dict[str, Any]) -> Model:
+    async def insert(
+        self, fields: dict[str, Any], copies: dict[str, str] | None = None
+    ) -> Model:
         """Raises NotUnique if a unique value is in use."""
-        row = self._stored(self._with_defaults(fields))
+        row = self._stored(self._with_defaults(fields), copies or {})
         path = f"/table/{self.name}/row"
         try:
             [saved] = await self._client.call(
@@ -183,12 +245,18 @@ class ZohoTable[Model: Base]:
         self._undo.add(lambda: self._delete(rowid))
         return self._load({**row, "ROWID": rowid})
 
-    async def update(self, record: Model, changes: dict[str, Any]) -> Model:
+    async def update(
+        self,
+        record: Model,
+        changes: dict[str, Any],
+        copies: dict[str, str] | None = None,
+    ) -> Model:
         """Save the changes to a record that came from this table."""
-        if "updated_at" in self._columns:
+        if changes and "updated_at" in self._columns:
             changes = {**changes, "updated_at": datetime.now(UTC)}
-        before = self._stored(self._fields(record))
-        after = self._stored({**self._fields(record), **changes})
+        copies = {**record._copies, **(copies or {})}
+        before = self._stored(self._fields(record), record._copies)
+        after = self._stored({**self._fields(record), **changes}, copies)
         changed = {k: v for k, v in after.items() if v != before[k]}
         if changed:
             rowid = record._rowid
@@ -202,6 +270,7 @@ class ZohoTable[Model: Base]:
         for name in changed:
             if name in self._columns:
                 setattr(record, name, decode(self._columns[name], after[name]))
+        record._copies = copies
         return record
 
     async def update_all(self, equals: dict[str, Any], changes: dict[str, Any]) -> None:
@@ -220,6 +289,26 @@ class ZohoTable[Model: Base]:
             # Added first, as part of the rows may be saved when a call fails.
             self._undo.add(lambda rows=before: self._patch(rows))
             await self._patch([{"ROWID": record._rowid, **after} for record in some])
+
+    async def delete_all(self, records: Collection[Model]) -> None:
+        """Delete these rows only. See delete_with_dependants."""
+        records = list(records)
+        for start in range(0, len(records), _WRITE_LIMIT):
+            some = records[start : start + _WRITE_LIMIT]
+            rows = [self._stored(self._fields(r), r._copies) for r in some]
+            self._undo.add(lambda rows=rows: self._restore(rows))
+            await self._client.call(
+                "DELETE",
+                f"/table/{self.name}/row",
+                params={"ids": ",".join(record._rowid for record in some)},
+            )
+
+    async def _restore(self, rows: list[dict[str, Any]]) -> None:
+        for row in rows:
+            try:
+                await self._client.call("POST", f"/table/{self.name}/row", json=[row])
+            except NotUnique:
+                pass  # it was never deleted
 
     async def _patch(self, rows: list[dict[str, Any]]) -> None:
         await self._client.call("PATCH", f"/table/{self.name}/row", json=rows)
@@ -250,8 +339,9 @@ class ZohoTable[Model: Base]:
             complete[column.name] = value
         return complete
 
-    def _stored(self, fields: dict[str, Any]) -> dict[str, Any]:
+    def _stored(self, fields: dict[str, Any], copies: dict[str, str]) -> dict[str, Any]:
         row = {name: encode(self._columns[name], v) for name, v in fields.items()}
+        row.update(copies)
         if key := KEYS.get(self.name):
             row[key.column.name] = key.value(row)
         return row
@@ -264,4 +354,7 @@ class ZohoTable[Model: Base]:
             }
         )
         record._rowid = str(row["ROWID"])
+        record._copies = {
+            column.name: row.get(column.name) for column in COPIES.get(self.name, ())
+        }
         return record

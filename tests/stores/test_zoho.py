@@ -15,7 +15,7 @@ from app.database import Base
 from app.models.membership_plan import MembershipPlanTemplate
 from app.models.profile import Gender, Profile
 from app.models.tenant import Tenant
-from app.models.user import User
+from app.models.user import User, UserRole
 from app.stores import NotStorable, NotUnique, Scope, Unavailable
 from app.stores.zoho import client as client_module
 from app.stores.zoho.client import CatalystError
@@ -31,7 +31,13 @@ from app.stores.zoho.table import UndoLog, Unsearchable, ZohoTable, literal
 from app.stores.zoho.unit_of_work import zoho_unit_of_work
 from scripts.catalyst.probe import prepare, probe
 from scripts.catalyst.setup import set_up
-from tests.stores.builders import add_account, add_centre, add_session
+from tests.stores.builders import (
+    add_account,
+    add_centre,
+    add_interest,
+    add_profile,
+    add_session,
+)
 from tests.stores.fake_catalyst import FakeCatalyst, refusal
 
 
@@ -159,6 +165,48 @@ async def test_many_sessions_end_and_come_back_on_failure(catalyst: FakeCatalyst
             assert ended() == 301
             raise Unavailable
     assert ended() == 0
+
+
+@pytest.mark.asyncio
+async def test_a_failed_deletion_brings_everything_back(catalyst: FakeCatalyst):
+    async with zoho_unit_of_work(catalyst.client()) as uow:
+        centre = await add_centre(uow)
+        one, two = await add_profile(uow, centre), await add_profile(uow, centre)
+        await add_interest(uow, one, two)
+        await uow.profiles(Scope.centre(centre.id)).save_preference(one, age_min=20)
+
+    def everything() -> dict:
+        return {
+            table: sorted(
+                [
+                    {k: v for k, v in r.items() if k != "ROWID"}
+                    for r in catalyst.rows(table)
+                ],
+                key=lambda r: r["id"],
+            )
+            for table in tables()
+        }
+
+    before = everything()
+    with pytest.raises(RuntimeError):
+        async with zoho_unit_of_work(catalyst.client()) as uow:
+            await uow.accounts(Scope.all_centres()).delete(one.user)
+            assert [r["id"] for r in catalyst.rows("profiles")] == [str(two.id)]
+            assert catalyst.rows("shortlists") == []
+            raise RuntimeError
+    assert everything() == before
+
+
+@pytest.mark.asyncio
+async def test_a_profile_without_an_account_is_never_shown(catalyst: FakeCatalyst):
+    async with zoho_unit_of_work(catalyst.client()) as uow:
+        centre = await add_centre(uow)
+        profile = await add_profile(uow, centre)
+        staff = await add_account(uow, centre, role=UserRole.ADMIN)
+        catalyst._db.execute("DELETE FROM users WHERE id = ?", [str(profile.user_id)])
+        profiles = uow.profiles(Scope.centre(centre.id))
+        assert await profiles.get(profile.id) is None
+        assert (await profiles.browse(staff, page=1, page_size=9))[0] == []
 
 
 # ── Queries ───────────────────────────────────────────────────────────────────

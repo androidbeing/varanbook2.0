@@ -105,6 +105,18 @@ class PostgresAccountStore:
         await self._session.refresh(account)
         return account
 
+    async def delete(self, account: User) -> None:
+        self._scope.require(account.tenant_id)
+        await self._session.delete(account)
+        await self._session.flush()
+
+    async def is_avatar_of_another(self, key: str, account_id: uuid.UUID) -> bool:
+        self._scope.require_all_centres()
+        owner = await self._session.scalar(
+            select(User.id).where(User.avatar_key == key, User.id != account_id)
+        )
+        return owner is not None
+
     # ── Sessions ──────────────────────────────────────────────────────────────
     async def add_session(self, **fields: Any) -> None:
         self._scope.require_all_centres()

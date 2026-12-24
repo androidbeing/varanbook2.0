@@ -40,6 +40,7 @@ from app.services.profile_access import (
     can_view_file,
 )
 from app.services.s3 import S3Service
+from app.stores import UnitOfWork, get_uow
 
 router = APIRouter(prefix="/files", tags=["File Upload"])
 _s3 = S3Service()
@@ -109,6 +110,7 @@ async def register_media(
     object_key: str,
     purpose: str,
     db: Annotated[AsyncSession, Depends(get_db)],
+    uow: Annotated[UnitOfWork, Depends(get_uow)],
     current_user: Annotated[User, Depends(get_current_user)],
 ) -> None:
     """
@@ -125,7 +127,7 @@ async def register_media(
     if purpose not in ("profile_photo", "horoscope"):
         raise HTTPException(status_code=400, detail=f"Unknown purpose: {purpose}")
     await assert_can_register_file(
-        db, current_user, object_key, purpose, profile.tenant_id
+        uow, current_user, object_key, purpose, profile.tenant_id
     )
 
     if purpose == "profile_photo":
@@ -188,6 +190,7 @@ async def get_avatar_presigned_url(
 async def register_avatar(
     object_key: str,
     db: Annotated[AsyncSession, Depends(get_db)],
+    uow: Annotated[UnitOfWork, Depends(get_uow)],
     current_user: Annotated[User, Depends(get_current_user)],
 ) -> None:
     """
@@ -195,7 +198,7 @@ async def register_avatar(
     Replaces any previously stored avatar.
     """
     await assert_can_register_file(
-        db, current_user, object_key, "avatar", current_user.tenant_id
+        uow, current_user, object_key, "avatar", current_user.tenant_id
     )
     current_user.avatar_key = object_key
     await db.flush()
@@ -254,7 +257,7 @@ async def register_tenant_upi_qr(
 )
 async def get_presigned_view_url(
     key: str,
-    db: Annotated[AsyncSession, Depends(get_db)],
+    uow: Annotated[UnitOfWork, Depends(get_uow)],
     current_user: Annotated[User, Depends(get_current_user)],
 ) -> PresignedGetResponse:
     """
@@ -264,7 +267,7 @@ async def get_presigned_view_url(
     Members open their own files, their centre's branding, and photos or
     horoscopes another member shares with them. Staff open files in their centre.
     """
-    if not await can_view_file(db, current_user, key):
+    if not await can_view_file(uow, current_user, key):
         raise HTTPException(status_code=404, detail="File not found.")
     try:
         url = _s3.generate_presigned_get(key, expiry=900)

@@ -59,6 +59,12 @@ class Scope:
     def allows(self, centre_id: uuid.UUID | None) -> bool:
         return self.everything or centre_id == self.centre_id
 
+    def one_centre(self) -> uuid.UUID:
+        """Return the centre, for work that makes no sense across all of them."""
+        if self.centre_id is None:
+            raise OutsideScope("This needs Scope.centre().")
+        return self.centre_id
+
     def require(self, centre_id: uuid.UUID | None) -> None:
         """Refuse to write a record that belongs to another centre."""
         if not self.allows(centre_id):

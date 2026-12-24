@@ -25,11 +25,16 @@ only two unique text fields. Zoho does not document this; it refused a third on 
 | Table | Field | Holds | Unique |
 | --- | --- | --- | --- |
 | `users` | `phone_key` | Digits of the phone as a number, as `id` and `email` use the two unique text fields | Yes |
-| `profiles` | `browse_key` | Centre, status and gender, to save query conditions | No |
+| `profiles` | `browse_key` | Centre, status, gender and `account_state`, to save query conditions | No |
+| `profiles` | `account_state` | `open`, `closed` or `leaving`, copied from the account | No |
+| `profiles` | `member_name` | The name, copied from the account for searching | No |
 | `shortlists` | `pair_key` | Sender and recipient | Yes |
 | `tenant_plan_overrides` | `centre_plan_key` | Centre and plan | Yes |
 | `member_subscriptions` | `active_key` | Member and centre while active, blank otherwise | Yes |
 | `user_devices` | `token_key` | Hash of the push token, which is too long to be unique | Yes |
+
+The account store updates the two copies whenever the account changes. Closing an account hides its
+profile first. Deleting a record also deletes what belongs to it, following the models' foreign keys.
 
 `audit_logs` are deleted after the agreed period.
 
@@ -38,5 +43,6 @@ only two unique text fields. Zoho does not document this; it refused a third on 
 - A quote inside a searched value is written twice. A backslash is never sent.
 - Many rows may leave a unique field blank.
 - The first page starts at 0. Zoho's examples disagree.
+- A search can leave out up to 300 values, and find part of a long text with `*`.
 - Yes and no values may come back as text or as true and false. Both are understood.
 - A saved row returns its `ROWID` as a number, but a query returns it as text.

@@ -8,6 +8,8 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.stores.base import Scope
 from app.stores.postgres.accounts import PostgresAccountStore
 from app.stores.postgres.centres import PostgresCentreStore
+from app.stores.postgres.interests import PostgresInterestStore
+from app.stores.postgres.profiles import PostgresProfileStore
 
 
 class PostgresUnitOfWork:
@@ -21,6 +23,12 @@ class PostgresUnitOfWork:
 
     def accounts(self, scope: Scope) -> PostgresAccountStore:
         return PostgresAccountStore(self._session, scope)
+
+    def profiles(self, scope: Scope) -> PostgresProfileStore:
+        return PostgresProfileStore(self._session, scope)
+
+    def interests(self, scope: Scope) -> PostgresInterestStore:
+        return PostgresInterestStore(self._session, scope)
 
     @asynccontextmanager
     async def savepoint(self) -> AsyncGenerator[None, None]:

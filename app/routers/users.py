@@ -35,7 +35,6 @@ from fastapi import (
     status,
 )
 from jose import JWTError
-from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.auth.dependencies import get_current_user, require_admin
@@ -46,7 +45,7 @@ from app.auth.jwt import (
 )
 from app.config import get_settings
 from app.database import get_db
-from app.models.profile import Profile, ProfileStatus
+from app.models.profile import ProfileStatus
 from app.models.tenant import Tenant
 from app.models.user import User, UserRole
 from app.schemas.safety import (
@@ -490,7 +489,6 @@ async def onboard_admin(
 )
 async def onboard_member(
     payload: MemberOnboardRequest,
-    db: Annotated[AsyncSession, Depends(get_db)],
     uow: Annotated[UnitOfWork, Depends(get_uow)],
     current_user: Annotated[User, Depends(require_admin)],
 ) -> MemberOnboardResponse:
@@ -539,18 +537,12 @@ async def onboard_member(
 
     # Pre-create a profile with the gender and mobile set by the admin,
     # so the member sees them locked on first login.
-    profile = Profile(
-        user_id=user.id,
-        tenant_id=user.tenant_id,
+    await uow.profiles(Scope.centre(user.tenant_id)).create(
+        user,
         gender=payload.gender,
         mobile=user.phone,  # mirror User.phone → Profile.mobile
         status=ProfileStatus.ACTIVE,
     )
-    db.add(profile)
-    try:
-        await db.flush()
-    except Exception:
-        pass  # profile creation should not block the user record
 
     # Send invite email only when an email address is available.
     if user.email:
@@ -579,7 +571,6 @@ async def onboard_member(
     summary="Admin: bulk onboard members via CSV upload",
 )
 async def onboard_members_bulk(
-    db: Annotated[AsyncSession, Depends(get_db)],
     uow: Annotated[UnitOfWork, Depends(get_uow)],
     current_user: Annotated[User, Depends(require_admin)],
     file: UploadFile = File(
@@ -617,6 +608,7 @@ async def onboard_members_bulk(
     centre_id = current_user.tenant_id
     everyone = _accounts(uow)
     members = uow.accounts(Scope.centre(centre_id))
+    profiles = uow.profiles(Scope.centre(centre_id))
     rows: list[BulkOnboardRow] = []
     invites: list[tuple[str, str, str]] = []
     created = skipped = errors = 0
@@ -683,15 +675,9 @@ async def onboard_members_bulk(
                     is_active=True,
                 )
                 # Pre-create profile with gender and mobile locked from onboarding
-                profile = Profile(
-                    user_id=user.id,
-                    tenant_id=centre_id,
-                    gender=gender,
-                    mobile=phone,
-                    status=ProfileStatus.ACTIVE,
+                await profiles.create(
+                    user, gender=gender, mobile=phone, status=ProfileStatus.ACTIVE
                 )
-                db.add(profile)
-                await db.flush()
         except NotUnique:
             skipped += 1
             rows.append(
@@ -783,13 +769,12 @@ async def get_me(
 @users_router.patch("/me", response_model=UserRead, summary="Update current user")
 async def update_me(
     payload: UserUpdate,
-    db: Annotated[AsyncSession, Depends(get_db)],
     uow: Annotated[UnitOfWork, Depends(get_uow)],
     current_user: Annotated[User, Depends(get_current_user)],
 ) -> UserRead:
     if payload.avatar_key and payload.avatar_key != current_user.avatar_key:
         await assert_can_register_file(
-            db, current_user, payload.avatar_key, "avatar", current_user.tenant_id
+            uow, current_user, payload.avatar_key, "avatar", current_user.tenant_id
         )
     changes = payload.model_dump(exclude_none=True)
     # Lock phone if it was set during admin onboarding
@@ -823,6 +808,7 @@ async def register_my_device(
 async def delete_my_account(
     payload: AccountDeletionRequest,
     db: Annotated[AsyncSession, Depends(get_db)],
+    uow: Annotated[UnitOfWork, Depends(get_uow)],
     current_user: Annotated[User, Depends(get_current_user)],
 ) -> AccountDeletionResponse:
     """Hides and signs out the member at once; personal data is erased 30 days later."""
@@ -841,10 +827,10 @@ async def delete_my_account(
             phone = verify_phone_token(payload.phone_firebase_token, payload.phone)
         except ValueError as exc:
             raise HTTPException(status_code=422, detail=str(exc))
-        mobile = await db.scalar(
-            select(Profile.mobile).where(Profile.user_id == current_user.id)
+        profile = await uow.profiles(Scope.all_centres()).find_by_account(
+            current_user.id
         )
-        own_numbers = {current_user.phone, mobile} - {None}
+        own_numbers = {current_user.phone, profile and profile.mobile} - {None}
         if not own_numbers & set(_phone_variants(phone)):
             raise HTTPException(
                 status_code=400, detail="This is not your phone number."
