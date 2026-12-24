@@ -166,6 +166,10 @@ async def probe(client: CatalystClient) -> bool:
         late = await find(f"{mine} AND moment >= '2026-12-24 02:07:34'")
         later = await find(f"{mine} AND moment >= '2026-12-24 02:07:35'")
         report("Moments can be compared", (len(late), len(later)) == (1, 0))
+        early = await find(f"{mine} AND moment < '2026-12-24 02:07:34'")
+        earlier = await find(f"{mine} AND moment < '2026-12-24 02:07:35'")
+        # Rows with no moment must not count as early.
+        report("Only earlier moments are found", (len(early), len(earlier)) == (0, 1))
         both = f"ROWID IN ({', '.join(added[:2])})"
         latest = await find(both, " ORDER BY ROWID DESC LIMIT 0, 300")
         report("Newest first works", [r["ROWID"] for r in latest] == added[1::-1])

@@ -1,19 +1,19 @@
 """One centre can never read, change or delete another centre's records."""
 
-import uuid
 from datetime import UTC, datetime
+from decimal import Decimal
 
 import pytest
 
-from app.models.membership_plan import MembershipPlanTemplate, MemberSubscription
 from app.models.user import UserRole
 from app.stores import OutsideScope, Scope, UnitOfWork
 from tests.stores.builders import (
     add_account,
     add_centre,
     add_interest,
+    add_membership,
+    add_plan,
     add_profile,
-    add_row,
 )
 
 pytestmark = pytest.mark.asyncio
@@ -150,28 +150,32 @@ async def test_interests(uow: UnitOfWork):
             await attempt
 
 
-async def test_memberships(uow: UnitOfWork):
+async def test_plans_and_memberships(uow: UnitOfWork):
     mine, other = await add_centre(uow), await add_centre(uow)
-    theirs = await add_account(uow, other)
-    plan_id, now = uuid.uuid4(), datetime.now(UTC)
-    await add_row(
-        uow,
-        MembershipPlanTemplate,
-        id=plan_id,
-        name="Gold",
-        duration_months=3,
-        base_price_inr=999,
-    )
-    await add_row(
-        uow,
-        MemberSubscription,
-        user_id=theirs.id,
-        tenant_id=other.id,
-        plan_template_id=plan_id,
-        price_paid_inr=999,
-        starts_at=now,
-        expires_at=now,
-        status="active",
-    )
+    member, plan = await add_account(uow, other), await add_plan(uow)
+    now = datetime.now(UTC)
+    theirs = await add_membership(uow, member, plan, expires_at=now)
+    price = {"price": Decimal(1), "is_active": True}
+    await uow.plans(Scope.centre(other.id)).save_price(plan, **price)
     plans = uow.plans(Scope.centre(mine.id))
-    assert await plans.find_active_membership(theirs) is None
+
+    assert await plans.list_prices() == {}
+    assert await plans.find_active_membership(member) is None
+    assert await plans.get_membership(theirs.id) is None
+    for search in (None, member.full_name):
+        page = await plans.page_memberships(page=1, page_size=9, search=search)
+        assert page == ([], 0)
+    everywhere = uow.plans(Scope.all_centres())
+    for attempt in (
+        plans.update_membership(theirs, notes="Taken over"),
+        plans.create_membership(user_id=member.id, tenant_id=other.id),
+        plans.create_plan(name="Mine"),
+        plans.update_plan(plan, name="Mine"),
+        plans.end_overdue(now),
+        plans.mark_ending_soon(now, now),
+        everywhere.list_prices(),
+        everywhere.save_price(plan, **price),
+        everywhere.page_memberships(page=1, page_size=9),
+    ):
+        with pytest.raises(OutsideScope):
+            await attempt

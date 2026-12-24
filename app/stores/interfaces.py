@@ -11,9 +11,14 @@ import uuid
 from collections.abc import Collection
 from contextlib import AbstractAsyncContextManager
 from datetime import datetime
+from decimal import Decimal
 from typing import Any, Protocol
 
-from app.models.membership_plan import MemberSubscription
+from app.models.membership_plan import (
+    MembershipPlanTemplate,
+    MemberSubscription,
+    SubscriptionStatus,
+)
 from app.models.partner_preference import PartnerPreference
 from app.models.password_reset import PasswordResetToken
 from app.models.profile import Profile
@@ -295,10 +300,98 @@ class InterestStore(Protocol):
 
 
 class PlanStore(Protocol):
-    """Membership plans and who has joined them."""
+    """
+    Membership plans, their prices in each centre, and who has joined them.
 
+    The plans themselves belong to the platform, so every scope can read them and
+    changing them needs all centres. Memberships have their plan in
+    `plan_template`.
+    """
+
+    async def list_plans(
+        self, *, include_inactive: bool = False
+    ) -> list[MembershipPlanTemplate]:
+        """Return the plans in the order in which they are shown."""
+        ...
+
+    async def get_plan(self, plan_id: uuid.UUID) -> MembershipPlanTemplate | None:
+        """Return the plan, active or not."""
+        ...
+
+    async def find_plan_lasting(self, months: int) -> MembershipPlanTemplate | None:
+        """Return the plan of this length, active or not."""
+        ...
+
+    async def create_plan(self, **fields: Any) -> MembershipPlanTemplate:
+        """Raises NotUnique if the name is in use."""
+        ...
+
+    async def update_plan(
+        self, plan: MembershipPlanTemplate, **changes: Any
+    ) -> MembershipPlanTemplate:
+        """Raises NotUnique if the name is in use."""
+        ...
+
+    # ── A centre's own prices ─────────────────────────────────────────────────
+    async def list_prices(self) -> dict[uuid.UUID, Decimal]:
+        """Return one centre's own active prices by plan."""
+        ...
+
+    async def save_price(
+        self, plan: MembershipPlanTemplate, *, price: Decimal, is_active: bool
+    ) -> None:
+        """Set one centre's own price for a plan."""
+        ...
+
+    # ── Memberships ───────────────────────────────────────────────────────────
     async def find_active_membership(self, account: User) -> MemberSubscription | None:
-        """Return the only one, with its plan in `plan_template`."""
+        """A member has at most one in a centre."""
+        ...
+
+    async def get_membership(
+        self, membership_id: uuid.UUID
+    ) -> MemberSubscription | None: ...
+
+    async def page_memberships(
+        self,
+        *,
+        page: int,
+        page_size: int,
+        status: SubscriptionStatus | None = None,
+        account_id: uuid.UUID | None = None,
+        search: str | None = None,
+    ) -> tuple[list[MemberSubscription], int]:
+        """
+        Return one centre's memberships, newest first, and the total.
+
+        `search` is part of the member's name or email, in any letter case.
+        """
+        ...
+
+    async def create_membership(self, **fields: Any) -> MemberSubscription:
+        """Raises NotUnique if the member already has an active one."""
+        ...
+
+    async def update_membership(
+        self, membership: MemberSubscription, **changes: Any
+    ) -> MemberSubscription: ...
+
+    async def end_overdue(self, now: datetime) -> list[tuple[MemberSubscription, User]]:
+        """
+        End the active memberships whose time is over. Needs all centres.
+
+        Return those that this call ended, each with its member.
+        """
+        ...
+
+    async def mark_ending_soon(
+        self, now: datetime, until: datetime
+    ) -> list[tuple[MemberSubscription, User]]:
+        """
+        Mark active memberships that end in this time as warned. Needs all centres.
+
+        Return those that this call marked, each with its member.
+        """
         ...
 
 

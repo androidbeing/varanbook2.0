@@ -18,18 +18,12 @@ from decimal import Decimal
 from typing import Annotated
 
 from fastapi import APIRouter, Depends, HTTPException, Query, status
-from sqlalchemy import select
-from sqlalchemy.exc import IntegrityError
-from sqlalchemy.ext.asyncio import AsyncSession
-from sqlalchemy.orm import selectinload
 
 from app.auth.dependencies import get_current_user, require_admin, require_super_admin
-from app.database import get_db
 from app.models.membership_plan import (
     MembershipPlanTemplate,
     MemberSubscription,
     SubscriptionStatus,
-    TenantPlanOverride,
 )
 from app.models.tenant import Tenant
 from app.models.user import User, UserRole
@@ -44,6 +38,8 @@ from app.schemas.membership_plan import (
     TenantPlanRead,
 )
 from app.schemas.tenant import TenantPaymentInfoRead, TenantUpdate
+from app.stores import NotUnique, Scope, UnitOfWork, get_uow
+from app.stores.interfaces import CentreStore
 
 # ── Routers ───────────────────────────────────────────────────────────────────
 # SuperAdmin-scoped endpoints live on a separate prefix so they don't clash
@@ -104,6 +100,31 @@ def _add_months(dt: datetime, months: int) -> datetime:
     return dt.replace(year=year, month=month, day=day)
 
 
+def _plan_read(
+    plan: MembershipPlanTemplate, own_price: Decimal | None
+) -> TenantPlanRead:
+    """Show a plan with the centre's own price, if it has one."""
+    return TenantPlanRead(
+        id=plan.id,
+        name=plan.name,
+        tagline=plan.tagline,
+        duration_months=plan.duration_months,
+        base_price_inr=plan.base_price_inr,
+        effective_price_inr=plan.base_price_inr if own_price is None else own_price,
+        has_override=own_price is not None,
+        description=plan.description,
+        features=plan.features,
+        is_active=plan.is_active,
+        sort_order=plan.sort_order,
+    )
+
+
+def _name_in_use() -> HTTPException:
+    return HTTPException(
+        status_code=409, detail="A plan template with this name already exists."
+    )
+
+
 # ── SuperAdmin: Plan Template CRUD ────────────────────────────────────────────
 
 
@@ -113,15 +134,14 @@ def _add_months(dt: datetime, months: int) -> datetime:
     summary="List all platform plan templates (SuperAdmin)",
 )
 async def list_plan_templates(
-    db: Annotated[AsyncSession, Depends(get_db)],
+    uow: Annotated[UnitOfWork, Depends(get_uow)],
     _: Annotated[User, Depends(require_super_admin)],
     include_inactive: bool = Query(False),
 ) -> list[PlanTemplateRead]:
-    query = select(MembershipPlanTemplate).order_by(MembershipPlanTemplate.sort_order)
-    if not include_inactive:
-        query = query.where(MembershipPlanTemplate.is_active.is_(True))
-    result = await db.execute(query)
-    return [PlanTemplateRead.model_validate(t) for t in result.scalars().all()]
+    plans = await uow.plans(Scope.all_centres()).list_plans(
+        include_inactive=include_inactive
+    )
+    return [PlanTemplateRead.model_validate(plan) for plan in plans]
 
 
 @admin_router.post(
@@ -132,29 +152,22 @@ async def list_plan_templates(
 )
 async def create_plan_template(
     payload: PlanTemplateCreate,
-    db: Annotated[AsyncSession, Depends(get_db)],
+    uow: Annotated[UnitOfWork, Depends(get_uow)],
     _: Annotated[User, Depends(require_super_admin)],
 ) -> PlanTemplateRead:
     # Enforce unique duration to avoid accidental duplicates at the same tier
-    existing = await db.execute(
-        select(MembershipPlanTemplate).where(
-            MembershipPlanTemplate.duration_months == payload.duration_months
-        )
-    )
-    if existing.scalar_one_or_none():
+    plans = uow.plans(Scope.all_centres())
+    if await plans.find_plan_lasting(payload.duration_months):
         raise HTTPException(
             status_code=409,
             detail=f"A plan template with duration_months={payload.duration_months} already exists.",
         )
 
-    template = MembershipPlanTemplate(
-        **payload.model_dump(),
-        base_price_inr=float(payload.base_price_inr),
-    )
-    db.add(template)
-    await db.flush()
-    await db.refresh(template)
-    return PlanTemplateRead.model_validate(template)
+    try:
+        plan = await plans.create_plan(**payload.model_dump())
+    except NotUnique:
+        raise _name_in_use()
+    return PlanTemplateRead.model_validate(plan)
 
 
 @admin_router.patch(
@@ -165,21 +178,18 @@ async def create_plan_template(
 async def update_plan_template(
     template_id: uuid.UUID,
     payload: PlanTemplateUpdate,
-    db: Annotated[AsyncSession, Depends(get_db)],
+    uow: Annotated[UnitOfWork, Depends(get_uow)],
     _: Annotated[User, Depends(require_super_admin)],
 ) -> PlanTemplateRead:
-    template = await db.get(MembershipPlanTemplate, template_id)
-    if not template:
+    plans = uow.plans(Scope.all_centres())
+    plan = await plans.get_plan(template_id)
+    if not plan:
         raise HTTPException(status_code=404, detail="Plan template not found.")
-
-    for field, value in payload.model_dump(exclude_unset=True).items():
-        if field == "base_price_inr" and value is not None:
-            value = float(value)
-        setattr(template, field, value)
-
-    await db.flush()
-    await db.refresh(template)
-    return PlanTemplateRead.model_validate(template)
+    try:
+        plan = await plans.update_plan(plan, **payload.model_dump(exclude_unset=True))
+    except NotUnique:
+        raise _name_in_use()
+    return PlanTemplateRead.model_validate(plan)
 
 
 # ── Tenant-scoped: effective plans ────────────────────────────────────────────
@@ -191,7 +201,7 @@ async def update_plan_template(
     summary="List effective membership plans for this tenant",
 )
 async def list_effective_plans(
-    db: Annotated[AsyncSession, Depends(get_db)],
+    uow: Annotated[UnitOfWork, Depends(get_uow)],
     current_user: Annotated[User, Depends(get_current_user)],
 ) -> list[TenantPlanRead]:
     """
@@ -200,50 +210,11 @@ async def list_effective_plans(
 
     Available to any authenticated user so members can see plan options.
     """
-    templates_result = await db.execute(
-        select(MembershipPlanTemplate)
-        .where(MembershipPlanTemplate.is_active.is_(True))
-        .order_by(MembershipPlanTemplate.sort_order)
-    )
-    templates = templates_result.scalars().all()
-
-    # Load overrides for this tenant in one query
-    overrides: dict[uuid.UUID, TenantPlanOverride] = {}
+    own_prices: dict[uuid.UUID, Decimal] = {}
     if current_user.tenant_id:
-        ovr_result = await db.execute(
-            select(TenantPlanOverride).where(
-                TenantPlanOverride.tenant_id == current_user.tenant_id,
-                TenantPlanOverride.is_active.is_(True),
-            )
-        )
-        for ovr in ovr_result.scalars().all():
-            overrides[ovr.plan_template_id] = ovr
-
-    plans: list[TenantPlanRead] = []
-    for t in templates:
-        ovr = overrides.get(t.id)
-        has_override = ovr is not None and ovr.custom_price_inr is not None
-        effective_price = (
-            Decimal(str(ovr.custom_price_inr))
-            if has_override
-            else Decimal(str(t.base_price_inr))
-        )
-        plans.append(
-            TenantPlanRead(
-                id=t.id,
-                name=t.name,
-                tagline=t.tagline,
-                duration_months=t.duration_months,
-                base_price_inr=Decimal(str(t.base_price_inr)),
-                effective_price_inr=effective_price,
-                has_override=has_override,
-                description=t.description,
-                features=t.features,
-                is_active=t.is_active,
-                sort_order=t.sort_order,
-            )
-        )
-    return plans
+        own_prices = await uow.plans(Scope.centre(current_user.tenant_id)).list_prices()
+    plans = await uow.plans(Scope.all_centres()).list_plans()
+    return [_plan_read(plan, own_prices.get(plan.id)) for plan in plans]
 
 
 @router.put(
@@ -254,7 +225,7 @@ async def list_effective_plans(
 async def override_plan_price(
     template_id: uuid.UUID,
     payload: TenantPlanOverrideUpsert,
-    db: Annotated[AsyncSession, Depends(get_db)],
+    uow: Annotated[UnitOfWork, Depends(get_uow)],
     current_user: Annotated[User, Depends(require_admin)],
 ) -> TenantPlanRead:
     """
@@ -264,9 +235,12 @@ async def override_plan_price(
     SuperAdmin can call this on any tenant but is not typical; they manage base prices
     via PATCH /admin/plan-templates/{id} instead.
     """
+    if not current_user.tenant_id:
+        raise HTTPException(status_code=400, detail="No tenant context.")
+    scope = Scope.centre(current_user.tenant_id)
     # Verify permission — SuperAdmins bypass this check
     if current_user.role != UserRole.SUPER_ADMIN:
-        tenant = await db.get(Tenant, current_user.tenant_id)
+        tenant = await uow.centres(scope).get(current_user.tenant_id)
         if not tenant or not tenant.can_override_plan_prices:
             raise HTTPException(
                 status_code=403,
@@ -276,53 +250,40 @@ async def override_plan_price(
                 ),
             )
 
-    template = await db.get(MembershipPlanTemplate, template_id)
-    if not template or not template.is_active:
+    plans = uow.plans(scope)
+    plan = await plans.get_plan(template_id)
+    if not plan or not plan.is_active:
         raise HTTPException(status_code=404, detail="Plan template not found.")
 
-    # Upsert the override
-    ovr_result = await db.execute(
-        select(TenantPlanOverride).where(
-            TenantPlanOverride.tenant_id == current_user.tenant_id,
-            TenantPlanOverride.plan_template_id == template_id,
-        )
+    await plans.save_price(
+        plan, price=payload.custom_price_inr, is_active=payload.is_active
     )
-    ovr = ovr_result.scalar_one_or_none()
-    if ovr:
-        ovr.custom_price_inr = float(payload.custom_price_inr)
-        ovr.is_active = payload.is_active
-    else:
-        ovr = TenantPlanOverride(
-            tenant_id=current_user.tenant_id,
-            plan_template_id=template_id,
-            custom_price_inr=float(payload.custom_price_inr),
-            is_active=payload.is_active,
-        )
-        db.add(ovr)
-
-    await db.flush()
-
-    effective_price = (
-        Decimal(str(ovr.custom_price_inr))
-        if ovr.custom_price_inr is not None
-        else Decimal(str(template.base_price_inr))
-    )
-    return TenantPlanRead(
-        id=template.id,
-        name=template.name,
-        tagline=template.tagline,
-        duration_months=template.duration_months,
-        base_price_inr=Decimal(str(template.base_price_inr)),
-        effective_price_inr=effective_price,
-        has_override=ovr.custom_price_inr is not None,
-        description=template.description,
-        features=template.features,
-        is_active=template.is_active,
-        sort_order=template.sort_order,
-    )
+    return _plan_read(plan, payload.custom_price_inr)
 
 
 # ── Tenant Payment Info ──────────────────────────────────────────────────────
+
+
+async def _own_centre(
+    current_user: User, uow: UnitOfWork
+) -> tuple[CentreStore, Tenant]:
+    if not current_user.tenant_id:
+        raise HTTPException(status_code=400, detail="No tenant context.")
+    centres = uow.centres(Scope.centre(current_user.tenant_id))
+    tenant = await centres.get(current_user.tenant_id)
+    if not tenant:
+        raise HTTPException(status_code=404, detail="Tenant not found.")
+    return centres, tenant
+
+
+def _payment_info(tenant: Tenant) -> TenantPaymentInfoRead:
+    return TenantPaymentInfoRead(
+        upi_id=tenant.upi_id,
+        upi_name=tenant.upi_name,
+        upi_qr_key=tenant.upi_qr_key,
+        payment_whatsapp=tenant.payment_whatsapp,
+        tenant_name=tenant.name,
+    )
 
 
 @router.get(
@@ -331,27 +292,15 @@ async def override_plan_price(
     summary="Get the tenant's payment information (UPI details, WhatsApp)",
 )
 async def get_tenant_payment_info(
-    db: Annotated[AsyncSession, Depends(get_db)],
+    uow: Annotated[UnitOfWork, Depends(get_uow)],
     current_user: Annotated[User, Depends(get_current_user)],
 ) -> TenantPaymentInfoRead:
     """
     Returns the tenant's payment details (UPI name, UPI ID, QR key, WhatsApp).
     Available to any authenticated user so members can view payment info.
     """
-    if not current_user.tenant_id:
-        raise HTTPException(status_code=400, detail="No tenant context.")
-
-    tenant = await db.get(Tenant, current_user.tenant_id)
-    if not tenant:
-        raise HTTPException(status_code=404, detail="Tenant not found.")
-
-    return TenantPaymentInfoRead(
-        upi_id=tenant.upi_id,
-        upi_name=tenant.upi_name,
-        upi_qr_key=tenant.upi_qr_key,
-        payment_whatsapp=tenant.payment_whatsapp,
-        tenant_name=tenant.name,
-    )
+    _, tenant = await _own_centre(current_user, uow)
+    return _payment_info(tenant)
 
 
 @router.put(
@@ -361,36 +310,18 @@ async def get_tenant_payment_info(
 )
 async def update_tenant_payment_info(
     payload: TenantUpdate,
-    db: Annotated[AsyncSession, Depends(get_db)],
+    uow: Annotated[UnitOfWork, Depends(get_uow)],
     current_user: Annotated[User, Depends(require_admin)],
 ) -> TenantPaymentInfoRead:
     """
     Allows an admin to update their tenant's payment information.
     Only updates payment-related fields: upi_id, upi_name, payment_whatsapp.
     """
-    if not current_user.tenant_id:
-        raise HTTPException(status_code=400, detail="No tenant context.")
-
-    tenant = await db.get(Tenant, current_user.tenant_id)
-    if not tenant:
-        raise HTTPException(status_code=404, detail="Tenant not found.")
-
-    # Only apply payment-related fields from the payload
-    payment_fields = {"upi_id", "upi_name", "payment_whatsapp"}
-    for field, value in payload.model_dump(exclude_unset=True).items():
-        if field in payment_fields:
-            setattr(tenant, field, value)
-
-    await db.flush()
-    await db.refresh(tenant)
-
-    return TenantPaymentInfoRead(
-        upi_id=tenant.upi_id,
-        upi_name=tenant.upi_name,
-        upi_qr_key=tenant.upi_qr_key,
-        payment_whatsapp=tenant.payment_whatsapp,
-        tenant_name=tenant.name,
+    centres, tenant = await _own_centre(current_user, uow)
+    changes = payload.model_dump(
+        exclude_unset=True, include={"upi_id", "upi_name", "payment_whatsapp"}
     )
+    return _payment_info(await centres.update(tenant, **changes))
 
 
 # ── Subscriptions ─────────────────────────────────────────────────────────────
@@ -402,22 +333,14 @@ async def update_tenant_payment_info(
     summary="Get the current user's active subscription",
 )
 async def get_my_subscription(
-    db: Annotated[AsyncSession, Depends(get_db)],
+    uow: Annotated[UnitOfWork, Depends(get_uow)],
     current_user: Annotated[User, Depends(get_current_user)],
 ) -> SubscriptionRead | None:
     """Returns the most recent active subscription for the authenticated member."""
-    result = await db.execute(
-        select(MemberSubscription)
-        .where(
-            MemberSubscription.user_id == current_user.id,
-            MemberSubscription.tenant_id == current_user.tenant_id,
-            MemberSubscription.status == SubscriptionStatus.ACTIVE,
-        )
-        .options(selectinload(MemberSubscription.plan_template))
-        .order_by(MemberSubscription.created_at.desc())
-        .limit(1)
-    )
-    sub = result.scalar_one_or_none()
+    if not current_user.tenant_id:
+        return None
+    plans = uow.plans(Scope.centre(current_user.tenant_id))
+    sub = await plans.find_active_membership(current_user)
     if sub is None:
         return None
     # Lazy expiry: if the hourly background sweep hasn't run yet but the
@@ -428,8 +351,7 @@ async def get_my_subscription(
         sub.expires_at if sub.expires_at.tzinfo else sub.expires_at.replace(tzinfo=UTC)
     )
     if expires < now:
-        sub.status = SubscriptionStatus.EXPIRED
-        await db.commit()
+        await plans.update_membership(sub, status=SubscriptionStatus.EXPIRED)
         return None
     return _subscription_read(sub)
 
@@ -440,7 +362,7 @@ async def get_my_subscription(
     summary="List subscriptions in this tenant (ADMIN)",
 )
 async def list_subscriptions(
-    db: Annotated[AsyncSession, Depends(get_db)],
+    uow: Annotated[UnitOfWork, Depends(get_uow)],
     current_user: Annotated[User, Depends(require_admin)],
     status_filter: str | None = Query(None, alias="status"),
     user_id: uuid.UUID | None = Query(None),
@@ -448,44 +370,25 @@ async def list_subscriptions(
     page: int = Query(1, ge=1),
     size: int = Query(20, ge=1, le=100),
 ) -> dict:
-    from sqlalchemy import func, or_
-
-    query = (
-        select(MemberSubscription)
-        .join(User, User.id == MemberSubscription.user_id)
-        .where(MemberSubscription.tenant_id == current_user.tenant_id)
-        .options(selectinload(MemberSubscription.plan_template))
-    )
-    if status_filter:
-        try:
-            query = query.where(
-                MemberSubscription.status == SubscriptionStatus(status_filter)
-            )
-        except ValueError:
-            raise HTTPException(
-                status_code=422,
-                detail=f"Invalid status value. Use one of: {[s.value for s in SubscriptionStatus]}",
-            )
-    if user_id:
-        query = query.where(MemberSubscription.user_id == user_id)
-    if search:
-        term = f"%{search.strip()}%"
-        query = query.where(
-            or_(
-                User.full_name.ilike(term),
-                User.email.ilike(term),
-            )
+    try:
+        wanted = SubscriptionStatus(status_filter) if status_filter else None
+    except ValueError:
+        raise HTTPException(
+            status_code=422,
+            detail=f"Invalid status value. Use one of: {[s.value for s in SubscriptionStatus]}",
         )
-
-    total_result = await db.execute(select(func.count()).select_from(query.subquery()))
-    total = total_result.scalar_one()
-
-    items_result = await db.execute(
-        query.order_by(MemberSubscription.created_at.desc())
-        .offset((page - 1) * size)
-        .limit(size)
-    )
-    items = [_subscription_read(s) for s in items_result.scalars().all()]
+    found, total = [], 0
+    if current_user.tenant_id:
+        found, total = await uow.plans(
+            Scope.centre(current_user.tenant_id)
+        ).page_memberships(
+            page=page,
+            page_size=size,
+            status=wanted,
+            account_id=user_id,
+            search=(search or "").strip() or None,
+        )
+    items = [_subscription_read(sub) for sub in found]
     pages = max(1, -(-total // size))
     return {"items": items, "total": total, "page": page, "size": size, "pages": pages}
 
@@ -508,7 +411,7 @@ def _already_subscribed() -> HTTPException:
 )
 async def create_subscription(
     payload: SubscriptionCreate,
-    db: Annotated[AsyncSession, Depends(get_db)],
+    uow: Annotated[UnitOfWork, Depends(get_uow)],
     current_user: Annotated[User, Depends(require_admin)],
 ) -> SubscriptionRead:
     """
@@ -516,79 +419,39 @@ async def create_subscription(
     starts_at + plan.duration_months. Captures the effective price as a
     billing-history snapshot.
     """
-    # Verify the target user belongs to this tenant
-    from sqlalchemy import select as _select
-
-    from app.models.user import User as _User
-
-    user_result = await db.execute(
-        _select(_User).where(
-            _User.id == payload.user_id,
-            _User.tenant_id == current_user.tenant_id,
-        )
-    )
-    target_user = user_result.scalar_one_or_none()
+    target_user = None
+    if current_user.tenant_id:
+        scope = Scope.centre(current_user.tenant_id)
+        target_user = await uow.accounts(scope).get(payload.user_id)
     if not target_user:
         raise HTTPException(status_code=404, detail="Member not found in this tenant.")
 
-    # Block duplicate active subscriptions for the same member in this tenant
-    existing_result = await db.execute(
-        select(MemberSubscription).where(
-            MemberSubscription.user_id == payload.user_id,
-            MemberSubscription.tenant_id == current_user.tenant_id,
-            MemberSubscription.status == SubscriptionStatus.ACTIVE,
-        )
-    )
-    if existing_result.scalar_one_or_none():
+    plans = uow.plans(scope)
+    if await plans.find_active_membership(target_user):
         raise _already_subscribed()
 
-    template = await db.get(MembershipPlanTemplate, payload.plan_template_id)
-    if not template or not template.is_active:
+    plan = await plans.get_plan(payload.plan_template_id)
+    if not plan or not plan.is_active:
         raise HTTPException(status_code=404, detail="Plan template not found.")
 
-    # Resolve effective price (tenant override if present)
-    ovr_result = await db.execute(
-        select(TenantPlanOverride).where(
-            TenantPlanOverride.tenant_id == current_user.tenant_id,
-            TenantPlanOverride.plan_template_id == template.id,
-            TenantPlanOverride.is_active.is_(True),
-        )
-    )
-    ovr = ovr_result.scalar_one_or_none()
-    effective_price = (
-        ovr.custom_price_inr
-        if (ovr and ovr.custom_price_inr is not None)
-        else template.base_price_inr
-    )
-
+    own_price = (await plans.list_prices()).get(plan.id)
     starts_at = payload.starts_at or datetime.now(UTC)
-    expires_at = _add_months(starts_at, template.duration_months)
-
-    sub = MemberSubscription(
-        user_id=payload.user_id,
-        tenant_id=current_user.tenant_id,
-        plan_template_id=template.id,
-        price_paid_inr=float(effective_price),
-        starts_at=starts_at,
-        expires_at=expires_at,
-        status=SubscriptionStatus.ACTIVE,
-        notes=payload.notes,
-        created_by_id=current_user.id,
-    )
-    db.add(sub)
     try:
-        await db.flush()
-    except IntegrityError as exc:
+        sub = await plans.create_membership(
+            user_id=target_user.id,
+            tenant_id=current_user.tenant_id,
+            plan_template_id=plan.id,
+            price_paid_inr=plan.base_price_inr if own_price is None else own_price,
+            starts_at=starts_at,
+            expires_at=_add_months(starts_at, plan.duration_months),
+            status=SubscriptionStatus.ACTIVE,
+            notes=payload.notes,
+            created_by_id=current_user.id,
+        )
+    except NotUnique:
         # Another staff member assigned a plan between the check above and now.
-        await db.rollback()
-        raise _already_subscribed() from exc
-
-    result = await db.execute(
-        select(MemberSubscription)
-        .where(MemberSubscription.id == sub.id)
-        .options(selectinload(MemberSubscription.plan_template))
-    )
-    return _subscription_read(result.scalar_one())
+        raise _already_subscribed()
+    return _subscription_read(sub)
 
 
 @router.patch(
@@ -599,26 +462,19 @@ async def create_subscription(
 async def update_subscription(
     subscription_id: uuid.UUID,
     payload: SubscriptionUpdate,
-    db: Annotated[AsyncSession, Depends(get_db)],
+    uow: Annotated[UnitOfWork, Depends(get_uow)],
     current_user: Annotated[User, Depends(require_admin)],
 ) -> SubscriptionRead:
-    result = await db.execute(
-        select(MemberSubscription)
-        .where(
-            MemberSubscription.id == subscription_id,
-            MemberSubscription.tenant_id == current_user.tenant_id,
-        )
-        .options(selectinload(MemberSubscription.plan_template))
-    )
-    sub = result.scalar_one_or_none()
+    sub = None
+    if current_user.tenant_id:
+        plans = uow.plans(Scope.centre(current_user.tenant_id))
+        sub = await plans.get_membership(subscription_id)
     if not sub:
         raise HTTPException(status_code=404, detail="Subscription not found.")
 
+    changes: dict = {}
     if payload.status is not None:
-        sub.status = SubscriptionStatus(payload.status)
+        changes["status"] = SubscriptionStatus(payload.status)
     if payload.notes is not None:
-        sub.notes = payload.notes
-
-    await db.flush()
-    await db.refresh(sub)
-    return _subscription_read(sub)
+        changes["notes"] = payload.notes
+    return _subscription_read(await plans.update_membership(sub, **changes))
