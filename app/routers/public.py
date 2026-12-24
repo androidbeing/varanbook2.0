@@ -10,7 +10,7 @@ Endpoints:
 """
 
 import logging
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from typing import Annotated
 
 import bcrypt as _bcrypt
@@ -124,12 +124,12 @@ async def self_register(
             try:
                 from app.services.firebase import verify_phone_token
                 verify_phone_token(payload.phone_firebase_token, payload.phone)
-                phone_verified_at = datetime.now(tz=timezone.utc)
+                phone_verified_at = datetime.now(tz=UTC)
             except ValueError as exc:
                 raise HTTPException(status_code=422, detail=str(exc))
         elif settings.APP_ENV != "production":
             # Dev/staging: mark phone verified when OTP is disabled
-            phone_verified_at = datetime.now(tz=timezone.utc)
+            phone_verified_at = datetime.now(tz=UTC)
 
     # Create the member user
     user = User(

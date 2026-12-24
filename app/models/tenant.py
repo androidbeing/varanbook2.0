@@ -6,9 +6,9 @@ It owns its own set of users and profiles isolated via RLS.
 """
 
 import uuid
-from datetime import datetime, timezone
+from datetime import datetime
 
-from sqlalchemy import Boolean, DateTime, String, Text, func
+from sqlalchemy import Boolean, DateTime, String, Text, false, func
 from sqlalchemy.dialects.postgresql import ARRAY, UUID
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
@@ -78,7 +78,7 @@ class Tenant(Base):
     )
     # When True, members only see profiles matching their own caste
     caste_locked: Mapped[bool] = mapped_column(
-        Boolean, default=False, nullable=False,
+        Boolean, default=False, server_default=false(), nullable=False,
         comment="When enabled, members only see profiles of their own caste",
     )
 
@@ -99,7 +99,7 @@ class Tenant(Base):
 
     # ── Self-registration ─────────────────────────────────────────────────────
     self_registration_enabled: Mapped[bool] = mapped_column(
-        Boolean, default=False, nullable=False,
+        Boolean, default=False, server_default=false(), nullable=False,
         comment="When True, members can self-register via /join/<slug>",
     )
 

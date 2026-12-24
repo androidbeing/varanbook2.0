@@ -16,6 +16,7 @@ from sqlalchemy import (
     DateTime,
     Enum,
     ForeignKey,
+    Index,
     String,
     func,
     text,
@@ -44,6 +45,16 @@ class User(Base):
     """
 
     __tablename__ = "users"
+    __table_args__ = (
+        # Many users may have no phone, but no two may share one.
+        Index(
+            "uq_users_phone",
+            "phone",
+            unique=True,
+            postgresql_where=text("phone IS NOT NULL"),
+            sqlite_where=text("phone IS NOT NULL"),
+        ),
+    )
 
     # ── PK ───────────────────────────────────────────────────────────────────
     id: Mapped[uuid.UUID] = mapped_column(
@@ -80,7 +91,8 @@ class User(Base):
         DateTime(timezone=True), nullable=True
     )
     phone_verified_at: Mapped[datetime | None] = mapped_column(
-        DateTime(timezone=True), nullable=True
+        DateTime(timezone=True), nullable=True,
+        comment="Timestamp when the user's phone was verified via OTP",
     )
 
     # ── Device / push ─────────────────────────────────────────────────────────

@@ -16,7 +16,7 @@ from httpx import AsyncClient
 # ── Login ──────────────────────────────────────────────────────────────────────
 @pytest.mark.asyncio
 async def test_login_success(client: AsyncClient, make_auth_user):
-    user = await make_auth_user(email="auth@test.com", password="Test@1234")
+    await make_auth_user(email="auth@test.com", password="Test@1234")
     resp = await client.post(
         "/auth/login",
         json={"email": "auth@test.com", "password": "Test@1234"},

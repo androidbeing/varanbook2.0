@@ -73,7 +73,7 @@ async def test_member_registration_weak_password(client: AsyncClient, db: AsyncS
 async def test_member_registration_duplicate_email(client: AsyncClient, db: AsyncSession):
     """Registering the same email twice must return 409."""
     tenant = await make_tenant(db, slug="dup-email-tenant")
-    existing = await make_user(db, tenant=tenant, email="dup@example.com")
+    await make_user(db, tenant=tenant, email="dup@example.com")
 
     response = await client.post(
         "/users/",
@@ -92,7 +92,7 @@ async def test_member_registration_duplicate_email(client: AsyncClient, db: Asyn
 async def test_login_success(client: AsyncClient, db: AsyncSession):
     """Correct credentials must return access + refresh tokens."""
     tenant = await make_tenant(db, slug="login-tenant")
-    user = await make_user(db, tenant=tenant, email="login@example.com")
+    await make_user(db, tenant=tenant, email="login@example.com")
 
     response = await client.post(
         "/auth/login",
@@ -109,7 +109,7 @@ async def test_login_success(client: AsyncClient, db: AsyncSession):
 async def test_login_wrong_password(client: AsyncClient, db: AsyncSession):
     """Wrong password must return 401."""
     tenant = await make_tenant(db, slug="badpwd-tenant")
-    user = await make_user(db, tenant=tenant, email="badpwd@example.com")
+    await make_user(db, tenant=tenant, email="badpwd@example.com")
 
     response = await client.post(
         "/auth/login",

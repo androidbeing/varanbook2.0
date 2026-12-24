@@ -45,6 +45,12 @@ smtp_username = ""
 smtp_password = ""
 smtp_from     = "noreply@varanbook.in"
 
+# ---- Phone sign-in (required in production) ---------------------------------
+# Firebase Console -> Project settings -> Service accounts -> Generate new key.
+# Keep the key file outside the repository.
+firebase_otp_enabled          = true
+firebase_service_account_file = "C:/keys/varanbook-firebase.json"
+
 # ---- VPC (only set if your RDS is NOT publicly accessible) ------------------
 vpc_id                    = ""
 private_subnet_ids        = []

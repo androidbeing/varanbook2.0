@@ -12,12 +12,11 @@ handlers can access it without hitting the DB again.
 """
 
 import uuid
-from typing import Callable
+from collections.abc import Callable
 
 import structlog
 from fastapi import Request, Response
 from sqlalchemy import select
-from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 from starlette.middleware.base import BaseHTTPMiddleware
 from starlette.types import ASGIApp
 
@@ -99,7 +98,7 @@ class TenantMiddleware(BaseHTTPMiddleware):
         async with AsyncSessionLocal() as session:
             result = await session.execute(
                 select(Tenant).where(
-                    Tenant.id == tenant_id, Tenant.is_active == True  # noqa: E712
+                    Tenant.id == tenant_id, Tenant.is_active == True
                 )
             )
             return result.scalar_one_or_none()
@@ -108,7 +107,7 @@ class TenantMiddleware(BaseHTTPMiddleware):
         async with AsyncSessionLocal() as session:
             result = await session.execute(
                 select(Tenant).where(
-                    Tenant.slug == slug, Tenant.is_active == True  # noqa: E712
+                    Tenant.slug == slug, Tenant.is_active == True
                 )
             )
             return result.scalar_one_or_none()

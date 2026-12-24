@@ -16,7 +16,6 @@ import uuid
 from typing import Any
 
 import structlog
-from sqlalchemy import text
 from starlette.middleware.base import BaseHTTPMiddleware
 from starlette.requests import Request
 from starlette.responses import Response
@@ -52,7 +51,7 @@ class AuditMiddleware(BaseHTTPMiddleware):
         # Best-effort – never fail the real response
         try:
             await self._write_audit(request, response.status_code, duration_ms)
-        except Exception as exc:  # noqa: BLE001
+        except Exception as exc:
             logger.warning("audit_write_failed", error=str(exc))
 
         return response

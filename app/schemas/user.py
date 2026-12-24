@@ -176,7 +176,7 @@ class LoginRequest(BaseModel):
     password: str
 
     @model_validator(mode="after")
-    def requires_email_or_phone(self) -> "LoginRequest":
+    def requires_email_or_phone(self) -> LoginRequest:
         if not self.email and not self.phone:
             raise ValueError("Provide either email or phone to log in.")
         return self
@@ -236,7 +236,7 @@ class MemberOnboardRequest(BaseModel):
     gender: Gender  # required — set by admin at onboarding and locked for member editing
 
     @model_validator(mode="after")
-    def at_least_one_contact(self) -> "MemberOnboardRequest":
+    def at_least_one_contact(self) -> MemberOnboardRequest:
         if not self.email and not self.phone:
             raise ValueError("Provide at least one of email or phone.")
         return self

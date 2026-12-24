@@ -159,3 +159,18 @@ variable "domain_name" {
   type        = string
   default     = ""
 }
+
+################################################################################
+# Phone sign-in (read by scripts/deploy.ps1)
+################################################################################
+variable "firebase_otp_enabled" {
+  description = "Verify phone codes with Firebase; required in production"
+  type        = bool
+  default     = false
+}
+
+variable "firebase_service_account_file" {
+  description = "Path to the Firebase service account key, kept outside the repository"
+  type        = string
+  default     = ""
+}

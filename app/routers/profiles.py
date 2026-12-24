@@ -19,7 +19,12 @@ from app.models.profile import Profile, ProfileStatus
 from app.models.shortlist import ShortlistStatus
 from app.models.tenant import Tenant
 from app.models.user import User, UserRole
-from app.schemas.profile import ProfileCreate, ProfileRead, ProfileStatusUpdate, ProfileUpdate
+from app.schemas.profile import (
+    ProfileCreate,
+    ProfileRead,
+    ProfileStatusUpdate,
+    ProfileUpdate,
+)
 from app.services.profile_access import (
     assert_can_edit,
     assert_reachable,
@@ -28,7 +33,6 @@ from app.services.profile_access import (
     reachable_by,
     read_for_viewer,
 )
-
 
 router = APIRouter(prefix="/profiles", tags=["Matrimonial Profiles"])
 

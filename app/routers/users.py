@@ -20,11 +20,20 @@ import hashlib
 import io
 import secrets
 import uuid
-from datetime import datetime, timedelta, timezone
+from datetime import UTC, datetime, timedelta
 from typing import Annotated
 
 import bcrypt as _bcrypt
-from fastapi import APIRouter, Depends, File, HTTPException, Query, Request, UploadFile, status
+from fastapi import (
+    APIRouter,
+    Depends,
+    File,
+    HTTPException,
+    Query,
+    Request,
+    UploadFile,
+    status,
+)
 from jose import JWTError
 from sqlalchemy import func, select, update
 from sqlalchemy.exc import IntegrityError
@@ -38,13 +47,18 @@ from app.auth.jwt import (
 )
 from app.config import get_settings
 from app.database import get_db
+from app.models.password_reset import PasswordResetToken
 from app.models.profile import Profile, ProfileStatus
+from app.models.refresh_token import RefreshToken
 from app.models.tenant import Tenant
 from app.models.user import User, UserRole
-from app.models.refresh_token import RefreshToken
-from app.models.password_reset import PasswordResetToken
+from app.schemas.safety import (
+    AccountDeletionRequest,
+    AccountDeletionResponse,
+    DeviceRead,
+    DeviceRegister,
+)
 from app.schemas.user import (
-    AdminCreate,
     AdminOnboardRequest,
     AdminOnboardResponse,
     BulkOnboardResponse,
@@ -65,12 +79,6 @@ from app.schemas.user import (
     UserList,
     UserRead,
     UserUpdate,
-)
-from app.schemas.safety import (
-    AccountDeletionRequest,
-    AccountDeletionResponse,
-    DeviceRead,
-    DeviceRegister,
 )
 from app.services.account_deletion import request_deletion
 from app.services.devices import forget_device, register_device
@@ -104,7 +112,7 @@ def _phone_variants(phone: str) -> list[str]:
 
 
 def _as_utc(value: datetime) -> datetime:
-    return value if value.tzinfo else value.replace(tzinfo=timezone.utc)
+    return value if value.tzinfo else value.replace(tzinfo=UTC)
 
 
 async def _issue_tokens(user: User, request: Request, db: AsyncSession) -> TokenResponse:
@@ -115,7 +123,7 @@ async def _issue_tokens(user: User, request: Request, db: AsyncSession) -> Token
             user_id=user.id,
             token_hash=_sha256(raw_refresh),
             device_info=request.headers.get("user-agent", "")[:512],
-            expires_at=datetime.now(tz=timezone.utc)
+            expires_at=datetime.now(tz=UTC)
             + timedelta(days=settings.REFRESH_TOKEN_EXPIRE_DAYS),
         )
     )
@@ -177,7 +185,7 @@ async def login(
     if not user.is_active:
         raise HTTPException(status_code=403, detail="Account is deactivated.")
 
-    user.last_login_at = datetime.now(tz=timezone.utc)
+    user.last_login_at = datetime.now(tz=UTC)
 
     return await _issue_tokens(user, request, db)
 
@@ -210,8 +218,8 @@ async def login_otp(
 
     user = await _active_user_by_phone(verified_phone, db)
 
-    user.last_login_at = datetime.now(tz=timezone.utc)
-    user.phone_verified_at = datetime.now(tz=timezone.utc)
+    user.last_login_at = datetime.now(tz=UTC)
+    user.phone_verified_at = datetime.now(tz=UTC)
 
     return await _issue_tokens(user, request, db)
 
@@ -243,7 +251,7 @@ async def refresh_token(
     stored = result.scalar_one_or_none()
     if not stored:
         raise HTTPException(status_code=401, detail="Refresh token not recognised or revoked.")
-    if _as_utc(stored.expires_at) < datetime.now(tz=timezone.utc):
+    if _as_utc(stored.expires_at) < datetime.now(tz=UTC):
         raise HTTPException(status_code=401, detail="Refresh token has expired.")
 
     user = await db.get(User, uuid.UUID(token_payload.sub))
@@ -252,7 +260,7 @@ async def refresh_token(
 
     # Revoke old token and issue new pair
     stored.is_revoked = True
-    stored.last_used_at = datetime.now(tz=timezone.utc)
+    stored.last_used_at = datetime.now(tz=UTC)
 
     return await _issue_tokens(user, request, db)
 
@@ -287,7 +295,7 @@ async def forgot_password(
     user = result.scalar_one_or_none()
     if user:
         raw_token = secrets.token_urlsafe(32)
-        expires_at = datetime.now(tz=timezone.utc) + timedelta(hours=1)
+        expires_at = datetime.now(tz=UTC) + timedelta(hours=1)
         db.add(
             PasswordResetToken(
                 user_id=user.id,
@@ -337,7 +345,7 @@ async def forgot_password_phone(
 
     # Step 3 — generate reset token (same flow as email-based reset)
     raw_token = secrets.token_urlsafe(32)
-    expires_at = datetime.now(tz=timezone.utc) + timedelta(hours=1)
+    expires_at = datetime.now(tz=UTC) + timedelta(hours=1)
     db.add(
         PasswordResetToken(
             user_id=user.id,
@@ -347,7 +355,7 @@ async def forgot_password_phone(
     )
 
     # Also mark phone as verified since they just proved ownership
-    user.phone_verified_at = datetime.now(tz=timezone.utc)
+    user.phone_verified_at = datetime.now(tz=UTC)
 
     await db.flush()
 
@@ -367,7 +375,7 @@ async def reset_password(
         )
     )
     record = result.scalar_one_or_none()
-    if not record or _as_utc(record.expires_at) < datetime.now(tz=timezone.utc):
+    if not record or _as_utc(record.expires_at) < datetime.now(tz=UTC):
         raise HTTPException(status_code=400, detail="Invalid or expired reset token.")
 
     user = await db.get(User, record.user_id)
@@ -376,7 +384,7 @@ async def reset_password(
 
     user.hashed_password = hash_password(body.new_password)
     record.is_used = True
-    record.used_at = datetime.now(tz=timezone.utc)
+    record.used_at = datetime.now(tz=UTC)
     # Whoever knew the old password must not stay signed in.
     await db.execute(
         update(RefreshToken).where(RefreshToken.user_id == user.id).values(is_revoked=True)

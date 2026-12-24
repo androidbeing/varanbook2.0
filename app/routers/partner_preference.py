@@ -18,7 +18,10 @@ from app.database import get_db
 from app.models.partner_preference import PartnerPreference
 from app.models.profile import Profile
 from app.models.user import User, UserRole
-from app.schemas.partner_preference import PartnerPreferenceRead, PartnerPreferenceUpsert
+from app.schemas.partner_preference import (
+    PartnerPreferenceRead,
+    PartnerPreferenceUpsert,
+)
 from app.services.profile_access import assert_reachable
 
 router = APIRouter(tags=["Partner Preferences"])

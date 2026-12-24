@@ -11,7 +11,6 @@ Tests cover:
 """
 
 import uuid
-from datetime import date
 
 import pytest
 from httpx import AsyncClient
@@ -19,8 +18,8 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.auth.jwt import create_access_token
 from app.models.profile import Profile, ProfileStatus
-from app.models.user import User, UserRole
 from app.models.tenant import Tenant
+from app.models.user import User, UserRole
 from tests.conftest import make_tenant, make_user
 
 

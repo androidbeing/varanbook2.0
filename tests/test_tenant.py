@@ -9,7 +9,6 @@ Tests cover:
   - Role-based access control (RBAC)
 """
 
-import uuid
 
 import pytest
 from httpx import AsyncClient

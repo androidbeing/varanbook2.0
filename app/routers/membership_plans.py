@@ -13,12 +13,13 @@ Catchy plan names (seeded in migration 008):
 """
 
 import uuid
-from datetime import datetime, timezone, timedelta
+from datetime import UTC, datetime
 from decimal import Decimal
 from typing import Annotated
 
 from fastapi import APIRouter, Depends, HTTPException, Query, status
 from sqlalchemy import select
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
 
@@ -396,8 +397,8 @@ async def get_my_subscription(
     # Lazy expiry: if the hourly background sweep hasn't run yet but the
     # subscription has already passed its expires_at, mark it now so the
     # member always receives an accurate response.
-    now = datetime.now(timezone.utc)
-    expires = sub.expires_at if sub.expires_at.tzinfo else sub.expires_at.replace(tzinfo=timezone.utc)
+    now = datetime.now(UTC)
+    expires = sub.expires_at if sub.expires_at.tzinfo else sub.expires_at.replace(tzinfo=UTC)
     if expires < now:
         sub.status = SubscriptionStatus.EXPIRED
         await db.commit()
@@ -461,6 +462,16 @@ async def list_subscriptions(
     return {"items": items, "total": total, "page": page, "size": size, "pages": pages}
 
 
+def _already_subscribed() -> HTTPException:
+    return HTTPException(
+        status_code=409,
+        detail=(
+            "This member already has an active subscription. "
+            "Cancel it before assigning a new plan."
+        ),
+    )
+
+
 @router.post(
     "/subscriptions",
     response_model=SubscriptionRead,
@@ -479,6 +490,7 @@ async def create_subscription(
     """
     # Verify the target user belongs to this tenant
     from sqlalchemy import select as _select
+
     from app.models.user import User as _User
 
     user_result = await db.execute(
@@ -500,13 +512,7 @@ async def create_subscription(
         )
     )
     if existing_result.scalar_one_or_none():
-        raise HTTPException(
-            status_code=409,
-            detail=(
-                "This member already has an active subscription. "
-                "Cancel it before assigning a new plan."
-            ),
-        )
+        raise _already_subscribed()
 
     template = await db.get(MembershipPlanTemplate, payload.plan_template_id)
     if not template or not template.is_active:
@@ -527,7 +533,7 @@ async def create_subscription(
         else template.base_price_inr
     )
 
-    starts_at = payload.starts_at or datetime.now(timezone.utc)
+    starts_at = payload.starts_at or datetime.now(UTC)
     expires_at = _add_months(starts_at, template.duration_months)
 
     sub = MemberSubscription(
@@ -542,7 +548,12 @@ async def create_subscription(
         created_by_id=current_user.id,
     )
     db.add(sub)
-    await db.flush()
+    try:
+        await db.flush()
+    except IntegrityError as exc:
+        # Another staff member assigned a plan between the check above and now.
+        await db.rollback()
+        raise _already_subscribed() from exc
 
     result = await db.execute(
         select(MemberSubscription)

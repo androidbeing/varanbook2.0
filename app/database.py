@@ -8,18 +8,16 @@ Key design decisions:
     `app.current_tenant_id` Postgres config variable, which RLS policies use.
 """
 
-from contextlib import asynccontextmanager
-from typing import AsyncGenerator
+from collections.abc import AsyncGenerator
 
 import structlog
-from sqlalchemy import event, text
+from sqlalchemy import text
 from sqlalchemy.ext.asyncio import (
     AsyncSession,
     async_sessionmaker,
     create_async_engine,
 )
-from sqlalchemy.orm import DeclarativeBase, MappedColumn, mapped_column
-from sqlalchemy.pool import NullPool
+from sqlalchemy.orm import DeclarativeBase
 
 from app.config import get_settings
 
@@ -48,7 +46,6 @@ AsyncSessionLocal = async_sessionmaker(
 # ── Declarative base ───────────────────────────────────────────────────────────
 class Base(DeclarativeBase):
     """All ORM models inherit from this base."""
-    pass
 
 
 # ── Per-request session dependency ────────────────────────────────────────────

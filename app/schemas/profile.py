@@ -4,19 +4,18 @@ schemas/profile.py – Pydantic request/response schemas for matrimonial profile
 
 import uuid
 from datetime import date, datetime, time
-from typing import Annotated
 
 from pydantic import BaseModel, Field, field_validator, model_validator
 
 from app.models.profile import (
+    Dhosam,
     Gender,
+    IncomeRange,
     MaritalStatus,
     ProfileStatus,
+    Qualification,
     Rashi,
     Star,
-    Dhosam,
-    Qualification,
-    IncomeRange,
 )
 
 

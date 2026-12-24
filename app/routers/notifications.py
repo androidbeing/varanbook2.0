@@ -5,7 +5,6 @@ Admins can send targeted push notifications to any member in their tenant.
 The notification job is placed on SQS for async delivery via Lambda → FCM.
 """
 
-import uuid
 from typing import Annotated
 
 from fastapi import APIRouter, Depends, HTTPException, status
@@ -99,7 +98,7 @@ async def broadcast_notification(
     result = await db.execute(
         select(User).where(
             User.tenant_id == current_user.tenant_id,
-            User.is_active == True,  # noqa: E712
+            User.is_active == True,
         )
     )
     targets = await push_targets(db, result.scalars().all())

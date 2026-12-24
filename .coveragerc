@@ -1,0 +1,4 @@
+[run]
+source = app
+# SQLAlchemy's async engine runs database work in greenlets.
+concurrency = greenlet, thread

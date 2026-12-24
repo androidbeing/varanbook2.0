@@ -11,33 +11,34 @@ Patterns used:
 
 import asyncio
 import time
+from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
-from typing import AsyncIterator
 
 import structlog
 import uvicorn
 from fastapi import FastAPI, Request, status
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
-from sqlalchemy import text
 from slowapi import _rate_limit_exceeded_handler
 from slowapi.errors import RateLimitExceeded
 from slowapi.middleware import SlowAPIMiddleware
+from sqlalchemy import text
 
 from app.config import get_settings
-from app.database import engine, Base
+from app.database import engine
 from app.middleware.audit import AuditMiddleware
 from app.middleware.rate_limit import limiter
 from app.middleware.tenant import TenantMiddleware
 from app.routers import files, notifications, profiles, tenant
-from app.routers.users import auth_router, users_router
-from app.routers.shortlist import router as shortlist_router
-from app.routers.partner_preference import router as partner_pref_router
 from app.routers.castes import router as castes_router
 from app.routers.membership_plans import admin_router as plan_admin_router
 from app.routers.membership_plans import router as membership_router
+from app.routers.partner_preference import router as partner_pref_router
+from app.routers.public import router as public_router
+from app.routers.public import self_reg_router
 from app.routers.safety import router as safety_router
-from app.routers.public import router as public_router, self_reg_router
+from app.routers.shortlist import router as shortlist_router
+from app.routers.users import auth_router, users_router
 
 # ── Configure structured logging ───────────────────────────────────────────────
 structlog.configure(

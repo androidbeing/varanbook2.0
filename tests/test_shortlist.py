@@ -15,7 +15,6 @@ from httpx import AsyncClient
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.auth.jwt import create_access_token
-from app.models.user import UserRole
 from tests.conftest import make_tenant, make_user
 
 
@@ -51,7 +50,7 @@ async def _setup_member_profile(
 async def test_shortlist_create(client: AsyncClient, db: AsyncSession):
     tenant = await make_tenant(db, slug="sl-create")
     headers_a, _ = await _setup_member_profile(client, db, "alice@sl.test", tenant, "female")
-    headers_b, profile_b_id = await _setup_member_profile(client, db, "bob@sl.test", tenant, "male")
+    _headers_b, profile_b_id = await _setup_member_profile(client, db, "bob@sl.test", tenant, "male")
 
     resp = await client.post(
         "/shortlists/",
@@ -68,7 +67,7 @@ async def test_shortlist_create(client: AsyncClient, db: AsyncSession):
 async def test_shortlist_duplicate_rejected(client: AsyncClient, db: AsyncSession):
     tenant = await make_tenant(db, slug="sl-dup")
     headers_a, _ = await _setup_member_profile(client, db, "alice2@sl.test", tenant, "female")
-    headers_b, profile_b_id = await _setup_member_profile(client, db, "bob2@sl.test", tenant, "male")
+    _headers_b, profile_b_id = await _setup_member_profile(client, db, "bob2@sl.test", tenant, "male")
 
     await client.post(
         "/shortlists/",

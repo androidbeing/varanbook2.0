@@ -16,11 +16,11 @@ Token payload structure:
   }
 """
 
-from datetime import datetime, timedelta, timezone
+from datetime import UTC, datetime, timedelta
 from typing import Any
 from uuid import UUID, uuid4
 
-from jose import JWTError, jwt
+from jose import jwt
 from pydantic import BaseModel
 
 from app.config import get_settings
@@ -39,7 +39,7 @@ class TokenPayload(BaseModel):
 
 
 def _utcnow() -> datetime:
-    return datetime.now(tz=timezone.utc)
+    return datetime.now(tz=UTC)
 
 
 def create_access_token(

@@ -5,6 +5,15 @@ SERVICE_NAME  = "varanbook-api-production"
 IMAGE_REF     = ":varanbook-api-production.api.2"
 REGION        = "ap-south-1"
 
+
+def _required(name):
+    """Secrets come from the environment, because this repository is public."""
+    value = os.environ.get(name)
+    if not value:
+        sys.exit(f"ERROR: set the {name} environment variable first")
+    return value
+
+
 containers = {
     "api": {
         "image": IMAGE_REF,
@@ -12,10 +21,12 @@ containers = {
         "environment": {
             "APP_ENV":               "production",
             "DEBUG":                 "false",
-            "SECRET_KEY":            "kMRDN8oiWsR2nHgZMDxs0n4UQYsLBFkhf6H2tg7P",
-            "DATABASE_URL":          "postgresql+asyncpg://postgres:268u*VgQKaHH@database-1.cfgssmaoudkt.ap-south-1.rds.amazonaws.com:5432/postgres",
+            "SECRET_KEY":            _required("SECRET_KEY"),
+            "DATABASE_URL":          _required("DATABASE_URL"),
             "DATABASE_POOL_SIZE":    "10",
             "DATABASE_MAX_OVERFLOW": "20",
+            "FIREBASE_OTP_ENABLED":  "true",
+            "FIREBASE_SERVICE_ACCOUNT_JSON": _required("FIREBASE_SERVICE_ACCOUNT_JSON"),
             "AWS_REGION":            REGION,
             "S3_BUCKET_NAME":        "varanbook-media-production",
             # pydantic-settings List[str] requires a JSON-encoded array string
