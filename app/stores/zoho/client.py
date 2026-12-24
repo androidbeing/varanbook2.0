@@ -7,7 +7,7 @@ Only the India data centre is used, so members' data stays in India.
 import asyncio
 import time
 from functools import lru_cache
-from typing import Any
+from typing import Any, Protocol
 
 import httpx
 import structlog
@@ -22,6 +22,11 @@ TOKEN_URL = "https://accounts.zoho.in/oauth/v2/token"
 
 _TRIES = 4
 _FIRST_WAIT = 0.3  # seconds, doubled each time
+# A new connection takes three times as long as a call. Zoho keeps an unused one
+# open for more than 20 seconds, and httpx only for 5 unless told otherwise.
+_LIMITS = httpx.Limits(
+    max_connections=100, max_keepalive_connections=20, keepalive_expiry=20
+)
 _BUSY = {"API_LIMIT_REACHED", "TOO_MANY_REQUESTS"}
 
 
@@ -32,6 +37,14 @@ class CatalystError(Exception):
         super().__init__(f"{status} {code}: {message}")
         self.status = status
         self.code = code
+
+
+class Catalyst(Protocol):
+    """What the stores need from a connection."""
+
+    async def query(self, zcql: str) -> list[dict[str, Any]]: ...
+
+    async def call(self, method: str, path: str, **options: Any) -> Any: ...
 
 
 class CatalystClient:
@@ -53,7 +66,7 @@ class CatalystClient:
         }
         self._base = f"{API_URL}/baas/v1/project/{project_id}"
         self._environment = environment
-        self._http = http or httpx.AsyncClient(timeout=15)
+        self._http = http or httpx.AsyncClient(timeout=15, limits=_LIMITS)
         self._token = ""
         self._token_ends = 0.0
         self._token_lock = asyncio.Lock()
@@ -150,6 +163,33 @@ class CatalystClient:
                     time.monotonic() + int(body.get("expires_in", 3600)) - 60
                 )
             return self._token
+
+
+class RememberedReads:
+    """
+    A connection for one unit of work that asks each question only once.
+
+    Every change makes it forget all answers, so a unit of work always sees what
+    it has saved itself.
+    """
+
+    def __init__(self, client: Catalyst) -> None:
+        self._client = client
+        self._answers: dict[str, list[dict[str, Any]]] = {}
+
+    async def query(self, zcql: str) -> list[dict[str, Any]]:
+        answers = self._answers
+        if zcql not in answers:
+            # If a change is made meanwhile, this goes to the forgotten answers.
+            answers[zcql] = await self._client.query(zcql)
+        return answers[zcql]
+
+    async def call(self, method: str, path: str, **options: Any) -> Any:
+        self._answers = {}
+        try:
+            return await self._client.call(method, path, **options)
+        finally:
+            self._answers = {}
 
 
 def _json(response: httpx.Response) -> dict[str, Any]:

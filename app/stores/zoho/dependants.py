@@ -3,12 +3,12 @@
 from collections.abc import Sequence
 
 from app.database import Base
-from app.stores.zoho.client import CatalystClient
+from app.stores.zoho.client import Catalyst
 from app.stores.zoho.table import PAGE_LIMIT, UndoLog, ZohoTable
 
 
 async def delete_with_dependants(
-    client: CatalystClient, undo: UndoLog, records: Sequence[Base]
+    client: Catalyst, undo: UndoLog, records: Sequence[Base]
 ) -> None:
     """
     Do what the SQL database does by itself, following the models' foreign keys.

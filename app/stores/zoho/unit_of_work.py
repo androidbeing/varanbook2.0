@@ -7,7 +7,7 @@ from app.stores.base import Scope
 from app.stores.zoho.accounts import ZohoAccountStore
 from app.stores.zoho.activity import ZohoActivityStore
 from app.stores.zoho.centres import ZohoCentreStore
-from app.stores.zoho.client import CatalystClient
+from app.stores.zoho.client import Catalyst, RememberedReads
 from app.stores.zoho.interests import ZohoInterestStore
 from app.stores.zoho.plans import ZohoPlanStore
 from app.stores.zoho.profiles import ZohoProfileStore
@@ -18,8 +18,8 @@ from app.stores.zoho.table import UndoLog
 class ZohoUnitOfWork:
     """Open it with `zoho_unit_of_work`, which takes the changes back on failure."""
 
-    def __init__(self, client: CatalystClient) -> None:
-        self._client = client
+    def __init__(self, client: Catalyst) -> None:
+        self._client = RememberedReads(client)
         self._undo = UndoLog()
 
     def centres(self, scope: Scope) -> ZohoCentreStore:
@@ -52,7 +52,7 @@ class ZohoUnitOfWork:
 
 @asynccontextmanager
 async def zoho_unit_of_work(
-    client: CatalystClient,
+    client: Catalyst,
 ) -> AsyncGenerator[ZohoUnitOfWork, None]:
     uow = ZohoUnitOfWork(client)
     try:

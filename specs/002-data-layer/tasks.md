@@ -39,7 +39,7 @@
 
 - [ ] T015 [US2] For every centre-owned store, test that another centre cannot read, change or delete a record in `tests/stores/test_separation.py`
 - [ ] T016 [US2] Require a `Scope` when a store is created in `app/stores/base.py`, and mark each admin use of all centres
-- [ ] T017 [US2] Remove the unused `get_tenant_db` from `app/database.py`
+- [x] T017 [US2] Remove the unused `get_tenant_db` from `app/database.py`
 
 ## Phase 5: User Story 3 - The database can be exchanged (P2)
 

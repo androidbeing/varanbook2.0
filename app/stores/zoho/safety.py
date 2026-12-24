@@ -10,14 +10,14 @@ from app.models.profile import Profile
 from app.models.safety import MemberBlock, MemberReport, UserDevice
 from app.models.user import User
 from app.stores.base import Scope
-from app.stores.zoho.client import CatalystClient
+from app.stores.zoho.client import Catalyst
 from app.stores.zoho.profiles import ZohoProfileStore
 from app.stores.zoho.schema import KEYS
 from app.stores.zoho.table import UndoLog, ZohoTable
 
 
 class ZohoSafetyStore:
-    def __init__(self, client: CatalystClient, scope: Scope, undo: UndoLog) -> None:
+    def __init__(self, client: Catalyst, scope: Scope, undo: UndoLog) -> None:
         self._scope = scope
         self._blocks = ZohoTable(client, MemberBlock, undo)
         self._reports = ZohoTable(client, MemberReport, undo)
@@ -107,7 +107,7 @@ class ZohoSafetyStore:
 
 
 class ZohoDeviceStore:
-    def __init__(self, client: CatalystClient, scope: Scope, undo: UndoLog) -> None:
+    def __init__(self, client: Catalyst, scope: Scope, undo: UndoLog) -> None:
         scope.require_all_centres()
         self._devices = ZohoTable(client, UserDevice, undo)
         self._accounts = ZohoTable(client, User, undo)

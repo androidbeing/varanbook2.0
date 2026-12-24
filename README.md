@@ -215,7 +215,7 @@ All backend settings are defined in `app/config.py` and loaded via `pydantic-set
 | Variable | Description |
 |----------|-------------|
 | `SECRET_KEY` | Secret used to sign JWTs |
-| `DATABASE_URL` | AsyncPG PostgreSQL connection string |
+| `DATABASE_URL` | AsyncPG PostgreSQL connection string. Not needed when `DATA_BACKEND=zoho` |
 
 ---
 

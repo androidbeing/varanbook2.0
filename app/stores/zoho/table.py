@@ -11,7 +11,7 @@ import structlog
 
 from app.database import Base
 from app.stores.base import NotStorable, NotUnique, Unavailable
-from app.stores.zoho.client import CatalystClient
+from app.stores.zoho.client import Catalyst
 from app.stores.zoho.schema import COPIES, KEYS, decode, encode
 
 log = structlog.get_logger(__name__)
@@ -87,9 +87,7 @@ class ZohoTable[Model: Base]:
     `user.profile` are empty. A store must load them when they are needed.
     """
 
-    def __init__(
-        self, client: CatalystClient, model: type[Model], undo: UndoLog
-    ) -> None:
+    def __init__(self, client: Catalyst, model: type[Model], undo: UndoLog) -> None:
         self._client = client
         self._model = model
         self._columns = model.__table__.columns
@@ -148,6 +146,10 @@ class ZohoTable[Model: Base]:
     ) -> list[Model]:
         """Return the rows with any of these values, however many there are."""
         values = list(dict.fromkeys(values))
+        if column == "id" and len(values) == 1 and not equals:
+            # The same question as `find` asks, so it may be remembered.
+            record = await self.find(id=values[0])
+            return [record] if record else []
         found: list[Model] = []
         for start in range(0, len(values), PAGE_LIMIT):
             some = values[start : start + PAGE_LIMIT]

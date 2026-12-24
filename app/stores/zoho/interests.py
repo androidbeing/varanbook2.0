@@ -10,7 +10,7 @@ from app.models.profile import Profile
 from app.models.shortlist import Shortlist, ShortlistStatus
 from app.models.user import User
 from app.stores.base import Scope
-from app.stores.zoho.client import CatalystClient
+from app.stores.zoho.client import Catalyst
 from app.stores.zoho.profiles import ZohoProfileStore
 from app.stores.zoho.table import UndoLog, ZohoTable
 
@@ -21,7 +21,7 @@ def _part(items: list, page: int, page_size: int) -> list:
 
 
 class ZohoInterestStore:
-    def __init__(self, client: CatalystClient, scope: Scope, undo: UndoLog) -> None:
+    def __init__(self, client: Catalyst, scope: Scope, undo: UndoLog) -> None:
         self._scope = scope
         self._interests = ZohoTable(client, Shortlist, undo)
         self._profiles = ZohoProfileStore(client, scope, undo)
