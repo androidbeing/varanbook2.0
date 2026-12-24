@@ -8,17 +8,6 @@ from pathlib import Path
 
 ROOT = Path(__file__).parent.parent
 
-# Files that still use the database directly. This list may only get shorter:
-# remove a file here when its calls have moved to app/stores.
-STILL_DIRECT = {
-    "app/middleware/audit.py",
-    "app/routers/notifications.py",
-    "app/routers/safety.py",
-    "app/routers/users.py",
-    "app/services/account_deletion.py",
-    "app/services/devices.py",
-}
-
 _DATABASE_MODULES = ("sqlalchemy", "asyncpg", "app.database")
 
 
@@ -48,5 +37,4 @@ def test_database_calls_stay_in_the_data_layer():
         if not (name := path.relative_to(ROOT).as_posix()).startswith(allowed)
         and _uses_database(path)
     }
-    assert not direct - STILL_DIRECT, "Move these database calls to app/stores"
-    assert not STILL_DIRECT - direct, "Remove these finished files from STILL_DIRECT"
+    assert not direct, "Move these database calls to app/stores"

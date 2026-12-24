@@ -9,6 +9,7 @@ from app.models.user import UserRole
 from app.stores import OutsideScope, Scope, UnitOfWork
 from tests.stores.builders import (
     add_account,
+    add_block,
     add_centre,
     add_interest,
     add_membership,
@@ -179,3 +180,38 @@ async def test_plans_and_memberships(uow: UnitOfWork):
     ):
         with pytest.raises(OutsideScope):
             await attempt
+
+
+async def test_blocks_reports_and_activity(uow: UnitOfWork):
+    mine, other = await add_centre(uow), await add_centre(uow)
+    one, two = await add_profile(uow, other), await add_profile(uow, other)
+    await add_block(uow, one, two)
+    fields = {"tenant_id": other.id, "reason": "other", "status": "open"}
+    report = await uow.safety(Scope.centre(other.id)).add_report(**fields)
+    centre = Scope.centre(mine.id)
+    safety = uow.safety(centre)
+
+    assert await safety.find_block(one.user_id, two.user_id) is None
+    assert await safety.list_blocks(one.user_id) == []
+    assert await safety.get_report(report.id) is None
+    assert await safety.page_reports(page=1, page_size=9) == ([], 0)
+    assert await uow.accounts(centre).get_names([one.user_id]) == {}
+    await safety.remove_block(one.user_id, two.user_id)
+    await safety.remove_blocks_with(one.user_id)
+    everywhere = uow.safety(Scope.all_centres())
+    assert await everywhere.find_block(one.user_id, two.user_id)
+    assert await uow.plans(centre).clear_notes(one.user_id) is False
+
+    for attempt in (
+        safety.add_block(one.user, two.user),
+        safety.add_report(**fields),
+        safety.update_report(report, status="dismissed"),
+        uow.profiles(centre).delete(one),
+        uow.activity(centre).add(tenant_id=other.id, action="x"),
+        uow.accounts(centre).delete_sign_ins(one.user_id),
+        uow.accounts(centre).list_awaiting_erasure(datetime.now(UTC)),
+    ):
+        with pytest.raises(OutsideScope):
+            await attempt
+    with pytest.raises(OutsideScope):
+        uow.devices(centre)

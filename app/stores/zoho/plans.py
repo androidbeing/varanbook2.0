@@ -162,6 +162,15 @@ class ZohoPlanStore:
         self._scope.require(membership.tenant_id)
         return await self._memberships.update(membership, changes)
 
+    async def clear_notes(self, account_id: uuid.UUID) -> bool:
+        wanted: dict[str, Any] = {"user_id": account_id}
+        if not self._scope.everything:
+            wanted["tenant_id"] = self._scope.centre_id
+        memberships = await self._memberships.select_all(wanted)
+        for membership in memberships:
+            await self._memberships.update(membership, {"notes": None})
+        return bool(memberships)
+
     async def end_overdue(self, now: datetime) -> list[tuple[MemberSubscription, User]]:
         self._scope.require_all_centres()
         overdue = await self._memberships.select_all(

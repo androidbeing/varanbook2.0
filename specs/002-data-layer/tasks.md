@@ -30,8 +30,8 @@
 - [x] T010 [US1] Move interests to `app/stores/postgres/interests.py` from `app/routers/shortlist.py`
 - [x] T011 [US1] Move plans and memberships, with the hourly and daily jobs, to `app/stores/postgres/plans.py` from `app/routers/membership_plans.py` and `app/main.py`
 - [x] T012 [P] [US1] Move files from `app/routers/files.py` (they are saved on profiles, accounts and centres, and nothing uses `file_records`, so no store of their own is needed)
-- [ ] T013 [P] [US1] Move blocks, reports, devices and account deletion to `app/stores/postgres/safety.py` from `app/routers/safety.py`, `app/services/devices.py` and `account_deletion.py`
-- [ ] T014 [P] [US1] Move the activity log to `app/stores/postgres/audit.py` from `app/middleware/audit.py`
+- [x] T013 [P] [US1] Move blocks, reports, devices and account deletion to `app/stores/postgres/safety.py` from `app/routers/safety.py`, `app/services/devices.py` and `account_deletion.py`
+- [x] T014 [P] [US1] Move the activity log to `app/stores/postgres/audit.py` from `app/middleware/audit.py`
 
 ## Phase 4: User Story 2 - Centres stay apart (P1)
 
@@ -45,7 +45,7 @@
 
 **Goal**: One contained place to replace. **Independent test**: `tests/test_architecture.py`.
 
-- [ ] T018 [US3] Empty the list in `tests/test_architecture.py`, so any database call outside `app/stores` fails
+- [x] T018 [US3] Empty the list in `tests/test_architecture.py`, so any database call outside `app/stores` fails
 - [ ] T019 [US3] Turn the store tests into suites that accept any version of a store in `tests/stores/`
 - [ ] T020 [US3] Describe each operation, with its uniqueness and all-or-nothing rules, in `specs/002-data-layer/contracts/stores.md`
 

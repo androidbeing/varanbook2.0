@@ -2,11 +2,10 @@
 middleware/audit.py – Request-level audit logging middleware.
 
 Writes one AuditLog row per mutating request (POST, PUT, PATCH, DELETE).
-GET requests are not logged here; sensitive reads can call log_action() directly.
+GET requests are not logged.
 
-The DB session is obtained directly via the engine (not via the FastAPI
-dependency graph) so that the audit row is committed even if the main
-handler raises an exception.
+It opens its own unit of work, so that the row is saved even if the main handler
+raises an exception.
 """
 
 from __future__ import annotations
@@ -21,8 +20,7 @@ from starlette.requests import Request
 from starlette.responses import Response
 from starlette.types import ASGIApp
 
-from app.database import AsyncSessionLocal
-from app.models.audit_log import AuditLog
+from app.stores import Scope, open_uow
 
 logger = structlog.get_logger(__name__)
 
@@ -70,52 +68,17 @@ class AuditMiddleware(BaseHTTPMiddleware):
         if hasattr(request.state, "user") and request.state.user:
             user_id = request.state.user.id
 
-        action = f"{request.method.lower()}:{request.url.path}"
+        action = f"{request.method.lower()}:{request.url.path}"[:100]
         ip = request.client.host if request.client else None
         ua = request.headers.get("user-agent", "")[:512]
 
-        async with AsyncSessionLocal() as db:
-            db.add(
-                AuditLog(
-                    tenant_id=tenant_id,
-                    user_id=user_id,
-                    action=action,
-                    ip_address=ip,
-                    user_agent=ua,
-                    status_code=status_code,
-                    payload={"duration_ms": duration_ms},
-                )
+        async with open_uow() as uow:
+            await uow.activity(Scope.all_centres()).add(
+                tenant_id=tenant_id,
+                user_id=user_id,
+                action=action,
+                ip_address=ip,
+                user_agent=ua,
+                status_code=status_code,
+                payload={"duration_ms": duration_ms},
             )
-            await db.commit()
-
-
-async def log_action(
-    *,
-    db: Any,
-    tenant_id: uuid.UUID | None,
-    user_id: uuid.UUID | None,
-    action: str,
-    resource_type: str | None = None,
-    resource_id: uuid.UUID | None = None,
-    payload: dict | None = None,
-    status_code: int | None = None,
-) -> None:
-    """
-    Helper for explicit audit entries from service/router code.
-
-    Example:
-        await log_action(db=db, tenant_id=..., user_id=..., action="profile.delete",
-                         resource_type="profile", resource_id=profile.id)
-    """
-    db.add(
-        AuditLog(
-            tenant_id=tenant_id,
-            user_id=user_id,
-            action=action,
-            resource_type=resource_type,
-            resource_id=resource_id,
-            payload=payload,
-            status_code=status_code,
-        )
-    )
-    await db.flush()

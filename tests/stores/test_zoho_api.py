@@ -7,6 +7,7 @@ import pytest
 
 from app import stores
 from app.models.user import User, UserRole
+from app.services.account_deletion import erase_job
 from app.services.email import EmailService
 from app.services.s3 import S3Service
 from app.stores.zoho import client as client_module
@@ -380,3 +381,82 @@ async def test_registering_files(client, on_zoho, admin, monkeypatch):
         assert saved.status_code == 204, saved.text
     assert on_zoho.rows("tenants")[0]["logo_key"].startswith("tenant_logo/")
     assert on_zoho.rows("users")[-1]["avatar_key"].startswith("avatar/")
+
+
+async def test_blocks_reports_devices_and_deletion(client, on_zoho, admin):
+    await client.post("/admin/tenants/", json=CENTRE, headers=admin)
+    centre_id = uuid.UUID(on_zoho.rows("tenants")[0]["id"])
+    uow = ZohoUnitOfWork(stores.get_client())
+    people = []
+    for name, role in (
+        ("Staff", UserRole.ADMIN),
+        ("Ravi", UserRole.MEMBER),
+        ("Anu", UserRole.MEMBER),
+    ):
+        account = await uow.accounts(stores.Scope.all_centres()).create(
+            email=f"{name}@example.com",
+            hashed_password=_hash_password("Test@1234"),
+            full_name=name,
+            role=role,
+            tenant_id=centre_id,
+        )
+        people.append(headers_for(account))
+    staff, ravi, anu = people
+    for headers, gender in ((ravi, "male"), (anu, "female")):
+        await client.post("/profiles/", json={"gender": gender}, headers=headers)
+    anu_id = (await client.get("/profiles/me", headers=anu)).json()["id"]
+
+    for _ in range(2):  # blocking twice is harmless
+        blocked = await client.post(
+            "/safety/blocks", json={"profile_id": anu_id}, headers=ravi
+        )
+        assert (blocked.status_code, blocked.json()["full_name"]) == (201, "Anu")
+    assert (await client.get("/profiles/", headers=anu)).json()["total"] == 0
+    assert len((await client.get("/safety/blocks", headers=ravi)).json()) == 1
+    undone = await client.delete(f"/safety/blocks/{anu_id}", headers=ravi)
+    assert undone.status_code == 204
+    assert (await client.get("/profiles/", headers=anu)).json()["total"] == 1
+
+    report = {"profile_id": anu_id, "reason": "other"}
+    made = await client.post("/safety/reports", json=report, headers=ravi)
+    assert made.status_code == 201, made.text
+    [seen] = (await client.get("/safety/reports", headers=staff)).json()["items"]
+    assert (seen["reporter_name"], seen["reported_name"]) == ("Ravi", "Anu")
+    # The platform admin sees it only after two days.
+    assert (await client.get("/safety/reports", headers=admin)).json()["total"] == 0
+    done = await client.patch(
+        f"/safety/reports/{seen['id']}", json={"status": "resolved"}, headers=staff
+    )
+    assert done.json()["status"] == "resolved"
+
+    device = {"token": "phone", "platform": "ios"}
+    added = await client.post("/users/me/devices", json=device, headers=anu)
+    assert added.status_code == 200, added.text
+    left = await client.post(
+        "/users/me/deletion", json={"password": "Test@1234"}, headers=anu
+    )
+    assert left.status_code == 200, left.text
+    assert on_zoho.rows("user_devices") == []
+    assert (await client.get("/users/me", headers=anu)).status_code == 401
+    assert (await client.get("/profiles/", headers=ravi)).json()["total"] == 0
+
+
+async def test_changes_are_logged(app, on_zoho, monkeypatch):
+    monkeypatch.undo()  # `app` turns the log off
+    monkeypatch.setattr(stores, "_on_zoho", lambda: True)
+    monkeypatch.setattr(stores, "get_client", lambda client=on_zoho.client(): client)
+    transport = httpx.ASGITransport(app=app)
+    async with httpx.AsyncClient(transport=transport, base_url="http://test") as web:
+        await web.post("/auth/login", json={})
+        await web.get("/health")
+    [row] = on_zoho.rows("audit_logs")
+    assert (row["action"], row["status_code"]) == ("post:/auth/login", 422)
+
+
+async def test_the_daily_erasure_can_run_repeatedly(on_zoho, monkeypatch):
+    """Each run has an event loop of its own, so it needs a new connection."""
+    monkeypatch.setattr(stores, "get_client", client_module.get_client)
+    monkeypatch.setattr(client_module, "CatalystClient", lambda **_: on_zoho.client())
+    client_module.get_client.cache_clear()
+    for _ in range(2):
+        assert await erase_job() == 0

@@ -78,6 +78,12 @@ class ZohoAccountStore:
         )
         return members, await self._accounts.count(wanted)
 
+    async def get_names(
+        self, account_ids: Collection[uuid.UUID]
+    ) -> dict[uuid.UUID, str]:
+        accounts = await self._accounts.select_any("id", account_ids)
+        return {a.id: a.full_name for a in accounts if self._scope.allows(a.tenant_id)}
+
     async def list_active(self, centre_id: uuid.UUID | None) -> list[User]:
         if not self._scope.allows(centre_id):
             return []
@@ -158,4 +164,16 @@ class ZohoAccountStore:
         self._scope.require_all_centres()
         await self._resets.update(
             reset, {"is_used": True, "used_at": datetime.now(tz=UTC)}
+        )
+
+    # ── Deletion ──────────────────────────────────────────────────────────────
+    async def delete_sign_ins(self, account_id: uuid.UUID) -> None:
+        self._scope.require_all_centres()
+        for table in (self._sessions, self._resets):
+            await table.delete_all(await table.select_all({"user_id": account_id}))
+
+    async def list_awaiting_erasure(self, requested_before: datetime) -> list[User]:
+        self._scope.require_all_centres()
+        return await self._accounts.select_all(
+            {"erased_at": None}, before={"deletion_requested_at": requested_before}
         )

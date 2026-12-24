@@ -9,7 +9,6 @@ from sqlalchemy import func, select
 from app.database import Base
 from app.models.membership_plan import MembershipPlanTemplate, MemberSubscription
 from app.models.profile import Gender, Profile, ProfileStatus
-from app.models.safety import MemberBlock
 from app.models.shortlist import Shortlist, ShortlistStatus
 from app.models.tenant import Tenant
 from app.models.user import User, UserRole
@@ -78,15 +77,8 @@ async def count_rows(uow: UnitOfWork, model: type[Base]) -> int:
 
 
 async def add_block(uow: UnitOfWork, blocker: Profile, blocked: Profile) -> None:
-    pair = (blocker.user_id, blocked.user_id)
-    await add_row(
-        uow,
-        MemberBlock,
-        tenant_id=blocker.tenant_id,
-        blocker_user_id=pair[0],
-        blocked_user_id=pair[1],
-        pair_key=MemberBlock.key_for(*pair),
-    )
+    safety = uow.safety(Scope.centre(blocker.tenant_id))
+    await safety.add_block(blocker.user, blocked.user)
 
 
 async def add_interest(

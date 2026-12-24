@@ -177,3 +177,9 @@ def get_client() -> CatalystClient:
         project_id=s.CATALYST_PROJECT_ID,
         environment=s.CATALYST_ENVIRONMENT,
     )
+
+
+async def close_client() -> None:
+    """Close the shared connection. The next `get_client` opens a new one."""
+    await get_client().close()
+    get_client.cache_clear()

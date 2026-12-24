@@ -35,7 +35,6 @@ from fastapi import (
     status,
 )
 from jose import JWTError
-from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.auth.dependencies import get_current_user, require_admin
 from app.auth.jwt import (
@@ -44,7 +43,6 @@ from app.auth.jwt import (
     decode_token,
 )
 from app.config import get_settings
-from app.database import get_db
 from app.models.profile import ProfileStatus
 from app.models.tenant import Tenant
 from app.models.user import User, UserRole
@@ -77,7 +75,6 @@ from app.schemas.user import (
     UserUpdate,
 )
 from app.services.account_deletion import request_deletion
-from app.services.devices import forget_device, register_device
 from app.services.profile_access import assert_can_register_file
 from app.stores import NotStorable, NotUnique, Scope, UnitOfWork, get_uow
 from app.stores.interfaces import AccountStore
@@ -262,7 +259,6 @@ async def refresh_token(
 )
 async def logout(
     body: LogoutRequest,
-    db: Annotated[AsyncSession, Depends(get_db)],
     uow: Annotated[UnitOfWork, Depends(get_uow)],
 ) -> None:
     accounts = _accounts(uow)
@@ -270,7 +266,9 @@ async def logout(
     if stored:
         await accounts.end_session(stored)
         if body.device_token:
-            await forget_device(db, stored.user_id, body.device_token)
+            await uow.devices(Scope.all_centres()).forget(
+                stored.user_id, body.device_token
+            )
 
 
 @auth_router.post(
@@ -794,10 +792,13 @@ async def update_me(
 )
 async def register_my_device(
     payload: DeviceRegister,
-    db: Annotated[AsyncSession, Depends(get_db)],
+    uow: Annotated[UnitOfWork, Depends(get_uow)],
     current_user: Annotated[User, Depends(get_current_user)],
 ) -> DeviceRead:
-    return DeviceRead.model_validate(await register_device(db, current_user, payload))
+    device = await uow.devices(Scope.all_centres()).register(
+        current_user.id, **payload.model_dump(), last_seen_at=datetime.now(tz=UTC)
+    )
+    return DeviceRead.model_validate(device)
 
 
 @users_router.post(
@@ -807,7 +808,6 @@ async def register_my_device(
 )
 async def delete_my_account(
     payload: AccountDeletionRequest,
-    db: Annotated[AsyncSession, Depends(get_db)],
     uow: Annotated[UnitOfWork, Depends(get_uow)],
     current_user: Annotated[User, Depends(get_current_user)],
 ) -> AccountDeletionResponse:
@@ -836,4 +836,6 @@ async def delete_my_account(
                 status_code=400, detail="This is not your phone number."
             )
 
-    return AccountDeletionResponse(erase_after=await request_deletion(db, current_user))
+    return AccountDeletionResponse(
+        erase_after=await request_deletion(uow, current_user)
+    )

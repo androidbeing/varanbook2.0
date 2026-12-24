@@ -24,7 +24,7 @@ from app.stores.base import (
 )
 from app.stores.interfaces import UnitOfWork
 from app.stores.postgres.unit_of_work import PostgresUnitOfWork
-from app.stores.zoho.client import get_client
+from app.stores.zoho.client import close_client, get_client
 from app.stores.zoho.unit_of_work import zoho_unit_of_work
 
 __all__ = [
@@ -72,7 +72,7 @@ async def connect() -> None:
 
 async def disconnect() -> None:
     if _on_zoho():
-        await get_client().close()
+        await close_client()
     else:
         await engine.dispose()
 

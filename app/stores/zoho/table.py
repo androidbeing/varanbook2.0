@@ -196,9 +196,10 @@ class ZohoTable[Model: Base]:
         equals: dict[str, Any],
         excluding: dict[str, Collection] | None = None,
         at_least: dict[str, Any] | None = None,
+        before: dict[str, Any] | None = None,
     ) -> int:
         try:
-            where = self.where(equals, excluding, at_least)
+            where = self.where(equals, excluding, at_least, before)
         except (Unsearchable, NotStorable):
             return 0
         rows = await self._client.query(f"SELECT COUNT(ROWID) FROM {self.name}{where}")

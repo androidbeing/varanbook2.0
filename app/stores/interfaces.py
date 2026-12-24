@@ -23,6 +23,7 @@ from app.models.partner_preference import PartnerPreference
 from app.models.password_reset import PasswordResetToken
 from app.models.profile import Profile
 from app.models.refresh_token import RefreshToken
+from app.models.safety import MemberBlock, MemberReport, UserDevice
 from app.models.shortlist import Shortlist
 from app.models.tenant import Tenant
 from app.models.user import User
@@ -108,6 +109,12 @@ class AccountStore(Protocol):
         """
         ...
 
+    async def get_names(
+        self, account_ids: Collection[uuid.UUID]
+    ) -> dict[uuid.UUID, str]:
+        """Return names by account. Unknown accounts are left out."""
+        ...
+
     async def list_active(self, centre_id: uuid.UUID | None) -> list[User]:
         """
         Return every active account of a centre.
@@ -160,6 +167,18 @@ class AccountStore(Protocol):
 
     async def use_password_reset(self, reset: PasswordResetToken) -> None: ...
 
+    # ── Deletion ──────────────────────────────────────────────────────────────
+    async def delete_sign_ins(self, account_id: uuid.UUID) -> None:
+        """Remove every session and password reset of the account."""
+        ...
+
+    async def list_awaiting_erasure(self, requested_before: datetime) -> list[User]:
+        """
+        Return accounts whose deletion was requested before this, not yet erased.
+        Needs all centres.
+        """
+        ...
+
 
 class ProfileStore(Protocol):
     """Biodata profiles, with their partner preferences."""
@@ -209,6 +228,10 @@ class ProfileStore(Protocol):
         ...
 
     async def update(self, profile: Profile, **changes: Any) -> Profile: ...
+
+    async def delete(self, profile: Profile) -> None:
+        """Remove the profile with its preference and interests."""
+        ...
 
     async def get_preference(self, profile: Profile) -> PartnerPreference | None: ...
 
@@ -376,6 +399,10 @@ class PlanStore(Protocol):
         self, membership: MemberSubscription, **changes: Any
     ) -> MemberSubscription: ...
 
+    async def clear_notes(self, account_id: uuid.UUID) -> bool:
+        """Empty the notes on the member's memberships. Return whether any exist."""
+        ...
+
     async def end_overdue(self, now: datetime) -> list[tuple[MemberSubscription, User]]:
         """
         End the active memberships whose time is over. Needs all centres.
@@ -395,6 +422,87 @@ class PlanStore(Protocol):
         ...
 
 
+class SafetyStore(Protocol):
+    """Members blocking and reporting each other."""
+
+    async def find_block(
+        self, blocker_id: uuid.UUID, blocked_id: uuid.UUID
+    ) -> MemberBlock | None:
+        """Return the block in this direction only."""
+        ...
+
+    async def add_block(self, blocker: User, blocked: User) -> MemberBlock:
+        """Raises NotUnique if it already exists."""
+        ...
+
+    async def remove_block(self, blocker_id: uuid.UUID, blocked_id: uuid.UUID) -> None:
+        """Do nothing if there is no such block."""
+        ...
+
+    async def remove_blocks_with(self, account_id: uuid.UUID) -> None:
+        """Remove every block by or of this member."""
+        ...
+
+    async def list_blocks(
+        self, blocker_id: uuid.UUID
+    ) -> list[tuple[MemberBlock, Profile]]:
+        """
+        Return the member's blocks, newest first, with whom they blocked.
+
+        Members who asked for deletion are left out.
+        """
+        ...
+
+    async def add_report(self, **fields: Any) -> MemberReport: ...
+
+    async def get_report(self, report_id: uuid.UUID) -> MemberReport | None: ...
+
+    async def page_reports(
+        self,
+        *,
+        page: int,
+        page_size: int,
+        status: str | None = None,
+        created_before: datetime | None = None,
+    ) -> tuple[list[MemberReport], int]:
+        """Return one page, newest first, and the total."""
+        ...
+
+    async def update_report(
+        self, report: MemberReport, **changes: Any
+    ) -> MemberReport: ...
+
+
+class DeviceStore(Protocol):
+    """
+    Phones and browsers that receive notifications. Needs all centres.
+
+    `User.fcm_token` is the older place for one such token, and is kept in step.
+    """
+
+    async def register(
+        self, account_id: uuid.UUID, token: str, **details: Any
+    ) -> UserDevice:
+        """Give the device to this account alone, whoever had it before."""
+        ...
+
+    async def forget(self, account_id: uuid.UUID, token: str) -> None:
+        """Do nothing if the device is not this account's."""
+        ...
+
+    async def forget_all(self, account_id: uuid.UUID) -> None: ...
+
+    async def list_for(self, account_ids: Collection[uuid.UUID]) -> list[UserDevice]:
+        """Return the registered devices, without older tokens."""
+        ...
+
+
+class ActivityStore(Protocol):
+    """The log of changes. It can only grow."""
+
+    async def add(self, **fields: Any) -> None: ...
+
+
 class UnitOfWork(Protocol):
     """
     One request's or job's use of the database.
@@ -411,6 +519,12 @@ class UnitOfWork(Protocol):
     def interests(self, scope: Scope) -> InterestStore: ...
 
     def plans(self, scope: Scope) -> PlanStore: ...
+
+    def safety(self, scope: Scope) -> SafetyStore: ...
+
+    def devices(self, scope: Scope) -> DeviceStore: ...
+
+    def activity(self, scope: Scope) -> ActivityStore: ...
 
     def savepoint(self) -> AbstractAsyncContextManager[None]:
         """

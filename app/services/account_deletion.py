@@ -12,16 +12,10 @@ from datetime import UTC, datetime, timedelta
 from typing import Protocol
 
 import structlog
-from sqlalchemy import delete, func, or_, select, update
-from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.models.membership_plan import MemberSubscription
-from app.models.password_reset import PasswordResetToken
 from app.models.profile import Profile
-from app.models.refresh_token import RefreshToken
-from app.models.safety import MemberBlock, UserDevice
-from app.models.shortlist import Shortlist
 from app.models.user import User
+from app.stores import Scope, UnitOfWork, disconnect, open_uow
 
 log = structlog.get_logger(__name__)
 
@@ -32,45 +26,42 @@ class FileStore(Protocol):
     def delete_object(self, object_key: str) -> None: ...
 
 
-async def request_deletion(db: AsyncSession, user: User) -> datetime:
+async def request_deletion(uow: UnitOfWork, user: User) -> datetime:
     """Hide and sign out the member now. Returns when their data will be erased."""
+    everyone = Scope.all_centres()
     now = datetime.now(tz=UTC)
-    user.is_active = False
-    user.deletion_requested_at = now
-    user.fcm_token = None
-    await db.execute(
-        update(RefreshToken)
-        .where(RefreshToken.user_id == user.id)
-        .values(is_revoked=True)
+    # First, as this alone hides the member and refuses them.
+    await uow.accounts(everyone).update(
+        user, is_active=False, deletion_requested_at=now, fcm_token=None
     )
-    await db.execute(delete(UserDevice).where(UserDevice.user_id == user.id))
-    await db.execute(
-        delete(PasswordResetToken).where(PasswordResetToken.user_id == user.id)
-    )
-    await db.flush()
+    await uow.accounts(everyone).delete_sign_ins(user.id)
+    await uow.devices(everyone).forget_all(user.id)
     return now + ERASE_AFTER
 
 
-async def erase_due_accounts(db: AsyncSession, files: FileStore) -> int:
-    """Erase every account whose waiting period is over. Safe to run repeatedly."""
-    due = await db.execute(
-        select(User).where(
-            User.deletion_requested_at <= datetime.now(tz=UTC) - ERASE_AFTER,
-            User.erased_at.is_(None),
-        )
+async def erase_due_accounts(uow: UnitOfWork, files: FileStore) -> int:
+    """
+    Erase every account whose waiting period is over. Safe to run repeatedly.
+
+    An account that fails is left as it was, so the next run tries it again.
+    """
+    everyone = Scope.all_centres()
+    due = await uow.accounts(everyone).list_awaiting_erasure(
+        datetime.now(tz=UTC) - ERASE_AFTER
     )
     erased = 0
-    for user in due.scalars().all():
-        profile = await db.scalar(select(Profile).where(Profile.user_id == user.id))
+    for user in due:
+        user_id = str(user.id)
         try:
-            for key in _file_keys(user, profile):
-                files.delete_object(key)
-        except RuntimeError as exc:
-            # Leave the account as it is, so the next run tries again.
-            log.warning("account_erase_postponed", user_id=str(user.id), error=str(exc))
-            continue
-        await _erase(db, user, profile)
-        erased += 1
+            async with uow.savepoint():
+                profile = await uow.profiles(everyone).find_by_account(user.id)
+                for key in _file_keys(user, profile):
+                    files.delete_object(key)
+                await _erase(uow, user, profile)
+        except Exception as exc:
+            log.warning("account_erase_postponed", user_id=user_id, error=str(exc))
+        else:
+            erased += 1
     if erased:
         log.info("accounts_erased", count=erased)
     return erased
@@ -83,61 +74,41 @@ def _file_keys(user: User, profile: Profile | None) -> list[str]:
     return [k for k in keys if k]
 
 
-async def _erase(db: AsyncSession, user: User, profile: Profile | None) -> None:
+async def _erase(uow: UnitOfWork, user: User, profile: Profile | None) -> None:
+    everyone = Scope.all_centres()
+    accounts = uow.accounts(everyone)
     if profile:
-        await db.execute(
-            delete(Shortlist).where(
-                or_(
-                    Shortlist.from_profile_id == profile.id,
-                    Shortlist.to_profile_id == profile.id,
-                )
-            )
-        )
-        await db.delete(profile)
-        await db.flush()
-        db.expire(user, ["profile"])
-    await db.execute(
-        delete(MemberBlock).where(
-            or_(
-                MemberBlock.blocker_user_id == user.id,
-                MemberBlock.blocked_user_id == user.id,
-            )
-        )
-    )
-    await db.execute(delete(RefreshToken).where(RefreshToken.user_id == user.id))
+        await uow.profiles(everyone).delete(profile)
+    await uow.safety(everyone).remove_blocks_with(user.id)
+    await uow.devices(everyone).forget_all(user.id)
+    await accounts.delete_sign_ins(user.id)
 
-    payments = await db.scalar(
-        select(func.count())
-        .select_from(MemberSubscription)
-        .where(MemberSubscription.user_id == user.id)
+    has_payments = await uow.plans(everyone).clear_notes(user.id)
+    if not has_payments:
+        await accounts.delete(user)
+        return
+    await accounts.update(
+        user,
+        full_name="Deleted member",
+        email=None,
+        phone=None,
+        avatar_key=None,
+        phone_verified_at=None,
+        email_verified_at=None,
+        last_login_at=None,
+        hashed_password=f"erased:{secrets.token_hex(16)}",
+        erased_at=datetime.now(tz=UTC),
     )
-    if not payments:
-        await db.delete(user)
-    else:
-        await db.execute(
-            update(MemberSubscription)
-            .where(MemberSubscription.user_id == user.id)
-            .values(notes=None)
-        )
-        user.full_name = "Deleted member"
-        user.email = user.phone = user.avatar_key = None
-        user.phone_verified_at = user.email_verified_at = user.last_login_at = None
-        user.hashed_password = f"erased:{secrets.token_hex(16)}"
-        user.erased_at = datetime.now(tz=UTC)
-    await db.flush()
 
 
 async def erase_job() -> int:
-    """Entry point for schedulers: opens its own database session."""
-    from app.database import AsyncSessionLocal, engine
+    """Entry point for schedulers: opens its own database connection."""
     from app.services.s3 import S3Service
 
     try:
-        async with AsyncSessionLocal() as db:
-            erased = await erase_due_accounts(db, S3Service())
-            await db.commit()
-            return erased
+        async with open_uow() as uow:
+            return await erase_due_accounts(uow, S3Service())
     finally:
-        # Each scheduled run has its own event loop, so pooled connections
-        # must not outlive it.
-        await engine.dispose()
+        # Each scheduled run has its own event loop, so connections must not
+        # outlive it.
+        await disconnect()
