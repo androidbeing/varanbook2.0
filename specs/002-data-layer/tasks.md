@@ -29,7 +29,7 @@
 - [x] T009 [US1] Move profiles and partner preferences to `app/stores/postgres/profiles.py` from `app/routers/profiles.py`, `partner_preference.py` and `app/services/profile_access.py`
 - [x] T010 [US1] Move interests to `app/stores/postgres/interests.py` from `app/routers/shortlist.py`
 - [x] T011 [US1] Move plans and memberships, with the hourly and daily jobs, to `app/stores/postgres/plans.py` from `app/routers/membership_plans.py` and `app/main.py`
-- [ ] T012 [P] [US1] Move files to `app/stores/postgres/files.py` from `app/routers/files.py`
+- [x] T012 [P] [US1] Move files from `app/routers/files.py` (they are saved on profiles, accounts and centres, and nothing uses `file_records`, so no store of their own is needed)
 - [ ] T013 [P] [US1] Move blocks, reports, devices and account deletion to `app/stores/postgres/safety.py` from `app/routers/safety.py`, `app/services/devices.py` and `account_deletion.py`
 - [ ] T014 [P] [US1] Move the activity log to `app/stores/postgres/audit.py` from `app/middleware/audit.py`
 

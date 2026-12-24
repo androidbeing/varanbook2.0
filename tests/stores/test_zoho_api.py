@@ -8,6 +8,7 @@ import pytest
 from app import stores
 from app.models.user import User, UserRole
 from app.services.email import EmailService
+from app.services.s3 import S3Service
 from app.stores.zoho import client as client_module
 from app.stores.zoho.unit_of_work import ZohoUnitOfWork
 from tests.conftest import _hash_password
@@ -330,3 +331,52 @@ async def test_the_server_does_not_start_without_its_database(app, on_zoho):
     with pytest.raises(client_module.CatalystError):
         async with app.router.lifespan_context(app):
             pass
+
+
+async def test_registering_files(client, on_zoho, admin, monkeypatch):
+    deleted = []
+    monkeypatch.setattr(
+        S3Service, "delete_object", lambda _self, key: deleted.append(key)
+    )
+    await client.post("/admin/tenants/", json=CENTRE, headers=admin)
+    centre_id = on_zoho.rows("tenants")[0]["id"]
+    accounts = ZohoUnitOfWork(stores.get_client()).accounts(stores.Scope.all_centres())
+    staff, member = [
+        headers_for(
+            await accounts.create(
+                email=f"new-{role.value}@example.com",
+                hashed_password="unused",
+                full_name="Anu",
+                role=role,
+                tenant_id=uuid.UUID(centre_id),
+            )
+        )
+        for role in (UserRole.ADMIN, UserRole.MEMBER)
+    ]
+    profile = await client.post("/profiles/", json={"gender": "female"}, headers=member)
+    base = f"/files/profiles/{profile.json()['id']}"
+
+    photos = [f"profile_photo/{centre_id}/2026/{name}.png" for name in "ab"]
+    for key in photos:
+        added = await client.patch(
+            f"{base}/media",
+            params={"object_key": key, "purpose": "profile_photo"},
+            headers=member,
+        )
+        assert added.status_code == 204, added.text
+    removed = await client.delete(
+        f"{base}/photos", params={"object_key": photos[0]}, headers=member
+    )
+    assert (removed.status_code, deleted) == (204, photos[:1])
+    mine = await client.get("/profiles/me", headers=member)
+    assert mine.json()["photo_keys"] == photos[1:]
+
+    for url, purpose, headers in (
+        ("/files/users/me/avatar", "avatar", member),
+        ("/files/tenant/logo", "tenant_logo", staff),
+    ):
+        params = {"object_key": f"{purpose}/{centre_id}/2026/a.png"}
+        saved = await client.patch(url, params=params, headers=headers)
+        assert saved.status_code == 204, saved.text
+    assert on_zoho.rows("tenants")[0]["logo_key"].startswith("tenant_logo/")
+    assert on_zoho.rows("users")[-1]["avatar_key"].startswith("avatar/")
