@@ -1,7 +1,8 @@
 """stores/zoho/table.py – Reading and writing one Data Store table."""
 
 import uuid
-from collections.abc import Awaitable, Callable, Collection
+from collections.abc import AsyncGenerator, Awaitable, Callable, Collection
+from contextlib import asynccontextmanager
 from datetime import UTC, datetime
 from typing import Any
 
@@ -16,6 +17,7 @@ from app.stores.zoho.schema import KEYS, decode, encode
 log = structlog.get_logger(__name__)
 
 PAGE_LIMIT = 300  # rows in one answer
+_WRITE_LIMIT = 200  # rows in one change
 _CONDITION_LIMIT = 5  # conditions in one query
 
 
@@ -45,6 +47,18 @@ class UndoLog:
                 await step()
             except Exception as exc:
                 log.error("catalyst_undo_failed", reason=type(exc).__name__)
+
+    @asynccontextmanager
+    async def savepoint(self) -> AsyncGenerator[None, None]:
+        """Take back only the changes made inside, if it fails."""
+        earlier, self._steps = self._steps, []
+        try:
+            yield
+        except BaseException:
+            await self.run()
+            raise
+        finally:
+            self._steps = earlier + self._steps
 
 
 def literal(value: Any) -> str:
@@ -84,17 +98,32 @@ class ZohoTable[Model: Base]:
         return rows[0] if rows else None
 
     async def select(
-        self, equals: dict[str, Any], *, offset: int = 0, limit: int = PAGE_LIMIT
+        self,
+        equals: dict[str, Any],
+        *,
+        order_by: str | None = None,
+        offset: int = 0,
+        limit: int = PAGE_LIMIT,
     ) -> list[Model]:
-        """Return the matching rows, oldest first."""
+        """Return the matching rows, by the given field and then oldest first."""
         try:
             where = self.where(equals)
         except (Unsearchable, NotStorable):
             return []  # no record can have such a value
+        order = f"{order_by}, ROWID" if order_by else "ROWID"
         rows = await self._client.query(
-            f"SELECT * FROM {self.name}{where} ORDER BY ROWID LIMIT {offset}, {limit}"
+            f"SELECT * FROM {self.name}{where} ORDER BY {order} LIMIT {offset}, {limit}"
         )
         return [self._load(row[self.name]) for row in rows]
+
+    async def select_all(self, equals: dict[str, Any]) -> list[Model]:
+        """Return every matching row, however many there are, oldest first."""
+        found: list[Model] = []
+        while True:
+            page = await self.select(equals, offset=len(found))
+            found += page
+            if len(page) < PAGE_LIMIT:
+                return found
 
     async def count(self, equals: dict[str, Any]) -> int:
         rows = await self._client.query(
@@ -140,7 +169,8 @@ class ZohoTable[Model: Base]:
             [saved] = await self._client.call(
                 "POST", path, json=[row], repeatable=False
             )
-            rowid = saved["ROWID"]
+            # A saved row has it as a number, but a found row as text.
+            rowid = str(saved["ROWID"])
         except NotUnique:
             await self._undo.run()
             raise
@@ -164,20 +194,35 @@ class ZohoTable[Model: Base]:
             rowid = record._rowid
             previous = {name: before[name] for name in changed}
             try:
-                await self._patch(rowid, changed)
+                await self._patch([{"ROWID": rowid, **changed}])
             except NotUnique:
                 await self._undo.run()
                 raise
-            self._undo.add(lambda: self._patch(rowid, previous))
+            self._undo.add(lambda: self._patch([{"ROWID": rowid, **previous}]))
         for name in changed:
             if name in self._columns:
                 setattr(record, name, decode(self._columns[name], after[name]))
         return record
 
-    async def _patch(self, rowid: str, values: dict[str, Any]) -> None:
-        await self._client.call(
-            "PATCH", f"/table/{self.name}/row", json=[{"ROWID": rowid, **values}]
-        )
+    async def update_all(self, equals: dict[str, Any], changes: dict[str, Any]) -> None:
+        """Make the same changes to every matching row. Not for fields in KEYS."""
+        after = {name: encode(self._columns[name], v) for name, v in changes.items()}
+        records = await self.select_all(equals)
+        for start in range(0, len(records), _WRITE_LIMIT):
+            some = records[start : start + _WRITE_LIMIT]
+            before = [
+                {
+                    "ROWID": record._rowid,
+                    **{n: encode(self._columns[n], getattr(record, n)) for n in after},
+                }
+                for record in some
+            ]
+            # Added first, as part of the rows may be saved when a call fails.
+            self._undo.add(lambda rows=before: self._patch(rows))
+            await self._patch([{"ROWID": record._rowid, **after} for record in some])
+
+    async def _patch(self, rows: list[dict[str, Any]]) -> None:
+        await self._client.call("PATCH", f"/table/{self.name}/row", json=rows)
 
     async def _delete(self, rowid: str) -> None:
         await self._client.call("DELETE", f"/table/{self.name}/row/{rowid}")
@@ -218,5 +263,5 @@ class ZohoTable[Model: Base]:
                 for column in self._columns
             }
         )
-        record._rowid = row["ROWID"]
+        record._rowid = str(row["ROWID"])
         return record

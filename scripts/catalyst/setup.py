@@ -53,6 +53,8 @@ async def set_up(client: CatalystClient, *, apply: bool) -> bool:
     """Return whether the project has everything it needs."""
     existing = {t["table_name"]: t for t in await client.call("GET", "/table") or []}
     ready = True
+    if others := sorted(existing.keys() - tables().keys()):
+        print(f"Also in this project: {', '.join(others)}")
     for name, wanted in tables().items():
         table = existing.get(name)
         if table is None:
@@ -76,6 +78,7 @@ async def set_up(client: CatalystClient, *, apply: bool) -> bool:
             print(f"{name}: missing {', '.join(c.name for c in missing)}")
             ready = False
         elif missing:
+            added = []
             # One at a time, so an error names the column that caused it.
             for column in missing:
                 try:
@@ -85,7 +88,9 @@ async def set_up(client: CatalystClient, *, apply: bool) -> bool:
                 except CatalystError as exc:
                     print(f"{name}.{column.name}: refused, {exc}")
                     ready = False
-            print(f"{name}: columns added")
+                else:
+                    added.append(column.name)
+            print(f"{name}: added {', '.join(added) or 'nothing'}")
     return ready
 
 

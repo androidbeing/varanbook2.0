@@ -35,6 +35,7 @@ from app.stores.base import NotStorable
 
 VARCHAR_LIMIT = 255
 TEXT_LIMIT = 10_000
+UNIQUE_VARCHAR_LIMIT = 2  # in one table; found by trying, as it is not documented
 
 # Unique fields must be short in Data Store. No real value here is longer.
 _SHORTENED = {
@@ -43,6 +44,10 @@ _SHORTENED = {
     ("file_records", "object_key"): 255,
     ("refresh_tokens", "token_hash"): 255,
 }
+
+
+# Made unique by a field in KEYS, as the table has no unique varchar left.
+_UNIQUE_BY_KEY = {("users", "phone")}
 
 
 @dataclass(frozen=True)
@@ -59,7 +64,7 @@ class Key:
     """An extra field worked out from the others, for uniqueness or searching."""
 
     column: Column
-    value: Callable[[dict[str, Any]], str | None]
+    value: Callable[[dict[str, Any]], str | int | None]
 
 
 def _joined(*names: str) -> Callable[[dict[str, Any]], str]:
@@ -72,12 +77,21 @@ def _while_active(row: dict[str, Any]) -> str | None:
     return _joined("user_id", "tenant_id")(row)
 
 
+def _digits_of_phone(row: dict[str, Any]) -> int | None:
+    """Also makes +91… and 91…, which reach the same person, count as one."""
+    digits = "".join(c for c in row["phone"] or "" if c in "0123456789")
+    if len(digits) > 18:
+        raise NotStorable("phone", "has too many digits.")
+    return int(digits) if digits else None
+
+
 def _key(name: str, unique: bool, value: Callable, mandatory: bool = True) -> Key:
     return Key(Column(name, "varchar", VARCHAR_LIMIT, mandatory, unique), value)
 
 
 # Each function receives the row as it is stored.
 KEYS: dict[str, Key] = {
+    "users": Key(Column("phone_key", "bigint", unique=True), _digits_of_phone),
     "profiles": _key("browse_key", False, _joined("tenant_id", "status", "gender")),
     "shortlists": _key("pair_key", True, _joined("from_profile_id", "to_profile_id")),
     "tenant_plan_overrides": _key(
@@ -204,6 +218,8 @@ def column_for(column: sa.Column) -> Column:
         elif unique:
             # KEYS holds a short unique field in its place.
             unique = False
+    if (column.table.name, column.name) in _UNIQUE_BY_KEY:
+        unique = False
     return Column(column.name, data_type, length, not column.nullable, unique)
 
 

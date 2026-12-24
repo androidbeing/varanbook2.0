@@ -21,12 +21,10 @@ import structlog
 from fastapi import Depends, HTTPException, status
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from jose import JWTError
-from sqlalchemy import select
-from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.auth.jwt import decode_token
-from app.database import get_db
 from app.models.user import User, UserRole
+from app.stores import Scope, UnitOfWork, get_uow
 
 log = structlog.get_logger(__name__)
 
@@ -36,7 +34,7 @@ _bearer = HTTPBearer(auto_error=True)
 
 async def get_current_user(
     credentials: Annotated[HTTPAuthorizationCredentials, Depends(_bearer)],
-    db: Annotated[AsyncSession, Depends(get_db)],
+    uow: Annotated[UnitOfWork, Depends(get_uow)],
 ) -> User:
     """
     Validate Bearer JWT and return the authenticated User ORM object.
@@ -64,8 +62,7 @@ async def get_current_user(
         )
 
     # Load user from the DB (ensures account hasn't been deleted/deactivated)
-    result = await db.execute(select(User).where(User.id == uuid.UUID(payload.sub)))
-    user = result.scalar_one_or_none()
+    user = await uow.accounts(Scope.all_centres()).get(uuid.UUID(payload.sub))
 
     if user is None or not user.is_active:
         raise credentials_exception

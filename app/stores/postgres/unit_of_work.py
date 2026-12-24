@@ -1,5 +1,8 @@
 """stores/postgres/unit_of_work.py – All stores on one database session."""
 
+from collections.abc import AsyncGenerator
+from contextlib import asynccontextmanager
+
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.stores.base import Scope
@@ -18,3 +21,8 @@ class PostgresUnitOfWork:
 
     def accounts(self, scope: Scope) -> PostgresAccountStore:
         return PostgresAccountStore(self._session, scope)
+
+    @asynccontextmanager
+    async def savepoint(self) -> AsyncGenerator[None, None]:
+        async with self._session.begin_nested():
+            yield

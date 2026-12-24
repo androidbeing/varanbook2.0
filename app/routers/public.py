@@ -16,7 +16,6 @@ from typing import Annotated
 import bcrypt as _bcrypt
 from fastapi import APIRouter, Depends, HTTPException, status
 from pydantic import BaseModel
-from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.auth.dependencies import require_admin
@@ -27,7 +26,7 @@ from app.models.tenant import Tenant
 from app.models.user import User, UserRole
 from app.schemas.tenant import SelfRegisterRequest, TenantPublicInfo
 from app.schemas.user import UserRead
-from app.stores import Scope, UnitOfWork, get_uow
+from app.stores import NotUnique, Scope, UnitOfWork, get_uow
 
 logger = logging.getLogger(__name__)
 
@@ -136,26 +135,21 @@ async def self_register(
             phone_verified_at = datetime.now(tz=UTC)
 
     # Create the member user
-    user = User(
-        tenant_id=tenant.id,
-        email=payload.email.lower() if payload.email else None,
-        hashed_password=_hash_password(payload.password),
-        full_name=payload.full_name,
-        phone=payload.phone,
-        role=UserRole.MEMBER,
-        is_active=True,
-        phone_verified_at=phone_verified_at,
-    )
-    db.add(user)
     try:
-        await db.flush()
-    except IntegrityError:
-        await db.rollback()
+        user = await uow.accounts(Scope.centre(tenant.id)).create(
+            tenant_id=tenant.id,
+            email=payload.email.lower() if payload.email else None,
+            hashed_password=_hash_password(payload.password),
+            full_name=payload.full_name,
+            phone=payload.phone,
+            role=UserRole.MEMBER,
+            is_active=True,
+            phone_verified_at=phone_verified_at,
+        )
+    except NotUnique:
         raise HTTPException(
             status_code=409, detail="Email or phone already registered."
         )
-
-    await db.refresh(user)
 
     # Pre-create profile with gender (same pattern as admin onboard)
     profile = Profile(

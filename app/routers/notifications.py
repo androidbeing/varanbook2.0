@@ -8,7 +8,6 @@ The notification job is placed on SQS for async delivery via Lambda → FCM.
 from typing import Annotated
 
 from fastapi import APIRouter, Depends, HTTPException, status
-from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.auth.dependencies import require_admin
@@ -17,6 +16,7 @@ from app.models.user import User
 from app.schemas.profile import NotificationEnqueue
 from app.services.devices import push_targets
 from app.services.notification import NotificationService
+from app.stores import Scope, UnitOfWork, get_uow
 
 router = APIRouter(prefix="/notifications", tags=["Push Notifications"])
 _notif_svc = NotificationService()
@@ -30,6 +30,7 @@ _notif_svc = NotificationService()
 async def enqueue_notification(
     payload: NotificationEnqueue,
     db: Annotated[AsyncSession, Depends(get_db)],
+    uow: Annotated[UnitOfWork, Depends(get_uow)],
     current_user: Annotated[User, Depends(require_admin)],
 ) -> dict:
     """
@@ -40,7 +41,7 @@ async def enqueue_notification(
     - Returns 202 Accepted immediately; delivery is async.
     """
     # Load target user
-    target = await db.get(User, payload.user_id)
+    target = await uow.accounts(Scope.all_centres()).get(payload.user_id)
     if not target:
         raise HTTPException(status_code=404, detail="Target user not found.")
 
@@ -88,6 +89,7 @@ async def broadcast_notification(
     title: str,
     body: str,
     db: Annotated[AsyncSession, Depends(get_db)],
+    uow: Annotated[UnitOfWork, Depends(get_uow)],
     current_user: Annotated[User, Depends(require_admin)],
 ) -> dict:
     """
@@ -96,13 +98,10 @@ async def broadcast_notification(
 
     Messages are batched in groups of 10 (SQS batch limit).
     """
-    result = await db.execute(
-        select(User).where(
-            User.tenant_id == current_user.tenant_id,
-            User.is_active == True,
-        )
-    )
-    targets = await push_targets(db, result.scalars().all())
+    # The platform admin has no centre, and reaches the platform's own accounts.
+    accounts = uow.accounts(Scope.all_centres())
+    recipients = await accounts.list_active(current_user.tenant_id)
+    targets = await push_targets(db, recipients)
 
     if not targets:
         return {"status": "no_recipients", "count": 0}
