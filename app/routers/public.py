@@ -16,7 +16,6 @@ from typing import Annotated
 import bcrypt as _bcrypt
 from fastapi import APIRouter, Depends, HTTPException, status
 from pydantic import BaseModel
-from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -28,6 +27,7 @@ from app.models.tenant import Tenant
 from app.models.user import User, UserRole
 from app.schemas.tenant import SelfRegisterRequest, TenantPublicInfo
 from app.schemas.user import UserRead
+from app.stores import Scope, UnitOfWork, get_uow
 
 logger = logging.getLogger(__name__)
 
@@ -39,12 +39,10 @@ def _hash_password(plain: str) -> str:
     return _bcrypt.hashpw(plain.encode(), _bcrypt.gensalt(12)).decode()
 
 
-async def _get_tenant_by_slug(slug: str, db: AsyncSession) -> Tenant:
+async def _get_tenant_by_slug(slug: str, uow: UnitOfWork) -> Tenant:
     """Fetch an active tenant by slug or raise 404."""
-    result = await db.execute(
-        select(Tenant).where(Tenant.slug == slug.lower(), Tenant.is_active.is_(True))
-    )
-    tenant = result.scalar_one_or_none()
+    centres = uow.centres(Scope.all_centres())
+    tenant = await centres.find_active_by_slug(slug.lower())
     if not tenant:
         raise HTTPException(status_code=404, detail="Centre not found.")
     return tenant
@@ -57,9 +55,9 @@ async def _get_tenant_by_slug(slug: str, db: AsyncSession) -> Tenant:
 )
 async def get_public_tenant(
     slug: str,
-    db: Annotated[AsyncSession, Depends(get_db)],
+    uow: Annotated[UnitOfWork, Depends(get_uow)],
 ) -> TenantPublicInfo:
-    tenant = await _get_tenant_by_slug(slug, db)
+    tenant = await _get_tenant_by_slug(slug, uow)
     return TenantPublicInfo(
         name=tenant.name,
         slug=tenant.slug,
@@ -106,8 +104,9 @@ async def self_register(
     slug: str,
     payload: SelfRegisterRequest,
     db: Annotated[AsyncSession, Depends(get_db)],
+    uow: Annotated[UnitOfWork, Depends(get_uow)],
 ) -> UserRead:
-    tenant = await _get_tenant_by_slug(slug, db)
+    tenant = await _get_tenant_by_slug(slug, uow)
 
     if not tenant.self_registration_enabled:
         raise HTTPException(
@@ -191,12 +190,13 @@ class SelfRegistrationStatus(BaseModel):
     summary="Get self-registration status for current tenant",
 )
 async def get_self_registration_status(
-    db: Annotated[AsyncSession, Depends(get_db)],
+    uow: Annotated[UnitOfWork, Depends(get_uow)],
     current_user: Annotated[User, Depends(require_admin)],
 ) -> SelfRegistrationStatus:
     if not current_user.tenant_id:
         raise HTTPException(status_code=400, detail="User has no tenant.")
-    tenant = await db.get(Tenant, current_user.tenant_id)
+    centres = uow.centres(Scope.centre(current_user.tenant_id))
+    tenant = await centres.get(current_user.tenant_id)
     if not tenant:
         raise HTTPException(status_code=404, detail="Tenant not found.")
     return SelfRegistrationStatus(
@@ -212,17 +212,16 @@ async def get_self_registration_status(
 )
 async def set_self_registration_status(
     body: SelfRegistrationStatus,
-    db: Annotated[AsyncSession, Depends(get_db)],
+    uow: Annotated[UnitOfWork, Depends(get_uow)],
     current_user: Annotated[User, Depends(require_admin)],
 ) -> SelfRegistrationStatus:
     if not current_user.tenant_id:
         raise HTTPException(status_code=400, detail="User has no tenant.")
-    tenant = await db.get(Tenant, current_user.tenant_id)
+    centres = uow.centres(Scope.centre(current_user.tenant_id))
+    tenant = await centres.get(current_user.tenant_id)
     if not tenant:
         raise HTTPException(status_code=404, detail="Tenant not found.")
-    tenant.self_registration_enabled = body.enabled
-    await db.flush()
-    await db.refresh(tenant)
+    tenant = await centres.update(tenant, self_registration_enabled=body.enabled)
     return SelfRegistrationStatus(
         enabled=tenant.self_registration_enabled,
         join_url_slug=tenant.slug,

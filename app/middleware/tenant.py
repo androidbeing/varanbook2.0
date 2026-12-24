@@ -16,13 +16,12 @@ from collections.abc import Callable
 
 import structlog
 from fastapi import Request, Response
-from sqlalchemy import select
 from starlette.middleware.base import BaseHTTPMiddleware
 from starlette.types import ASGIApp
 
 from app.config import get_settings
-from app.database import AsyncSessionLocal
 from app.models.tenant import Tenant
+from app.stores import Scope, open_uow
 
 log = structlog.get_logger(__name__)
 settings = get_settings()
@@ -95,15 +94,10 @@ class TenantMiddleware(BaseHTTPMiddleware):
             return None
 
     async def _fetch_by_id(self, tenant_id: uuid.UUID) -> Tenant | None:
-        async with AsyncSessionLocal() as session:
-            result = await session.execute(
-                select(Tenant).where(Tenant.id == tenant_id, Tenant.is_active == True)
-            )
-            return result.scalar_one_or_none()
+        async with open_uow() as uow:
+            tenant = await uow.centres(Scope.centre(tenant_id)).get(tenant_id)
+            return tenant if tenant and tenant.is_active else None
 
     async def _fetch_by_slug(self, slug: str) -> Tenant | None:
-        async with AsyncSessionLocal() as session:
-            result = await session.execute(
-                select(Tenant).where(Tenant.slug == slug, Tenant.is_active == True)
-            )
-            return result.scalar_one_or_none()
+        async with open_uow() as uow:
+            return await uow.centres(Scope.all_centres()).find_active_by_slug(slug)

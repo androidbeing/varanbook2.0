@@ -9,12 +9,10 @@ from typing import Annotated
 
 from fastapi import APIRouter, Depends, HTTPException, status
 from pydantic import BaseModel
-from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.auth.dependencies import get_current_user, require_admin
-from app.database import get_db
-from app.models.tenant import Tenant
 from app.models.user import User
+from app.stores import Scope, UnitOfWork, get_uow
 
 router = APIRouter(prefix="/castes", tags=["Caste Master"])
 
@@ -29,13 +27,14 @@ class CasteLockStatus(BaseModel):
     summary="List castes for the current tenant",
 )
 async def list_castes(
-    db: Annotated[AsyncSession, Depends(get_db)],
+    uow: Annotated[UnitOfWork, Depends(get_uow)],
     current_user: Annotated[User, Depends(get_current_user)],
 ) -> list[str]:
     """Return the caste list configured for the authenticated user's tenant."""
     if not current_user.tenant_id:
         return []
-    tenant = await db.get(Tenant, current_user.tenant_id)
+    centres = uow.centres(Scope.centre(current_user.tenant_id))
+    tenant = await centres.get(current_user.tenant_id)
     if not tenant:
         return []
     return tenant.castes or []
@@ -48,13 +47,14 @@ async def list_castes(
 )
 async def replace_castes(
     castes: list[str],
-    db: Annotated[AsyncSession, Depends(get_db)],
+    uow: Annotated[UnitOfWork, Depends(get_uow)],
     current_user: Annotated[User, Depends(require_admin)],
 ) -> list[str]:
     """Overwrite the tenant's caste list. Duplicates are removed."""
     if not current_user.tenant_id:
         raise HTTPException(status_code=400, detail="User has no tenant.")
-    tenant = await db.get(Tenant, current_user.tenant_id)
+    centres = uow.centres(Scope.centre(current_user.tenant_id))
+    tenant = await centres.get(current_user.tenant_id)
     if not tenant:
         raise HTTPException(status_code=404, detail="Tenant not found.")
     # Deduplicate while preserving order
@@ -65,9 +65,7 @@ async def replace_castes(
         if stripped and stripped not in seen:
             seen.add(stripped)
             unique.append(stripped)
-    tenant.castes = unique
-    await db.flush()
-    await db.refresh(tenant)
+    tenant = await centres.update(tenant, castes=unique)
     return tenant.castes or []
 
 
@@ -79,13 +77,14 @@ async def replace_castes(
 )
 async def add_caste(
     caste: str,
-    db: Annotated[AsyncSession, Depends(get_db)],
+    uow: Annotated[UnitOfWork, Depends(get_uow)],
     current_user: Annotated[User, Depends(require_admin)],
 ) -> list[str]:
     """Append a single caste to the tenant's list if not already present."""
     if not current_user.tenant_id:
         raise HTTPException(status_code=400, detail="User has no tenant.")
-    tenant = await db.get(Tenant, current_user.tenant_id)
+    centres = uow.centres(Scope.centre(current_user.tenant_id))
+    tenant = await centres.get(current_user.tenant_id)
     if not tenant:
         raise HTTPException(status_code=404, detail="Tenant not found.")
     current = list(tenant.castes or [])
@@ -95,9 +94,7 @@ async def add_caste(
     if stripped in current:
         raise HTTPException(status_code=409, detail=f"'{stripped}' already exists.")
     current.append(stripped)
-    tenant.castes = current
-    await db.flush()
-    await db.refresh(tenant)
+    tenant = await centres.update(tenant, castes=current)
     return tenant.castes or []
 
 
@@ -108,13 +105,14 @@ async def add_caste(
 )
 async def remove_caste(
     caste_name: str,
-    db: Annotated[AsyncSession, Depends(get_db)],
+    uow: Annotated[UnitOfWork, Depends(get_uow)],
     current_user: Annotated[User, Depends(require_admin)],
 ) -> list[str]:
     """Remove a single caste from the tenant's list."""
     if not current_user.tenant_id:
         raise HTTPException(status_code=400, detail="User has no tenant.")
-    tenant = await db.get(Tenant, current_user.tenant_id)
+    centres = uow.centres(Scope.centre(current_user.tenant_id))
+    tenant = await centres.get(current_user.tenant_id)
     if not tenant:
         raise HTTPException(status_code=404, detail="Tenant not found.")
     current = list(tenant.castes or [])
@@ -123,9 +121,7 @@ async def remove_caste(
             status_code=404, detail=f"'{caste_name}' not found in caste list."
         )
     current.remove(caste_name)
-    tenant.castes = current
-    await db.flush()
-    await db.refresh(tenant)
+    tenant = await centres.update(tenant, castes=current)
     return tenant.castes or []
 
 
@@ -138,13 +134,14 @@ async def remove_caste(
     summary="Get caste lock status for the current tenant",
 )
 async def get_lock_status(
-    db: Annotated[AsyncSession, Depends(get_db)],
+    uow: Annotated[UnitOfWork, Depends(get_uow)],
     current_user: Annotated[User, Depends(get_current_user)],
 ) -> CasteLockStatus:
     """Return whether the tenant has caste-based profile filtering enabled."""
     if not current_user.tenant_id:
         return CasteLockStatus(caste_locked=False)
-    tenant = await db.get(Tenant, current_user.tenant_id)
+    centres = uow.centres(Scope.centre(current_user.tenant_id))
+    tenant = await centres.get(current_user.tenant_id)
     if not tenant:
         return CasteLockStatus(caste_locked=False)
     return CasteLockStatus(caste_locked=tenant.caste_locked)
@@ -157,16 +154,15 @@ async def get_lock_status(
 )
 async def set_lock_status(
     body: CasteLockStatus,
-    db: Annotated[AsyncSession, Depends(get_db)],
+    uow: Annotated[UnitOfWork, Depends(get_uow)],
     current_user: Annotated[User, Depends(require_admin)],
 ) -> CasteLockStatus:
     """Enable or disable caste-based profile filtering for the tenant."""
     if not current_user.tenant_id:
         raise HTTPException(status_code=400, detail="User has no tenant.")
-    tenant = await db.get(Tenant, current_user.tenant_id)
+    centres = uow.centres(Scope.centre(current_user.tenant_id))
+    tenant = await centres.get(current_user.tenant_id)
     if not tenant:
         raise HTTPException(status_code=404, detail="Tenant not found.")
-    tenant.caste_locked = body.caste_locked
-    await db.flush()
-    await db.refresh(tenant)
+    tenant = await centres.update(tenant, caste_locked=body.caste_locked)
     return CasteLockStatus(caste_locked=tenant.caste_locked)

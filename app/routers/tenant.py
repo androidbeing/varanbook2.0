@@ -11,15 +11,11 @@ from typing import Annotated
 
 import bcrypt as _bcrypt
 from fastapi import APIRouter, Depends, HTTPException, Query, status
-from sqlalchemy import func, select
-from sqlalchemy.exc import IntegrityError
-from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.auth.dependencies import require_super_admin
-from app.database import get_db
-from app.models.tenant import Tenant
 from app.models.user import User, UserRole
 from app.schemas.tenant import TenantCreate, TenantList, TenantRead, TenantUpdate
+from app.stores import NotUnique, Scope, UnitOfWork, get_uow
 
 router = APIRouter(prefix="/admin/tenants", tags=["Tenant Management"])
 
@@ -32,7 +28,7 @@ router = APIRouter(prefix="/admin/tenants", tags=["Tenant Management"])
 )
 async def create_tenant(
     payload: TenantCreate,
-    db: Annotated[AsyncSession, Depends(get_db)],
+    uow: Annotated[UnitOfWork, Depends(get_uow)],
     _: Annotated[User, Depends(require_super_admin)],
 ) -> TenantRead:
     """
@@ -44,17 +40,13 @@ async def create_tenant(
       with a generated temp password and a welcome email is dispatched
     """
     tenant_data = payload.model_dump(exclude={"admin_email", "admin_name"})
-    tenant = Tenant(**tenant_data)
-    db.add(tenant)
     try:
-        await db.flush()  # catch DB constraint errors before commit
-    except IntegrityError:
-        await db.rollback()
+        tenant = await uow.centres(Scope.all_centres()).create(**tenant_data)
+    except NotUnique:
         raise HTTPException(
             status_code=status.HTTP_409_CONFLICT,
             detail=f"Tenant with slug '{payload.slug}' already exists.",
         )
-    await db.refresh(tenant)
 
     temp_password: str | None = None
 
@@ -62,19 +54,16 @@ async def create_tenant(
         admin_name = payload.admin_name or payload.contact_person
         temp_password = secrets.token_urlsafe(12)
         hashed = _bcrypt.hashpw(temp_password.encode(), _bcrypt.gensalt(12)).decode()
-        admin_user = User(
-            tenant_id=tenant.id,
-            email=payload.admin_email,
-            hashed_password=hashed,
-            full_name=admin_name,
-            role=UserRole.ADMIN,
-            is_active=True,
-        )
-        db.add(admin_user)
         try:
-            await db.flush()
-        except IntegrityError:
-            await db.rollback()
+            await uow.accounts(Scope.centre(tenant.id)).create(
+                tenant_id=tenant.id,
+                email=payload.admin_email,
+                hashed_password=hashed,
+                full_name=admin_name,
+                role=UserRole.ADMIN,
+                is_active=True,
+            )
+        except NotUnique:
             raise HTTPException(
                 status_code=status.HTTP_409_CONFLICT,
                 detail=f"Admin email '{payload.admin_email}' is already registered.",
@@ -102,46 +91,24 @@ async def create_tenant(
     summary="List all tenants (paginated)",
 )
 async def list_tenants(
-    db: Annotated[AsyncSession, Depends(get_db)],
+    uow: Annotated[UnitOfWork, Depends(get_uow)],
     _: Annotated[User, Depends(require_super_admin)],
     page: int = Query(1, ge=1),
     page_size: int = Query(20, ge=1, le=100),
     is_active: bool | None = Query(None),
 ) -> TenantList:
     """Return paginated list of tenants. Optionally filter by active status."""
-    query = select(Tenant)
-    if is_active is not None:
-        query = query.where(Tenant.is_active == is_active)
-
-    total_result = await db.execute(select(func.count()).select_from(query.subquery()))
-    total = total_result.scalar_one()
-
-    items_result = await db.execute(
-        query.offset((page - 1) * page_size).limit(page_size)
+    centres = uow.centres(Scope.all_centres())
+    tenants, total = await centres.list_page(
+        is_active=is_active, page=page, page_size=page_size
     )
-    tenant_objs = items_result.scalars().all()
-
-    # Count active members per tenant in one query
-    if tenant_objs:
-        tenant_ids = [t.id for t in tenant_objs]
-        cnt_result = await db.execute(
-            select(User.tenant_id, func.count().label("cnt"))
-            .where(
-                User.tenant_id.in_(tenant_ids),
-                User.role == UserRole.MEMBER,
-                User.is_active.is_(True),
-            )
-            .group_by(User.tenant_id)
-        )
-        count_map: dict = {row.tenant_id: row.cnt for row in cnt_result}
-    else:
-        count_map = {}
+    count_map = await centres.count_active_members([t.id for t in tenants])
 
     items = [
         TenantRead.model_validate(t).model_copy(
             update={"active_members_count": count_map.get(t.id, 0)}
         )
-        for t in tenant_objs
+        for t in tenants
     ]
 
     return TenantList(items=items, total=total, page=page, page_size=page_size)
@@ -154,10 +121,11 @@ async def list_tenants(
 )
 async def get_tenant(
     tenant_id: uuid.UUID,
-    db: Annotated[AsyncSession, Depends(get_db)],
+    uow: Annotated[UnitOfWork, Depends(get_uow)],
     _: Annotated[User, Depends(require_super_admin)],
 ) -> TenantRead:
-    tenant = await db.get(Tenant, tenant_id)
+    centres = uow.centres(Scope.all_centres())
+    tenant = await centres.get(tenant_id)
     if not tenant:
         raise HTTPException(status_code=404, detail="Tenant not found.")
     return TenantRead.model_validate(tenant)
@@ -171,19 +139,16 @@ async def get_tenant(
 async def update_tenant(
     tenant_id: uuid.UUID,
     payload: TenantUpdate,
-    db: Annotated[AsyncSession, Depends(get_db)],
+    uow: Annotated[UnitOfWork, Depends(get_uow)],
     _: Annotated[User, Depends(require_super_admin)],
 ) -> TenantRead:
-    tenant = await db.get(Tenant, tenant_id)
+    centres = uow.centres(Scope.all_centres())
+    tenant = await centres.get(tenant_id)
     if not tenant:
         raise HTTPException(status_code=404, detail="Tenant not found.")
 
     # Apply only the provided fields (partial update)
-    for field, value in payload.model_dump(exclude_none=True).items():
-        setattr(tenant, field, value)
-
-    await db.flush()
-    await db.refresh(tenant)
+    tenant = await centres.update(tenant, **payload.model_dump(exclude_none=True))
     return TenantRead.model_validate(tenant)
 
 
@@ -194,11 +159,11 @@ async def update_tenant(
 )
 async def deactivate_tenant(
     tenant_id: uuid.UUID,
-    db: Annotated[AsyncSession, Depends(get_db)],
+    uow: Annotated[UnitOfWork, Depends(get_uow)],
     _: Annotated[User, Depends(require_super_admin)],
 ) -> None:
-    tenant = await db.get(Tenant, tenant_id)
+    centres = uow.centres(Scope.all_centres())
+    tenant = await centres.get(tenant_id)
     if not tenant:
         raise HTTPException(status_code=404, detail="Tenant not found.")
-    tenant.is_active = False
-    await db.flush()
+    await centres.update(tenant, is_active=False)

@@ -8,15 +8,15 @@
 
 ## Phase 1: Setup
 
-- [ ] T001 Save the current API description in `tests/snapshots/openapi.json`, with a comparison test in `tests/test_api_contract.py`
-- [ ] T002 [P] Add `tests/test_architecture.py`, which lists files that still use the database directly and fails when the list grows
-- [ ] T003 [P] Record the number of queries for browsing, profile and interest lists in `tests/test_query_counts.py`
+- [x] T001 Save the current API description in `tests/snapshots/openapi.json`, with a comparison test in `tests/test_api_contract.py`
+- [x] T002 [P] Add `tests/test_architecture.py`, which lists files that still use the database directly and fails when the list grows
+- [x] T003 [P] Record the number of queries for browsing, profile and interest lists in `tests/test_query_counts.py`
 
 ## Phase 2: Foundational
 
-- [ ] T004 Create `Scope`, `UnitOfWork` and `NotUnique` in `app/stores/base.py`
-- [ ] T005 Write the store interfaces in `app/stores/interfaces.py`
-- [ ] T006 Provide `get_uow` beside `get_db` in `app/database.py`, sharing one session during the change
+- [x] T004 Create `Scope`, `NotUnique` and `OutsideScope` in `app/stores/base.py`
+- [x] T005 Write the store interfaces and `UnitOfWork` in `app/stores/interfaces.py`
+- [x] T006 Provide `get_uow` in `app/stores/__init__.py`, sharing `get_db`'s session during the change, and `open_uow` for work outside a request
 
 **Checkpoint**: Areas can move one at a time while the rest still works.
 
@@ -24,8 +24,8 @@
 
 **Goal**: Every area moves with unchanged results. **Independent test**: the existing suite and T001.
 
-- [ ] T007 [US1] Move centres and communities to `app/stores/postgres/centres.py` from `app/routers/tenant.py`, `castes.py` and `public.py`
-- [ ] T008 [US1] Move accounts, sessions and password resets to `app/stores/postgres/accounts.py` from `app/routers/users.py`, `public.py` and `app/auth/dependencies.py`
+- [x] T007 [US1] Move centres and communities to `app/stores/postgres/centres.py` from `app/routers/tenant.py`, `castes.py`, `public.py` and `app/middleware/tenant.py`
+- [ ] T008 [US1] Move accounts, sessions and password resets to `app/stores/postgres/accounts.py` from `app/routers/users.py`, `public.py`, `notifications.py` and `app/auth/dependencies.py`
 - [ ] T009 [US1] Move profiles and partner preferences to `app/stores/postgres/profiles.py` from `app/routers/profiles.py`, `partner_preference.py` and `app/services/profile_access.py`
 - [ ] T010 [US1] Move interests to `app/stores/postgres/interests.py` from `app/routers/shortlist.py`
 - [ ] T011 [US1] Move plans and memberships, with the hourly and daily jobs, to `app/stores/postgres/plans.py` from `app/routers/membership_plans.py` and `app/main.py`
