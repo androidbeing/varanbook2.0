@@ -101,13 +101,17 @@ async def _erase(uow: UnitOfWork, user: User, profile: Profile | None) -> None:
     )
 
 
-async def erase_job() -> int:
-    """Entry point for schedulers: opens its own database connection."""
+async def erase_overdue() -> int:
     from app.services.s3 import S3Service
 
+    async with open_uow() as uow:
+        return await erase_due_accounts(uow, S3Service())
+
+
+async def erase_job() -> int:
+    """Entry point for schedulers that start a new event loop for each run."""
     try:
-        async with open_uow() as uow:
-            return await erase_due_accounts(uow, S3Service())
+        return await erase_overdue()
     finally:
         # Each scheduled run has its own event loop, so connections must not
         # outlive it.

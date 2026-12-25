@@ -23,30 +23,29 @@ variable "project_name" {
 }
 
 ################################################################################
-# Existing RDS PostgreSQL
+# Zoho Catalyst Data Store (read by scripts/deploy.ps1)
 ################################################################################
-variable "db_host" {
-  description = "RDS endpoint (e.g. mydb.xxxx.ap-south-1.rds.amazonaws.com)"
-  type        = string
-}
-
-variable "db_port" {
-  type    = number
-  default = 5432
-}
-
-variable "db_name" {
+variable "zoho_client_id" {
   type    = string
-  default = "varanbook"
+  default = ""
 }
 
-variable "db_username" {
-  type = string
-}
-
-variable "db_password" {
+variable "zoho_client_secret" {
   type      = string
+  default   = ""
   sensitive = true
+}
+
+variable "zoho_refresh_token" {
+  type      = string
+  default   = ""
+  sensitive = true
+}
+
+variable "catalyst_project_id" {
+  description = "The live Catalyst project, in the India data centre"
+  type        = string
+  default     = ""
 }
 
 ################################################################################
@@ -59,7 +58,7 @@ variable "lightsail_power" {
 }
 
 variable "lightsail_scale" {
-  description = "Number of compute nodes (1 = single, 2+ = HA)"
+  description = "Number of compute nodes. Keep 1: each node also runs the regular jobs, so 2 would do them twice"
   type        = number
   default     = 1
 }

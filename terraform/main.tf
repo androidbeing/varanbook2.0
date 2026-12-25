@@ -10,7 +10,7 @@
 #   1. AWS CLI configured  (aws configure)
 #   2. Docker Desktop running
 #   3. Terraform >= 1.6    (winget install Hashicorp.Terraform)
-#   4. An existing RDS PostgreSQL instance – fill in db_* in terraform.tfvars
+#   4. A Zoho Catalyst project – fill in zoho_* and catalyst_* in terraform.tfvars
 #
 # Usage:
 #   cd terraform

@@ -69,7 +69,7 @@ async def warn_of_ending_memberships() -> None:
     await _send_to_each(ending, _send)
 
 
-async def repeat(job: Callable[[], Awaitable[None]], every: timedelta) -> None:
+async def repeat(job: Callable[[], Awaitable[object]], every: timedelta) -> None:
     """Run the job after each pause, until cancelled."""
     while True:
         await asyncio.sleep(every.total_seconds())

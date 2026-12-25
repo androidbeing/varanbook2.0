@@ -27,8 +27,7 @@ class Settings(BaseSettings):
     DATABASE_MAX_OVERFLOW: int = 20
 
     # ── Zoho Catalyst Data Store ──────────────────────────────────────────────
-    # "zoho" keeps every record in Data Store and needs no DATABASE_URL. It is for
-    # testing until feature 003 is finished.
+    # "zoho" keeps every record in Data Store and needs no DATABASE_URL.
     DATA_BACKEND: Literal["postgres", "zoho"] = "postgres"
     ZOHO_CLIENT_ID: str = ""
     ZOHO_CLIENT_SECRET: str = ""
@@ -102,8 +101,12 @@ class Settings(BaseSettings):
         if self.DATA_BACKEND == "postgres" and self.DATABASE_URL is None:
             raise ValueError("DATA_BACKEND=postgres also needs DATABASE_URL.")
         if self.DATA_BACKEND == "zoho":
-            if self.APP_ENV == "production":
-                raise ValueError("DATA_BACKEND=zoho is not ready for production yet.")
+            live = self.CATALYST_ENVIRONMENT == "Production"
+            if live != (self.APP_ENV == "production"):
+                raise ValueError(
+                    "Set both APP_ENV and CATALYST_ENVIRONMENT to production, or"
+                    " neither, to keep test and real members apart."
+                )
             missing = [
                 name
                 for name in (

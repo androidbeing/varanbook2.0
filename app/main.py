@@ -9,11 +9,9 @@ Patterns used:
   - Global exception handler for clean error responses
 """
 
-import asyncio
 import time
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
-from datetime import timedelta
 
 import structlog
 import uvicorn
@@ -38,12 +36,7 @@ from app.routers.public import self_reg_router
 from app.routers.safety import router as safety_router
 from app.routers.shortlist import router as shortlist_router
 from app.routers.users import auth_router, users_router
-from app.services.membership_jobs import (
-    end_overdue_memberships,
-    repeat,
-    warn_of_ending_memberships,
-)
-from app.stores import NotStorable, Unavailable, connect, disconnect, repair
+from app.stores import NotStorable, Unavailable, connect, disconnect
 
 # ── Configure structured logging ───────────────────────────────────────────────
 structlog.configure(
@@ -63,8 +56,8 @@ settings = get_settings()
 @asynccontextmanager
 async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     """
-    Startup: log banner, verify DB connectivity, start background tasks.
-    Shutdown: cancel background tasks, dispose connection pool.
+    Startup: log banner, verify DB connectivity. Regular work runs in app/jobs.py.
+    Shutdown: dispose connection pool.
     """
     log.info(
         "startup",
@@ -76,18 +69,8 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     await connect()
     log.info("db_connected")
 
-    jobs = [
-        asyncio.create_task(repeat(end_overdue_memberships, timedelta(hours=1))),
-        # Daily, as it reads every member, and Zoho charges for reading.
-        asyncio.create_task(repeat(repair, timedelta(days=1))),
-        asyncio.create_task(repeat(warn_of_ending_memberships, timedelta(days=1))),
-    ]
-
     yield  # ── application runs here ──────────────────────────────────────────
 
-    for job in jobs:
-        job.cancel()
-    await asyncio.gather(*jobs, return_exceptions=True)
     await disconnect()
     log.info("shutdown", app=settings.APP_NAME)
 
