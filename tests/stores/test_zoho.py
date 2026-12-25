@@ -2,6 +2,9 @@
 
 import asyncio
 import json
+import os
+import subprocess
+import sys
 import uuid
 from datetime import UTC, date, datetime, time
 from decimal import Decimal
@@ -28,7 +31,7 @@ from app.stores.zoho.schema import (
     tables,
 )
 from app.stores.zoho.table import UndoLog, Unsearchable, ZohoTable, literal
-from app.stores.zoho.unit_of_work import zoho_unit_of_work
+from app.stores.zoho.unit_of_work import ZohoUnitOfWork, zoho_unit_of_work
 from scripts.catalyst.probe import prepare, probe
 from scripts.catalyst.setup import set_up
 from tests.stores.builders import (
@@ -335,12 +338,30 @@ async def test_probe_cleans_up():
     assert catalyst.rows("zz_probe") == []
 
 
+@pytest.mark.asyncio
+async def test_a_unit_of_work_asks_once_until_something_changes(catalyst):
+    centres = ZohoUnitOfWork(catalyst.client()).centres(Scope.all_centres())
+    centre = await centres.create(
+        name="Centre",
+        slug="centre",
+        contact_person="Ravi",
+        contact_email="c@example.com",
+        contact_number="+919876543210",
+    )
+    asked = len(catalyst.requests)
+    first, second = await centres.get(centre.id), await centres.get(centre.id)
+    assert len(catalyst.requests) == asked + 1
+    assert first is not second
+    await centres.update(first, name="Renamed")
+    assert (await centres.get(centre.id)).name == "Renamed"
+
+
 # ── Settings ──────────────────────────────────────────────────────────────────
 def test_zoho_needs_its_keys_and_is_not_for_production_yet():
     basics = {
         "_env_file": None,
         "SECRET_KEY": "x" * 32,
-        "DATABASE_URL": "postgresql+asyncpg://u:p@localhost/db",
+        "DATABASE_URL": "",
         "DATA_BACKEND": "zoho",
     }
     keys = {
@@ -356,7 +377,24 @@ def test_zoho_needs_its_keys_and_is_not_for_production_yet():
         Settings(**{**basics, **keys, "ZOHO_REFRESH_TOKEN": "", "APP_ENV": "staging"})
     with pytest.raises(ValueError, match="not ready for production"):
         Settings(**basics, **keys, APP_ENV="production")
-    assert Settings(**basics, **keys, APP_ENV="development").DATA_BACKEND == "zoho"
+    settings = Settings(**basics, **keys, APP_ENV="development")
+    assert (settings.DATA_BACKEND, settings.DATABASE_URL) == ("zoho", None)
+
+
+def test_postgres_needs_its_address(monkeypatch):
+    monkeypatch.delenv("DATABASE_URL", raising=False)
+    with pytest.raises(ValueError, match="DATABASE_URL"):
+        Settings(_env_file=None, SECRET_KEY="x" * 32, DATA_BACKEND="postgres")
+
+
+def test_the_server_loads_without_a_database_address():
+    """In a process of its own, as the engine is made when the code is loaded."""
+    env = {k: v for k, v in os.environ.items() if k != "DATABASE_URL"}
+    keys = ("CLIENT_ID", "CLIENT_SECRET", "REFRESH_TOKEN")
+    env |= {f"ZOHO_{key}": "x" for key in keys}
+    env |= {"CATALYST_PROJECT_ID": "1", "DATA_BACKEND": "zoho", "DATABASE_URL": ""}
+    code = "import lambda_handler, app.database as d; assert d.engine is None"
+    subprocess.run([sys.executable, "-c", code], env=env, check=True)
 
 
 @pytest.mark.asyncio

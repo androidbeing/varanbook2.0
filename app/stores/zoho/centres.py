@@ -7,12 +7,12 @@ from typing import Any
 from app.models.tenant import Tenant
 from app.models.user import User, UserRole
 from app.stores.base import Scope
-from app.stores.zoho.client import CatalystClient
+from app.stores.zoho.client import Catalyst
 from app.stores.zoho.table import UndoLog, ZohoTable
 
 
 class ZohoCentreStore:
-    def __init__(self, client: CatalystClient, scope: Scope, undo: UndoLog) -> None:
+    def __init__(self, client: Catalyst, scope: Scope, undo: UndoLog) -> None:
         self._scope = scope
         self._centres = ZohoTable(client, Tenant, undo)
         self._accounts = ZohoTable(client, User, undo)

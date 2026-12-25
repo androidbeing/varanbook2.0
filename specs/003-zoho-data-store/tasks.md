@@ -24,7 +24,7 @@
 - [x] T005 [US1] Build centres and accounts in `app/stores/zoho/`, passing their suites
 - [x] T006 [US1] Build profiles, with `browse_key`, and interests, with `pair_key`, in `app/stores/zoho/`, passing their suites
 - [ ] T007 [US1] Remove half-made records in `app/stores/zoho/repair.py`
-- [ ] T008 [US1] Fill the test project with invented members in `scripts/catalyst/seed_invented.py`, and measure 20 people browsing in `scripts/catalyst/load_test.py`
+- [ ] T008 [US1] Fill the test project with invented members in `scripts/catalyst/seed_invented.py`, and measure 20 people browsing in `scripts/catalyst/load_test.py`. Run it near Zoho's data centre: from the development container one question takes 0.25 s, nearly all of it distance
 - [ ] T009 [US1] Check what an outside sign-up can read
 - [ ] T010 [US1] Write results and measured cost in `specs/003-zoho-data-store/proof-report.md`
 
@@ -36,7 +36,8 @@
 
 - [x] T011 [US2] Build plans, with prices in paise and `active_key`, in `app/stores/zoho/plans.py`
 - [x] T012 [P] [US2] Build safety and the activity log in `app/stores/zoho/` (files need no store, see 002 T012)
-- [ ] T013 [US2] Start the server without `DATABASE_URL` when Data Store is chosen, in `app/config.py` and `app/database.py`
+- [x] T013 [US2] Start the server without `DATABASE_URL` when Data Store is chosen, in `app/config.py` and `app/database.py`
+- [x] T013a [US2] Use the whole app on the test project with `scripts/catalyst/check_app.py`, and ask Zoho each question only once per request (all 22 checks passed on 24 December 2026)
 - [ ] T014 [US2] Send the Catalyst settings instead of the AWS database settings in `scripts/deploy.ps1`, `scripts/_do_deploy.py` and `terraform/`
 
 ## Phase 5: User Story 3 - Open with a clean database (P2)

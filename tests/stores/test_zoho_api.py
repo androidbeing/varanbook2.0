@@ -6,12 +6,14 @@ import httpx
 import pytest
 
 from app import stores
+from app.main import create_app
 from app.models.user import User, UserRole
 from app.services.account_deletion import erase_job
 from app.services.email import EmailService
 from app.services.s3 import S3Service
 from app.stores.zoho import client as client_module
 from app.stores.zoho.unit_of_work import ZohoUnitOfWork
+from scripts.catalyst.check_app import CheckRun
 from tests.conftest import _hash_password
 from tests.helpers import headers_for
 from tests.stores.fake_catalyst import FakeCatalyst
@@ -460,3 +462,12 @@ async def test_the_daily_erasure_can_run_repeatedly(on_zoho, monkeypatch):
     client_module.get_client.cache_clear()
     for _ in range(2):
         assert await erase_job() == 0
+
+
+async def test_the_check_of_the_whole_app_passes_and_cleans_up(on_zoho, capsys):
+    # Not the `app` fixture, which turns the activity log off.
+    passed = await CheckRun(create_app(), stores.get_client()).run()
+    output = capsys.readouterr().out
+    assert passed, output
+    for table in on_zoho.columns:
+        assert on_zoho.rows(table) == [], table

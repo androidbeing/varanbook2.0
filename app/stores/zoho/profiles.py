@@ -10,7 +10,7 @@ from app.models.profile import Gender, Profile, ProfileStatus
 from app.models.safety import MemberBlock
 from app.models.user import User, UserRole
 from app.stores.base import Scope
-from app.stores.zoho.client import CatalystClient
+from app.stores.zoho.client import Catalyst
 from app.stores.zoho.dependants import delete_with_dependants
 from app.stores.zoho.schema import encode
 from app.stores.zoho.table import UndoLog, ZohoTable, holds
@@ -25,7 +25,7 @@ def copies_of(account: User) -> dict[str, str]:
 
 
 class ZohoProfileStore:
-    def __init__(self, client: CatalystClient, scope: Scope, undo: UndoLog) -> None:
+    def __init__(self, client: Catalyst, scope: Scope, undo: UndoLog) -> None:
         self._client = client
         self._undo = undo
         self._scope = scope

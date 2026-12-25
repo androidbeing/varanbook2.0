@@ -20,13 +20,15 @@ class Settings(BaseSettings):
     SECRET_KEY: str  # must be set in env; no default for security
 
     # ── Database ──────────────────────────────────────────────────────────────
-    DATABASE_URL: PostgresDsn  # e.g. postgresql+asyncpg://user:pass@host/db
+    # Needed only when DATA_BACKEND is "postgres".
+    # Example: postgresql+asyncpg://user:pass@host/db
+    DATABASE_URL: PostgresDsn | None = None
     DATABASE_POOL_SIZE: int = 10
     DATABASE_MAX_OVERFLOW: int = 20
 
     # ── Zoho Catalyst Data Store ──────────────────────────────────────────────
-    # "zoho" is for trying the stores that are ready. Until feature 002 and 003
-    # are finished, the rest of the server still uses DATABASE_URL.
+    # "zoho" keeps every record in Data Store and needs no DATABASE_URL. It is for
+    # testing until feature 003 is finished.
     DATA_BACKEND: Literal["postgres", "zoho"] = "postgres"
     ZOHO_CLIENT_ID: str = ""
     ZOHO_CLIENT_SECRET: str = ""
@@ -87,14 +89,18 @@ class Settings(BaseSettings):
 
     @field_validator("DATABASE_URL", mode="before")
     @classmethod
-    def validate_db_url(cls, v: str) -> str:
-        """Ensure the async driver prefix is present."""
+    def validate_db_url(cls, v: str | None) -> str | None:
+        """Ensure the async driver prefix is present. Blank means not set."""
+        if not v:
+            return None
         if "asyncpg" not in v and "postgresql" in v:
             return v.replace("postgresql://", "postgresql+asyncpg://", 1)
         return v
 
     @model_validator(mode="after")
     def validate_data_backend(self) -> Self:
+        if self.DATA_BACKEND == "postgres" and self.DATABASE_URL is None:
+            raise ValueError("DATA_BACKEND=postgres also needs DATABASE_URL.")
         if self.DATA_BACKEND == "zoho":
             if self.APP_ENV == "production":
                 raise ValueError("DATA_BACKEND=zoho is not ready for production yet.")

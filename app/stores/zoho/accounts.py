@@ -10,14 +10,14 @@ from app.models.profile import Profile
 from app.models.refresh_token import RefreshToken
 from app.models.user import User, UserRole
 from app.stores.base import Scope
-from app.stores.zoho.client import CatalystClient
+from app.stores.zoho.client import Catalyst
 from app.stores.zoho.dependants import delete_with_dependants
 from app.stores.zoho.profiles import copies_of
 from app.stores.zoho.table import UndoLog, ZohoTable
 
 
 class ZohoAccountStore:
-    def __init__(self, client: CatalystClient, scope: Scope, undo: UndoLog) -> None:
+    def __init__(self, client: Catalyst, scope: Scope, undo: UndoLog) -> None:
         self._client = client
         self._undo = undo
         self._scope = scope

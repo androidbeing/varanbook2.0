@@ -14,12 +14,12 @@ from app.models.membership_plan import (
 )
 from app.models.user import User
 from app.stores.base import Scope
-from app.stores.zoho.client import CatalystClient
+from app.stores.zoho.client import Catalyst
 from app.stores.zoho.table import UndoLog, ZohoTable, holds
 
 
 class ZohoPlanStore:
-    def __init__(self, client: CatalystClient, scope: Scope, undo: UndoLog) -> None:
+    def __init__(self, client: Catalyst, scope: Scope, undo: UndoLog) -> None:
         self._scope = scope
         self._plans = ZohoTable(client, MembershipPlanTemplate, undo)
         self._prices = ZohoTable(client, TenantPlanOverride, undo)
