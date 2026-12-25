@@ -56,6 +56,9 @@ Thumbs.db
 # Lambda build output
 lambda/*.zip
 
+# Copies of members' data
+*.varanbook-backup
+
 # Terraform secrets – never commit these
 terraform/terraform.tfvars
 terraform/.terraform/

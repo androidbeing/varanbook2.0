@@ -35,7 +35,6 @@ SLUG = "invented-centre"
 # A development project holds 5,000 rows in a table. The rest is for check_app.py.
 MEMBERS = 4_900
 VIEWERS = 20  # the members who browse in load_test.py
-_ROWS_IN_ONE_CALL = 200
 
 _NAMES = ["Anu", "Banu", "Chitra", "Devi", "Ezhil", "Kavin", "Mani", "Ravi", "Selvi"]
 _CITIES = ["Chennai", "Madurai", "Salem", "Trichy", "கோவை"]
@@ -57,14 +56,8 @@ async def save(
         target._stored(target._with_defaults(fields), copies)
         for fields, copies in records
     ]
-    for start in range(0, len(rows), _ROWS_IN_ONE_CALL):
-        await client.call(
-            "POST",
-            f"/table/{target.name}/row",
-            json=rows[start : start + _ROWS_IN_ONE_CALL],
-            repeatable=False,
-        )
-        print(f"{target.name}: {min(start + _ROWS_IN_ONE_CALL, len(rows))} added")
+    await target.insert_rows(rows)
+    print(f"{target.name}: {len(rows)} added")
 
 
 def invent(number: int, centre: Tenant) -> tuple[dict[str, Any], dict[str, Any]]:

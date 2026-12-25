@@ -100,12 +100,16 @@ async def set_up(client: CatalystClient, *, apply: bool) -> bool:
 async def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--apply", action="store_true", help="create what is missing")
+    parser.add_argument(
+        "--tables-only", action="store_true", help="no records, before a restore"
+    )
     client = get_client()
     try:
-        apply = parser.parse_args().apply
-        ready = await set_up(client, apply=apply)
+        options = parser.parse_args()
+        ready = await set_up(client, apply=options.apply)
         # Without the right tables, records cannot be read or saved.
-        ready = ready and await add_first_records(client, apply=apply)
+        if ready and not options.tables_only:
+            ready = await add_first_records(client, apply=options.apply)
     finally:
         await client.close()
     print("Ready." if ready else "Not ready yet.")

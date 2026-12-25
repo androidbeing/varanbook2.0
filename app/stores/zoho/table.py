@@ -141,6 +141,36 @@ class ZohoTable[Model: Base]:
             if len(page) < PAGE_LIMIT:
                 return found
 
+    async def every_row(self) -> AsyncGenerator[dict[str, Any], None]:
+        """
+        Give every row as it would be saved again, the oldest first.
+
+        It continues after the last row seen, so rows that are added or deleted
+        meanwhile do not make it skip or repeat others.
+        """
+        last = "0"
+        while True:
+            rows = await self._client.query(
+                f"SELECT * FROM {self.name} WHERE ROWID > {last}"
+                f" ORDER BY ROWID LIMIT 0, {PAGE_LIMIT}"
+            )
+            for row in rows:
+                record = self._load(row[self.name])
+                last = record._rowid
+                yield self._stored(self._fields(record), record._copies)
+            if len(rows) < PAGE_LIMIT:
+                return
+
+    async def insert_rows(self, rows: list[dict[str, Any]]) -> None:
+        """Save rows given as `every_row` gives them. They cannot be taken back."""
+        for start in range(0, len(rows), _WRITE_LIMIT):
+            await self._client.call(
+                "POST",
+                f"/table/{self.name}/row",
+                json=rows[start : start + _WRITE_LIMIT],
+                repeatable=False,
+            )
+
     async def select_any(
         self, column: str, values: Collection, **equals: Any
     ) -> list[Model]:
