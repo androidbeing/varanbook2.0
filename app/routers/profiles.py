@@ -346,4 +346,4 @@ async def delete_profile(
     profile = await _get_profile(uow, profile_id)
     _assert_profile_access(profile, current_user)
 
-    await uow.accounts(Scope.all_centres()).delete(profile.user)
+    await uow.accounts(Scope.centre(profile.tenant_id)).delete(profile.user)

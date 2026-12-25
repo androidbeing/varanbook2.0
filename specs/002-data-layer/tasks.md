@@ -37,8 +37,8 @@
 
 **Goal**: The centre filter cannot be forgotten. **Independent test**: `tests/stores/test_separation.py`.
 
-- [ ] T015 [US2] For every centre-owned store, test that another centre cannot read, change or delete a record in `tests/stores/test_separation.py`
-- [ ] T016 [US2] Require a `Scope` when a store is created in `app/stores/base.py`, and mark each admin use of all centres
+- [x] T015 [US2] For every centre-owned store, test that another centre cannot read, change or delete a record in `tests/stores/test_separation.py`, and every address of the server in `tests/test_centre_separation.py`
+- [x] T016 [US2] Require a `Scope` when a store is created in `app/stores/base.py`, and mark each admin use of all centres
 - [x] T017 [US2] Remove the unused `get_tenant_db` from `app/database.py`
 
 ## Phase 5: User Story 3 - The database can be exchanged (P2)
@@ -46,13 +46,13 @@
 **Goal**: One contained place to replace. **Independent test**: `tests/test_architecture.py`.
 
 - [x] T018 [US3] Empty the list in `tests/test_architecture.py`, so any database call outside `app/stores` fails
-- [ ] T019 [US3] Turn the store tests into suites that accept any version of a store in `tests/stores/`
-- [ ] T020 [US3] Describe each operation, with its uniqueness and all-or-nothing rules, in `specs/002-data-layer/contracts/stores.md`
+- [x] T019 [US3] Turn the store tests into suites that accept any version of a store in `tests/stores/`
+- [x] T020 [US3] Describe each operation, with its uniqueness and all-or-nothing rules, in `specs/002-data-layer/contracts/stores.md`
 
 ## Phase 6: Polish
 
-- [ ] T021 Compare query counts with T003 and fix any increase
-- [ ] T022 Pass the full suite on both databases
+- [x] T021 Compare query counts with T003 and fix any increase
+- [x] T022 Pass the full suite on both databases
 
 ## Dependencies & Execution Order
 

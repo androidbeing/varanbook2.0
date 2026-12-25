@@ -18,7 +18,7 @@ import pytest
 import pytest_asyncio
 from fastapi import FastAPI
 from httpx import ASGITransport, AsyncClient
-from sqlalchemy import JSON, event, inspect
+from sqlalchemy import JSON, event, inspect, select
 from sqlalchemy.dialects.postgresql import ARRAY, JSONB
 from sqlalchemy.ext.asyncio import (
     AsyncSession,
@@ -30,6 +30,7 @@ from sqlalchemy.pool import NullPool
 from app.database import Base, get_db
 from app.main import create_app
 from app.middleware.audit import AuditMiddleware
+from app.middleware.tenant import TenantMiddleware
 from app.models.tenant import Tenant
 from app.models.user import User, UserRole
 
@@ -119,6 +120,19 @@ def app(db: AsyncSession, monkeypatch: pytest.MonkeyPatch) -> FastAPI:
 
     _app.dependency_overrides[get_db] = _override_get_db
     return _app
+
+
+@pytest.fixture
+def centre_from_header(db: AsyncSession, monkeypatch: pytest.MonkeyPatch) -> None:
+    """The middleware reads the centre with a connection of its own."""
+
+    async def _fetch(_self, tenant_id):
+        row = await db.execute(
+            select(Tenant.id, Tenant.slug).where(Tenant.id == tenant_id)
+        )
+        return Tenant(**row.one()._mapping)
+
+    monkeypatch.setattr(TenantMiddleware, "_fetch_by_id", _fetch)
 
 
 # ── Async HTTP client ──────────────────────────────────────────────────────────

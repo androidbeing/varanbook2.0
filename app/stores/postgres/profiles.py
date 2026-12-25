@@ -117,6 +117,8 @@ class PostgresProfileStore:
         return list(profiles), total.scalar_one()
 
     async def is_reachable(self, profile: Profile, viewer: User) -> bool:
+        if not self._scope.allows(profile.tenant_id):
+            return False
         found = await self._session.scalar(
             select(Profile.id).where(Profile.id == profile.id, reachable_by(viewer))
         )

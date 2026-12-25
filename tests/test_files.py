@@ -1,33 +1,18 @@
 """Registering a centre's logo and payment code after they are uploaded."""
 
 import pytest
-from sqlalchemy import select
 
-from app.middleware.tenant import TenantMiddleware
 from app.models.tenant import Tenant
 from app.models.user import UserRole
 from tests.conftest import make_tenant, make_user
 from tests.helpers import headers_for, make_admin
 
-pytestmark = pytest.mark.asyncio
+pytestmark = [pytest.mark.asyncio, pytest.mark.usefixtures("centre_from_header")]
 
 KINDS = [
     ("/files/tenant/logo", "tenant_logo", "logo_key"),
     ("/files/tenant/upi-qr", "upi_qr", "upi_qr_key"),
 ]
-
-
-@pytest.fixture(autouse=True)
-def centre_from_header(db, monkeypatch: pytest.MonkeyPatch):
-    """The middleware reads the centre with a connection of its own."""
-
-    async def _fetch(_self, tenant_id):
-        row = await db.execute(
-            select(Tenant.id, Tenant.slug).where(Tenant.id == tenant_id)
-        )
-        return Tenant(**row.one()._mapping)
-
-    monkeypatch.setattr(TenantMiddleware, "_fetch_by_id", _fetch)
 
 
 async def _saved(db, centre: Tenant, field: str) -> str | None:

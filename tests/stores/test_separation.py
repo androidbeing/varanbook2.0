@@ -2,11 +2,12 @@
 
 from datetime import UTC, datetime
 from decimal import Decimal
+from pathlib import Path
 
 import pytest
 
 from app.models.user import UserRole
-from app.stores import OutsideScope, Scope, UnitOfWork
+from app.stores import OutsideScope, Scope, UnitOfWork, interfaces
 from tests.stores.builders import (
     add_account,
     add_block,
@@ -59,6 +60,16 @@ async def test_accounts(uow: UnitOfWork):
                 role=UserRole.ADMIN,
             )
 
+        with pytest.raises(OutsideScope):
+            await accounts.create_member(
+                tenant_id=centre_id,
+                email="intruder@example.com",
+                hashed_password="x",
+                full_name="Intruder",
+                role=UserRole.MEMBER,
+                profile={},
+            )
+
     theirs = await add_account(uow, other)
     own = await add_account(uow, mine)
     assert await accounts.get(theirs.id) is None
@@ -89,6 +100,7 @@ async def test_signing_in_must_look_across_centres_openly(uow: UnitOfWork):
         accounts.add_password_reset(user_id=account.id),
         accounts.find_unused_password_reset("hash"),
         accounts.use_password_reset(None),
+        accounts.is_avatar_of_another("avatar/x/1.jpg", account.id),
     ):
         with pytest.raises(OutsideScope):
             await attempt
@@ -105,6 +117,7 @@ async def test_profiles(uow: UnitOfWork):
     assert await profiles.find_by_file("horoscope/x/1.pdf") is None
     assert await profiles.get_preference(theirs) is None
     staff = await add_account(uow, mine, role=UserRole.ADMIN)
+    assert not await profiles.is_reachable(theirs, staff)
     for filters in ({}, {"search": "name"}):
         found, total = await profiles.browse(staff, page=1, page_size=9, **filters)
         assert ([p.id for p in found], total) == ([own.id], 1)
@@ -215,3 +228,27 @@ async def test_blocks_reports_and_activity(uow: UnitOfWork):
             await attempt
     with pytest.raises(OutsideScope):
         uow.devices(centre)
+
+
+def test_every_operation_is_considered():
+    """An operation missing above must be tried there, or be harmless."""
+    harmless = {
+        "PlanStore": {
+            # Every centre may read the platform's plans.
+            "list_plans",
+            "get_plan",
+            "find_plan_lasting",
+        },
+        # Needs all centres before anything else, which is tested.
+        "DeviceStore": {"register", "forget", "forget_all", "list_for"},
+        "UnitOfWork": {"savepoint"},
+    }
+    tried = Path(__file__).read_text(encoding="utf-8").split("def test_every_")[0]
+    for name, store in vars(interfaces).items():
+        if name.endswith(("Store", "UnitOfWork")):
+            missing = {
+                operation
+                for operation in vars(store)
+                if operation[0] != "_" and f".{operation}(" not in tried
+            }
+            assert missing == harmless.get(name, set()), name
