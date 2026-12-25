@@ -45,7 +45,9 @@
 **Goal**: An empty live project, ready for the first centre. **Independent test**: a second empty project.
 
 - [x] T015 [US3] Create the first admin and the membership plans, safely repeatable, in `scripts/catalyst/setup.py` and `first_records.py`
-- [ ] T016 [US3] Copy and restore the data in `scripts/catalyst/backup.py` and `scripts/catalyst/restore.py`, and try it once
+- [x] T016 [US3] Copy and restore the data in `scripts/catalyst/backup.py` and `scripts/catalyst/restore.py`, and try it once
+- [ ] T016a [US3] Restore a copy from the real test project into a spare one, when the free allowance renews
+- [ ] T016b [US3] Make a copy of the live data every day into the folder on the owner's computer, when the live project exists
 - [ ] T017 [US3] Owner: create the live Catalyst project, approve the date and start the release
 
 ## Phase 6: Polish
