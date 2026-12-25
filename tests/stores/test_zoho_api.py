@@ -13,6 +13,7 @@ from app.services.email import EmailService
 from app.services.s3 import S3Service
 from app.stores.zoho import client as client_module
 from app.stores.zoho.unit_of_work import ZohoUnitOfWork
+from scripts.catalyst import load_test, seed_invented
 from scripts.catalyst.check_app import CheckRun
 from tests.conftest import _hash_password
 from tests.helpers import headers_for
@@ -469,5 +470,20 @@ async def test_the_check_of_the_whole_app_passes_and_cleans_up(on_zoho, capsys):
     passed = await CheckRun(create_app(), stores.get_client()).run()
     output = capsys.readouterr().out
     assert passed, output
+    for table in on_zoho.columns:
+        assert on_zoho.rows(table) == [], table
+
+
+async def test_the_speed_test_and_its_members(on_zoho, capsys):
+    client = stores.get_client()
+    for _ in range(2):  # running it again adds nothing
+        await seed_invented.fill(client, members=60)
+    counts = {table: len(on_zoho.rows(table)) for table in on_zoho.columns}
+    assert (counts["users"], counts["profiles"]) == (60, 60)
+    assert counts["shortlists"] == 40
+    assert await load_test.measure(create_app(), client, rounds=2), (
+        capsys.readouterr().out
+    )
+    await seed_invented.remove(client)
     for table in on_zoho.columns:
         assert on_zoho.rows(table) == [], table

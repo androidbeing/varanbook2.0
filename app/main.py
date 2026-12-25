@@ -43,7 +43,7 @@ from app.services.membership_jobs import (
     repeat,
     warn_of_ending_memberships,
 )
-from app.stores import NotStorable, Unavailable, connect, disconnect
+from app.stores import NotStorable, Unavailable, connect, disconnect, repair
 
 # ── Configure structured logging ───────────────────────────────────────────────
 structlog.configure(
@@ -78,6 +78,8 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
 
     jobs = [
         asyncio.create_task(repeat(end_overdue_memberships, timedelta(hours=1))),
+        # Daily, as it reads every member, and Zoho charges for reading.
+        asyncio.create_task(repeat(repair, timedelta(days=1))),
         asyncio.create_task(repeat(warn_of_ending_memberships, timedelta(days=1))),
     ]
 

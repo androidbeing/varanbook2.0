@@ -5,9 +5,10 @@ from datetime import UTC, datetime, timedelta
 
 import pytest
 
+from app.models.profile import Gender, Profile
 from app.models.user import UserRole
 from app.stores import NotUnique, Scope, UnitOfWork
-from tests.stores.builders import add_account, add_centre, add_session
+from tests.stores.builders import add_account, add_centre, add_session, count_rows
 
 pytestmark = pytest.mark.asyncio
 
@@ -149,3 +150,23 @@ async def test_savepoint_undoes_only_its_own_changes(uow: UnitOfWork):
     assert await accounts.find_by_email("kept@example.com")
     assert await accounts.find_by_email("undone@example.com") is None
     assert await accounts.find_by_email("later@example.com")
+
+
+async def test_a_member_is_created_with_a_profile_or_not_at_all(uow: UnitOfWork):
+    centre = await add_centre(uow)
+    accounts = uow.accounts(Scope.centre(centre.id))
+    fields = {
+        "tenant_id": centre.id,
+        "email": "anu@example.com",
+        "hashed_password": "x",
+        "full_name": "Anu",
+        "role": UserRole.MEMBER,
+        "profile": {"gender": Gender.FEMALE, "mobile": "+919100000001"},
+    }
+    member = await accounts.create_member(**fields)
+    profile = await uow.profiles(Scope.centre(centre.id)).find_by_account(member.id)
+    assert (profile.user.full_name, profile.mobile) == ("Anu", "+919100000001")
+    with pytest.raises(NotUnique):
+        async with uow.savepoint():
+            await accounts.create_member(**fields)
+    assert await count_rows(uow, Profile) == 1

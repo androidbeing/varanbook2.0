@@ -14,6 +14,7 @@ from app.models.refresh_token import RefreshToken
 from app.models.user import User, UserRole
 from app.stores.base import Scope
 from app.stores.postgres.common import flush_unique
+from app.stores.postgres.profiles import PostgresProfileStore
 
 
 def _by_any_phone(numbers: Collection[str]) -> tuple[ColumnElement[bool], ...]:
@@ -104,6 +105,13 @@ class PostgresAccountStore:
         self._session.add(account)
         await flush_unique(self._session)
         await self._session.refresh(account)
+        return account
+
+    async def create_member(self, *, profile: dict[str, Any], **fields: Any) -> User:
+        account = await self.create(**fields)
+        await PostgresProfileStore(self._session, self._scope).create(
+            account, **profile
+        )
         return account
 
     async def update(self, account: User, **changes: Any) -> User:

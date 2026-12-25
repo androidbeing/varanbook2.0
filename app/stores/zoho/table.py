@@ -30,7 +30,7 @@ class UndoLog:
     Steps that take back what a unit of work has saved.
 
     Data Store saves each change at once and cannot roll back. If the server
-    stops before these steps finish, the repair job cleans up.
+    stops before these steps finish, `repair.py` cleans up.
     """
 
     def __init__(self) -> None:

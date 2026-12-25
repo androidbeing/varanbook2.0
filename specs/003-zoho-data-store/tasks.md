@@ -23,8 +23,8 @@
 
 - [x] T005 [US1] Build centres and accounts in `app/stores/zoho/`, passing their suites
 - [x] T006 [US1] Build profiles, with `browse_key`, and interests, with `pair_key`, in `app/stores/zoho/`, passing their suites
-- [ ] T007 [US1] Remove half-made records in `app/stores/zoho/repair.py`
-- [ ] T008 [US1] Fill the test project with invented members in `scripts/catalyst/seed_invented.py`, and measure 20 people browsing in `scripts/catalyst/load_test.py`. Run it near Zoho's data centre: from the development container one question takes 0.25 s, nearly all of it distance
+- [x] T007 [US1] Remove half-made records in `app/stores/zoho/repair.py`, and save a new member's account last, so a registration that stops keeps no email or phone in use
+- [ ] T008 (both scripts are written; the free allowance of 5,000 added rows a month ended after 4,900 accounts and no profiles, so the test needs a payment method or the next month) [US1] Fill the test project with invented members in `scripts/catalyst/seed_invented.py`, and measure 20 people browsing in `scripts/catalyst/load_test.py`. Run it near Zoho's data centre: from the development container one question takes 0.25 s, nearly all of it distance
 - [ ] T009 [US1] Check what an outside sign-up can read
 - [ ] T010 [US1] Write results and measured cost in `specs/003-zoho-data-store/proof-report.md`
 

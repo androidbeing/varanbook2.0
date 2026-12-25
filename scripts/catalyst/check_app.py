@@ -18,7 +18,6 @@ from datetime import UTC, datetime, timedelta
 from typing import Any
 
 import httpx
-import structlog
 from fastapi import FastAPI
 
 from app.auth.jwt import create_access_token
@@ -33,6 +32,7 @@ from app.stores import Scope, get_client, open_uow
 from app.stores.zoho.client import CatalystClient
 from app.stores.zoho.dependants import delete_with_dependants
 from app.stores.zoho.table import UndoLog, ZohoTable
+from scripts.catalyst.common import prepare
 
 EVERYONE = Scope.all_centres()
 PASSWORD = "Invented@123"
@@ -413,19 +413,12 @@ class CheckRun:
 
 
 async def main() -> int:
-    settings = get_settings()
-    if settings.DATA_BACKEND != "zoho" or (
-        settings.CATALYST_ENVIRONMENT != "Development"
-    ):
-        print("Set DATA_BACKEND=zoho, and use the Development environment only.")
-        return 2
-    settings.SMTP_HOST = ""  # emails are then written to the log, not sent
-    print(f"DATABASE_URL is {'set' if settings.DATABASE_URL else 'not set'}.")
+    prepare()
+    address = get_settings().DATABASE_URL
+    print(f"DATABASE_URL is {'set' if address else 'not set'}.")
 
     from app.main import create_app
 
-    # Only warnings, so that the results are easy to read.
-    structlog.configure(wrapper_class=structlog.make_filtering_bound_logger(30))
     passed = await CheckRun(create_app(), get_client()).run()
     print("\nEverything passed." if passed else "\nSomething failed.")
     return 0 if passed else 1

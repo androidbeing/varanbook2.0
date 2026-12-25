@@ -356,6 +356,14 @@ async def test_a_unit_of_work_asks_once_until_something_changes(catalyst):
     assert (await centres.get(centre.id)).name == "Renamed"
 
 
+@pytest.mark.asyncio
+async def test_a_used_up_allowance_is_not_tried_again(catalyst):
+    catalyst.answers = [refusal(400, "FREE_USAGE_LIMIT_REACHED", "Please pay")]
+    with pytest.raises(Unavailable, match="allowance"):
+        await catalyst.client().query("SELECT * FROM users")
+    assert len(catalyst.requests) == 1
+
+
 # ── Settings ──────────────────────────────────────────────────────────────────
 def test_zoho_needs_its_keys_and_is_not_for_production_yet():
     basics = {
