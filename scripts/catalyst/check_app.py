@@ -281,17 +281,20 @@ class CheckRun:
         )
 
     async def check_memberships(self, people, admin, staff) -> None:
-        plan = await self.ask(
-            "POST",
-            "/admin/plan-templates/",
-            admin,
-            201,
-            json={
+        plans = await self.ask("GET", "/admin/plan-templates/", admin)
+        # Plans must differ in length, and only three lengths are allowed.
+        free = {3, 6, 12} - {plan["duration_months"] for plan in plans}
+        if free:
+            body = {
                 "name": self.name,
-                "duration_months": await self.unused_duration(),
+                "duration_months": min(free),
                 "base_price_inr": "1799.50",
-            },
-        )
+            }
+            plan = await self.ask(
+                "POST", "/admin/plan-templates/", admin, 201, json=body
+            )
+        else:
+            plan = plans[0]
         await self.ask(
             "PUT",
             f"/plans/{plan['id']}/price",
@@ -309,16 +312,8 @@ class CheckRun:
         await self.ask("POST", "/subscriptions", staff, 409, json=body)
         mine = await self.ask("GET", "/subscriptions/me", anu)
         self.report(
-            "A member has one membership at a time", mine["plan_name"] == self.name
+            "A member has one membership at a time", mine["plan_name"] == plan["name"]
         )
-
-    async def unused_duration(self) -> int:
-        """Plans must differ in length, and the project may have some already."""
-        plans = await self.table(MembershipPlanTemplate).select_all({})
-        free = {3, 6, 12} - {plan.duration_months for plan in plans}
-        if not free:
-            raise RuntimeError("This project has a plan of every length already.")
-        return min(free)
 
     async def check_safety(self, people, staff) -> None:
         ravi, _ = people["ravi"]

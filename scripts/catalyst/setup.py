@@ -1,8 +1,10 @@
 """
-Create Varanbook's tables in a Catalyst project, or show what differs.
+Prepare a Catalyst project for Varanbook, or show what differs.
 
-It only adds what is missing. It never changes or deletes a table or column, and
-a wrong column is reported so that a person can decide.
+It adds the tables, the membership plans and the first admin, whose email and
+password come from SUPERADMIN_EMAIL and SUPERADMIN_PASSWORD. It only adds what is
+missing and never changes or deletes anything. A wrong column is reported so that
+a person can decide.
 
     python -m scripts.catalyst.setup           # show what is missing
     python -m scripts.catalyst.setup --apply   # create it
@@ -15,6 +17,7 @@ from typing import Any
 
 from app.stores.zoho.client import CatalystClient, CatalystError, get_client
 from app.stores.zoho.schema import Column, tables
+from scripts.catalyst.first_records import add_first_records
 
 
 def column_body(column: Column) -> dict[str, Any]:
@@ -99,7 +102,10 @@ async def main() -> int:
     parser.add_argument("--apply", action="store_true", help="create what is missing")
     client = get_client()
     try:
-        ready = await set_up(client, apply=parser.parse_args().apply)
+        apply = parser.parse_args().apply
+        ready = await set_up(client, apply=apply)
+        # Without the right tables, records cannot be read or saved.
+        ready = ready and await add_first_records(client, apply=apply)
     finally:
         await client.close()
     print("Ready." if ready else "Not ready yet.")
