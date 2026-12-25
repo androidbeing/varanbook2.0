@@ -14,31 +14,42 @@ def _required(name):
     return value
 
 
+environment = {
+    "APP_ENV":               "production",
+    "DEBUG":                 "false",
+    "SECRET_KEY":            _required("SECRET_KEY"),
+    "DATA_BACKEND":          "zoho",
+    "ZOHO_CLIENT_ID":        _required("ZOHO_CLIENT_ID"),
+    "ZOHO_CLIENT_SECRET":    _required("ZOHO_CLIENT_SECRET"),
+    "ZOHO_REFRESH_TOKEN":    _required("ZOHO_REFRESH_TOKEN"),
+    "CATALYST_PROJECT_ID":   _required("CATALYST_PROJECT_ID"),
+    "CATALYST_ENVIRONMENT":  "Production",
+    "FIREBASE_OTP_ENABLED":  "true",
+    "FIREBASE_SERVICE_ACCOUNT_JSON": _required("FIREBASE_SERVICE_ACCOUNT_JSON"),
+    "AWS_REGION":            REGION,
+    "S3_BUCKET_NAME":        "varanbook-media-production",
+    # pydantic-settings List[str] requires a JSON-encoded array string
+    "ALLOWED_ORIGINS":       json.dumps([FRONTEND_URL, "http://localhost:5173"]),
+    "APP_FRONTEND_URL":      FRONTEND_URL,
+    "SMTP_HOST":             "email-smtp.ap-south-1.amazonaws.com",
+    "SMTP_PORT":             "587",
+    "SMTP_USERNAME":         "",
+    "SMTP_PASSWORD":         "",
+    "SMTP_FROM":             "noreply@varanbook.in",
+}
+
 containers = {
     "api": {
         "image": IMAGE_REF,
         "ports": {"8000": "HTTP"},
-        "environment": {
-            "APP_ENV":               "production",
-            "DEBUG":                 "false",
-            "SECRET_KEY":            _required("SECRET_KEY"),
-            "DATABASE_URL":          _required("DATABASE_URL"),
-            "DATABASE_POOL_SIZE":    "10",
-            "DATABASE_MAX_OVERFLOW": "20",
-            "FIREBASE_OTP_ENABLED":  "true",
-            "FIREBASE_SERVICE_ACCOUNT_JSON": _required("FIREBASE_SERVICE_ACCOUNT_JSON"),
-            "AWS_REGION":            REGION,
-            "S3_BUCKET_NAME":        "varanbook-media-production",
-            # pydantic-settings List[str] requires a JSON-encoded array string
-            "ALLOWED_ORIGINS":       json.dumps([FRONTEND_URL, "http://localhost:5173"]),
-            "APP_FRONTEND_URL":      FRONTEND_URL,
-            "SMTP_HOST":             "email-smtp.ap-south-1.amazonaws.com",
-            "SMTP_PORT":             "587",
-            "SMTP_USERNAME":         "",
-            "SMTP_PASSWORD":         "",
-            "SMTP_FROM":             "noreply@varanbook.in",
-        }
-    }
+        "environment": environment,
+    },
+    # Ends memberships, sends reminders and erases deleted accounts.
+    "jobs": {
+        "image": IMAGE_REF,
+        "command": ["python", "-m", "app.jobs"],
+        "environment": environment,
+    },
 }
 
 endpoint = {

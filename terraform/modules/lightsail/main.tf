@@ -12,13 +12,13 @@
 #
 # Architecture:
 #   Client → Lightsail Container Service (HTTPS) → FastAPI (Gunicorn/Uvicorn)
-#             └─ connects to → Existing RDS PostgreSQL
+#             └─ connects to → Zoho Catalyst Data Store
 ################################################################################
 
 resource "aws_lightsail_container_service" "api" {
   name        = "${var.project_name}-api-${var.environment}"
   power       = var.lightsail_power   # nano=$7, micro=$10, small=$25, medium=$50
-  scale       = var.lightsail_scale   # number of running nodes (1 = single)
+  scale       = var.lightsail_scale   # keep 1, as each node also runs the regular jobs
   is_disabled = false
 
   tags = {

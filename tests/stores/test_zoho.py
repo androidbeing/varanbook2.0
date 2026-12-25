@@ -365,7 +365,7 @@ async def test_a_used_up_allowance_is_not_tried_again(catalyst):
 
 
 # ── Settings ──────────────────────────────────────────────────────────────────
-def test_zoho_needs_its_keys_and_is_not_for_production_yet():
+def test_zoho_needs_its_keys_and_keeps_test_and_real_members_apart():
     basics = {
         "_env_file": None,
         "SECRET_KEY": "x" * 32,
@@ -383,8 +383,10 @@ def test_zoho_needs_its_keys_and_is_not_for_production_yet():
     }
     with pytest.raises(ValueError, match="ZOHO_REFRESH_TOKEN"):
         Settings(**{**basics, **keys, "ZOHO_REFRESH_TOKEN": "", "APP_ENV": "staging"})
-    with pytest.raises(ValueError, match="not ready for production"):
-        Settings(**basics, **keys, APP_ENV="production")
+    for app, catalyst in (("production", "Development"), ("staging", "Production")):
+        with pytest.raises(ValueError, match="apart"):
+            Settings(**basics, **keys, APP_ENV=app, CATALYST_ENVIRONMENT=catalyst)
+    Settings(**basics, **keys, APP_ENV="production", CATALYST_ENVIRONMENT="Production")
     settings = Settings(**basics, **keys, APP_ENV="development")
     assert (settings.DATA_BACKEND, settings.DATABASE_URL) == ("zoho", None)
 

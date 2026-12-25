@@ -11,7 +11,7 @@
 #
 # First-time bootstrap:
 #   Copy-Item terraform\terraform.tfvars.example terraform\terraform.tfvars
-#   # Fill in db_host, db_password, app_secret_key, etc.
+#   # Fill in app_secret_key, the zoho_* and catalyst_* values, etc.
 #   .\scripts\deploy.ps1 -Bootstrap
 #
 # Subsequent deploys:
@@ -77,11 +77,10 @@ Write-OK "All prerequisites present"
 # -- Read tfvars
 $tfVarsRaw     = Get-Content "$TfDir\terraform.tfvars" -Raw
 $AWS_REGION    = if ($tfVarsRaw -match 'aws_region\s*=\s*"([^"]+)"')    { $Matches[1] } else { "ap-south-1" }
-$DB_HOST       = if ($tfVarsRaw -match 'db_host\s*=\s*"([^"]+)"')       { $Matches[1] } else { "" }
-$DB_PORT       = if ($tfVarsRaw -match 'db_port\s*=\s*(\d+)')           { $Matches[1] } else { "5432" }
-$DB_NAME       = if ($tfVarsRaw -match 'db_name\s*=\s*"([^"]+)"')       { $Matches[1] } else { "varanbook" }
-$DB_USER       = if ($tfVarsRaw -match 'db_username\s*=\s*"([^"]+)"')   { $Matches[1] } else { "" }
-$DB_PASS       = if ($tfVarsRaw -match 'db_password\s*=\s*"([^"]+)"')   { $Matches[1] } else { "" }
+$ZOHO_ID       = if ($tfVarsRaw -match '(?m)^\s*zoho_client_id\s*=\s*"([^"]+)"')      { $Matches[1] } else { "" }
+$ZOHO_SECRET   = if ($tfVarsRaw -match '(?m)^\s*zoho_client_secret\s*=\s*"([^"]+)"')  { $Matches[1] } else { "" }
+$ZOHO_TOKEN    = if ($tfVarsRaw -match '(?m)^\s*zoho_refresh_token\s*=\s*"([^"]+)"')  { $Matches[1] } else { "" }
+$CATALYST_ID   = if ($tfVarsRaw -match '(?m)^\s*catalyst_project_id\s*=\s*"([^"]+)"') { $Matches[1] } else { "" }
 $SECRET_KEY    = if ($tfVarsRaw -match 'app_secret_key\s*=\s*"([^"]+)"'){ $Matches[1] } else { "" }
 $SMTP_HOST     = if ($tfVarsRaw -match 'smtp_host\s*=\s*"([^"]+)"')     { $Matches[1] } else { "" }
 $SMTP_PORT     = if ($tfVarsRaw -match 'smtp_port\s*=\s*(\d+)')         { $Matches[1] } else { "587" }
@@ -106,6 +105,11 @@ if ($FB_KEY_FILE) {
 }
 if (-not $SkipBackend -and $ENV -eq "production" -and ($FB_ENABLED -ne "true" -or -not $FB_KEY_JSON)) {
     Write-Fail "Phone sign-in would stop working. Set firebase_otp_enabled = true and firebase_service_account_file in terraform.tfvars."
+}
+
+# Without these the API cannot start.
+if (-not $SkipBackend -and -not ($ZOHO_ID -and $ZOHO_SECRET -and $ZOHO_TOKEN -and $CATALYST_ID)) {
+    Write-Fail "Set zoho_client_id, zoho_client_secret, zoho_refresh_token and catalyst_project_id in terraform.tfvars."
 }
 
 $SERVICE_NAME = "$PROJECT-api-$ENV"
@@ -166,15 +170,16 @@ if (-not $SkipBackend) {
     }
     Write-OK "Image pushed: $imageRef"
 
-    $DB_URL = "postgresql+asyncpg://${DB_USER}:${DB_PASS}@${DB_HOST}:${DB_PORT}/${DB_NAME}"
-
     $envVars = @{
         APP_ENV               = $ENV
         DEBUG                 = "false"
         SECRET_KEY            = $SECRET_KEY
-        DATABASE_URL          = $DB_URL
-        DATABASE_POOL_SIZE    = "10"
-        DATABASE_MAX_OVERFLOW = "20"
+        DATA_BACKEND          = "zoho"
+        ZOHO_CLIENT_ID        = $ZOHO_ID
+        ZOHO_CLIENT_SECRET    = $ZOHO_SECRET
+        ZOHO_REFRESH_TOKEN    = $ZOHO_TOKEN
+        CATALYST_PROJECT_ID   = $CATALYST_ID
+        CATALYST_ENVIRONMENT  = if ($ENV -eq "production") { "Production" } else { "Development" }
         AWS_REGION            = $AWS_REGION
         AWS_ACCESS_KEY_ID     = $S3_ACCESS_KEY
         AWS_SECRET_ACCESS_KEY = $S3_SECRET_KEY
@@ -194,6 +199,12 @@ if (-not $SkipBackend) {
         api = @{
             image       = $imageRef
             ports       = @{ "8000" = "HTTP" }
+            environment = $envVars
+        }
+        # Ends memberships, sends reminders and erases deleted accounts.
+        jobs = @{
+            image       = $imageRef
+            command     = @("python", "-m", "app.jobs")
             environment = $envVars
         }
     } | ConvertTo-Json -Depth 5 -Compress

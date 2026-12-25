@@ -22,7 +22,7 @@ variable "lightsail_power" {
 }
 
 variable "lightsail_scale" {
-  description = "Number of compute nodes (containers) to run. 1 for dev/staging, 2+ for production HA."
+  description = "Number of compute nodes. Keep 1: each node also runs the regular jobs, so 2 would do them twice"
   type        = number
   default     = 1
 }

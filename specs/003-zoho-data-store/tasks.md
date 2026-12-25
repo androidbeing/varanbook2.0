@@ -38,7 +38,8 @@
 - [x] T012 [P] [US2] Build safety and the activity log in `app/stores/zoho/` (files need no store, see 002 T012)
 - [x] T013 [US2] Start the server without `DATABASE_URL` when Data Store is chosen, in `app/config.py` and `app/database.py`
 - [x] T013a [US2] Use the whole app on the test project with `scripts/catalyst/check_app.py`, and ask Zoho each question only once per request (all 22 checks passed on 24 December 2026)
-- [ ] T014 [US2] Send the Catalyst settings instead of the AWS database settings in `scripts/deploy.ps1`, `scripts/_do_deploy.py` and `terraform/`
+- [x] T014 [US2] Send the Catalyst settings instead of the AWS database settings in `scripts/deploy.ps1`, `scripts/_do_deploy.py` and `terraform/`
+- [x] T014a [US2] Run the regular jobs once, in a container of their own, in `app/jobs.py`, and erase deleted accounts there too
 
 ## Phase 5: User Story 3 - Open with a clean database (P2)
 

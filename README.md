@@ -271,16 +271,17 @@ Planned work and its order are in [specs/README.md](specs/README.md).
 
 ## Production Deployment
 
-> **Do not release yet.** The database is changing to Zoho Catalyst Data Store, and the steps below
-> still expect an AWS database. Feature [003](specs/003-zoho-data-store/tasks.md) updates them.
+> **Do not release yet.** The live Zoho Catalyst project does not exist yet, and the speed test is not
+> finished. See feature [003](specs/003-zoho-data-store/tasks.md).
 
 ### Architecture
 
 | Layer | Service |
 |-------|---------|
 | Backend API | AWS Lightsail Container Service (Docker / Gunicorn + FastAPI) |
+| Regular jobs | A second container there runs `python -m app.jobs`. Keep `lightsail_scale` at 1, or they run twice |
 | Frontend SPA | AWS S3 + CloudFront CDN |
-| Database | AWS RDS PostgreSQL |
+| Database | Zoho Catalyst Data Store, India |
 | Media Storage | AWS S3 (`varanbook-media-production`) |
 | Infrastructure | Terraform (manages all the above) |
 
@@ -315,11 +316,10 @@ aws_region     = "ap-south-1"
 project_name   = "varanbook"
 environment    = "production"
 
-db_host        = "your-rds-endpoint.rds.amazonaws.com"
-db_port        = 5432
-db_name        = "postgres"
-db_username    = "postgres"
-db_password    = "your-db-password"
+zoho_client_id      = "..."
+zoho_client_secret  = "..."
+zoho_refresh_token  = "..."
+catalyst_project_id = "..."   # the live project, not the one for testing
 
 app_secret_key = "your-strong-secret-key"
 
@@ -387,22 +387,12 @@ the repository.
 
 ---
 
-### Applying Database Migrations on the Server
+### Preparing the Live Database
 
-Migrations are **not** run automatically on deployment. Run them manually from your local machine against the production RDS instance before (or immediately after) pushing a backend image that includes model changes.
-
-```powershell
-# Set production DB URL for this session
-$env:DATABASE_URL = "postgresql+asyncpg://postgres:<password>@<rds-endpoint>:5432/postgres"
-
-# Apply all pending migrations
-.venv\Scripts\python.exe -m alembic upgrade head
-
-# Confirm current revision
-.venv\Scripts\python.exe -m alembic current
-```
-
-> **Rule of thumb:** always run `alembic upgrade head` **before** or **immediately after** each backend deployment that adds new DB columns. Skipping this causes 500 errors because the ORM references columns that do not yet exist in the database.
+Data Store has no migrations. Put the live project's settings in the environment, with
+`APP_ENV=production` and `CATALYST_ENVIRONMENT=Production`. Then `python -m scripts.catalyst.setup`
+lists the tables, plans and admin that are missing, and `--apply` adds them. Run it before releasing a
+version that needs a new column.
 
 ---
 
@@ -414,7 +404,7 @@ $env:DATABASE_URL = "postgresql+asyncpg://postgres:<password>@<rds-endpoint>:543
 3. If SQLAlchemy models changed:
      a. .venv\Scripts\python.exe -m alembic revision --autogenerate -m "what changed"
      b. Review the generated file in alembic/versions/
-     c. Apply to production DB (see section above)
+     c. Add the column in app/stores/zoho/ and prepare the live database (see section above)
 4. Deploy backend:    .\scripts\deploy.ps1 -SkipFrontend
 5. Deploy frontend:   .\scripts\deploy.ps1 -SkipBackend
    (or both at once:  .\scripts\deploy.ps1)
@@ -481,4 +471,4 @@ The IAM user whose credentials are in `.env` must have:
 | Check deployment state | `aws lightsail get-container-service-deployments --service-name varanbook-api-production --region ap-south-1` |
 | Check CloudFront invalidation | `aws cloudfront list-invalidations --distribution-id <DIST_ID>` |
 | Rollback backend | `git checkout <sha>` then `.\scripts\deploy.ps1 -SkipFrontend` |
-| Rollback DB migration | `.venv\Scripts\python.exe -m alembic downgrade -1` then redeploy |
+| Restore the data | `python -m scripts.catalyst.restore FILE` into an empty project |

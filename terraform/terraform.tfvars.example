@@ -9,20 +9,16 @@ aws_region   = "ap-south-1"
 environment  = "production"
 project_name = "varanbook"
 
-# ---- Existing RDS PostgreSQL -------------------------------------------------
-# Find your endpoint in: AWS Console -> RDS -> Databases -> <your instance>
-db_host     = "YOUR-DB.xxxxxxxxxxxx.ap-south-1.rds.amazonaws.com"
-db_port     = 5432
-db_name     = "varanbook"
-db_username = "varanbook_admin"
-db_password = "CHANGE_ME_STRONG_PASSWORD"
+# ---- Zoho Catalyst Data Store ------------------------------------------------
+# The live project, apart from the one for testing. The keys come from
+# https://api-console.zoho.in (Self Client).
+zoho_client_id      = ""
+zoho_client_secret  = ""
+zoho_refresh_token  = ""
+catalyst_project_id = ""
 
 # ---- App Secret (generate: python -c "import secrets; print(secrets.token_hex(32))")
 app_secret_key = "CHANGE_ME_AT_LEAST_32_CHARS_RANDOM"
-
-# ---- Lambda config -----------------------------------------------------------
-lambda_memory_mb  = 512
-lambda_image_tag  = "latest"   # the deploy script will update this automatically
 
 # ---- Frontend ----------------------------------------------------------------
 # Leave blank to use the free *.cloudfront.net domain.
@@ -50,11 +46,6 @@ smtp_from     = "noreply@varanbook.in"
 # Keep the key file outside the repository.
 firebase_otp_enabled          = true
 firebase_service_account_file = "C:/keys/varanbook-firebase.json"
-
-# ---- VPC (only set if your RDS is NOT publicly accessible) ------------------
-vpc_id                    = ""
-private_subnet_ids        = []
-lambda_security_group_ids = []
 
 # ---- Push notification Lambda (FCM) – optional -------------------------------
 # Set to true once you have built the FCM Lambda ZIP and uploaded it.
