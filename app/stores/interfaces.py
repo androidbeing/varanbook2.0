@@ -127,6 +127,15 @@ class AccountStore(Protocol):
         """Raises NotUnique if the email or phone is in use."""
         ...
 
+    async def create_member(self, *, profile: dict[str, Any], **fields: Any) -> User:
+        """
+        Create an account together with its profile.
+
+        If the server stops midway, the email and phone stay free, so the member
+        can register again. Raises NotUnique if the email or phone is in use.
+        """
+        ...
+
     async def update(self, account: User, **changes: Any) -> User:
         """
         Save the changes and return the account as stored.

@@ -133,7 +133,7 @@ async def self_register(
 
     # Create the member user
     try:
-        user = await uow.accounts(Scope.centre(tenant.id)).create(
+        user = await uow.accounts(Scope.centre(tenant.id)).create_member(
             tenant_id=tenant.id,
             email=payload.email.lower() if payload.email else None,
             hashed_password=_hash_password(payload.password),
@@ -142,16 +142,17 @@ async def self_register(
             role=UserRole.MEMBER,
             is_active=True,
             phone_verified_at=phone_verified_at,
+            # With the gender (same pattern as admin onboard)
+            profile={
+                "gender": payload.gender,
+                "mobile": payload.phone,
+                "status": ProfileStatus.ACTIVE,
+            },
         )
     except NotUnique:
         raise HTTPException(
             status_code=409, detail="Email or phone already registered."
         )
-
-    # Pre-create profile with gender (same pattern as admin onboard)
-    await uow.profiles(Scope.centre(tenant.id)).create(
-        user, gender=payload.gender, mobile=user.phone, status=ProfileStatus.ACTIVE
-    )
 
     return UserRead.model_validate(user)
 

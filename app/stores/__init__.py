@@ -25,6 +25,7 @@ from app.stores.base import (
 from app.stores.interfaces import UnitOfWork
 from app.stores.postgres.unit_of_work import PostgresUnitOfWork
 from app.stores.zoho.client import close_client, get_client
+from app.stores.zoho.repair import repair_members
 from app.stores.zoho.unit_of_work import zoho_unit_of_work
 
 __all__ = [
@@ -38,6 +39,7 @@ __all__ = [
     "disconnect",
     "get_uow",
     "open_uow",
+    "repair",
 ]
 
 
@@ -86,3 +88,10 @@ async def open_uow() -> AsyncGenerator[UnitOfWork, None]:
         return
     async with AsyncSessionLocal.begin() as session:
         yield PostgresUnitOfWork(session)
+
+
+async def repair() -> None:
+    """Clean up after a server that stopped midway. SQL databases do it themselves."""
+    if _on_zoho():
+        async with open_uow() as uow:
+            await repair_members(uow)

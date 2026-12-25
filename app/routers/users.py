@@ -519,7 +519,7 @@ async def onboard_member(
 
     temp_password = secrets.token_urlsafe(12)  # 16-char URL-safe string
     try:
-        user = await uow.accounts(Scope.centre(current_user.tenant_id)).create(
+        user = await uow.accounts(Scope.centre(current_user.tenant_id)).create_member(
             tenant_id=current_user.tenant_id,
             email=payload.email,
             hashed_password=hash_password(temp_password),
@@ -527,20 +527,18 @@ async def onboard_member(
             phone=payload.phone,
             role=UserRole.MEMBER,
             is_active=True,
+            # With the gender and mobile set by the admin, so the member sees
+            # them locked on first login.
+            profile={
+                "gender": payload.gender,
+                "mobile": payload.phone,
+                "status": ProfileStatus.ACTIVE,
+            },
         )
     except NotUnique:
         raise HTTPException(
             status_code=409, detail="Email or phone already registered."
         )
-
-    # Pre-create a profile with the gender and mobile set by the admin,
-    # so the member sees them locked on first login.
-    await uow.profiles(Scope.centre(user.tenant_id)).create(
-        user,
-        gender=payload.gender,
-        mobile=user.phone,  # mirror User.phone → Profile.mobile
-        status=ProfileStatus.ACTIVE,
-    )
 
     # Send invite email only when an email address is available.
     if user.email:
@@ -606,7 +604,6 @@ async def onboard_members_bulk(
     centre_id = current_user.tenant_id
     everyone = _accounts(uow)
     members = uow.accounts(Scope.centre(centre_id))
-    profiles = uow.profiles(Scope.centre(centre_id))
     rows: list[BulkOnboardRow] = []
     invites: list[tuple[str, str, str]] = []
     created = skipped = errors = 0
@@ -663,7 +660,7 @@ async def onboard_members_bulk(
         # Use a savepoint so one refused row doesn't abort the whole batch
         try:
             async with uow.savepoint():
-                user = await members.create(
+                await members.create_member(
                     tenant_id=centre_id,
                     email=email,
                     hashed_password=hash_password(temp_password),
@@ -671,10 +668,12 @@ async def onboard_members_bulk(
                     phone=phone,
                     role=UserRole.MEMBER,
                     is_active=True,
-                )
-                # Pre-create profile with gender and mobile locked from onboarding
-                await profiles.create(
-                    user, gender=gender, mobile=phone, status=ProfileStatus.ACTIVE
+                    # Gender and mobile are locked from onboarding
+                    profile={
+                        "gender": gender,
+                        "mobile": phone,
+                        "status": ProfileStatus.ACTIVE,
+                    },
                 )
         except NotUnique:
             skipped += 1

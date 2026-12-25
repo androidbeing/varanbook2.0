@@ -129,6 +129,10 @@ class CatalystClient:
                     continue
                 if code == "DUPLICATE_VALUE" or message.startswith("Duplicate value"):
                     raise NotUnique
+                if code == "FREE_USAGE_LIMIT_REACHED":
+                    # Waiting a moment does not help: the owner has to act.
+                    log.error("catalyst_allowance_used_up", path=path)
+                    raise Unavailable("Zoho's free monthly allowance is used up.")
                 turned_away = response.status_code == 429 or code in _BUSY
                 if not turned_away and response.status_code < 500:
                     raise CatalystError(response.status_code, code, message)

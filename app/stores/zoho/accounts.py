@@ -54,9 +54,12 @@ class ZohoAccountStore:
 
     async def is_phone_in_use(self, numbers: Collection[str]) -> bool:
         self._scope.require_all_centres()
+        if await self._accounts.find(phone=numbers):
+            return True
+        # A profile without an account is left from a registration that stopped.
+        profiles = await self._profiles.select({"mobile": numbers})
         return bool(
-            await self._accounts.find(phone=numbers)
-            or await self._profiles.find(mobile=numbers)
+            await self._accounts.select_any("id", [p.user_id for p in profiles])
         )
 
     async def list_members(
@@ -93,6 +96,18 @@ class ZohoAccountStore:
 
     async def create(self, **fields: Any) -> User:
         self._scope.require(fields.get("tenant_id"))
+        return await self._accounts.insert(fields)
+
+    async def create_member(self, *, profile: dict[str, Any], **fields: Any) -> User:
+        # The profile goes first. Without an account nobody sees it, and it does
+        # not keep the email in use. repair.py removes it if the server stops.
+        self._scope.require(fields.get("tenant_id"))
+        account_id = uuid.uuid4()
+        fields = {"is_active": True, **fields, "id": account_id}
+        await self._profiles.insert(
+            {**profile, "user_id": account_id, "tenant_id": fields["tenant_id"]},
+            copies_of(User(**fields)),
+        )
         return await self._accounts.insert(fields)
 
     async def update(self, account: User, **changes: Any) -> User:
