@@ -153,7 +153,7 @@ async def test_interests(uow: UnitOfWork):
     assert await interests.accepted_among(one.id, [two.id]) == set()
     assert await interests.count_sent_since(one.id, theirs.created_at) == 0
     assert await interests.list_plain(sender_id=one.id, offset=0, limit=9) == []
-    assert await interests.page_sent(one.user, one.id, **part) == ([], 0)
+    assert await interests.page_sent(one.user, one.id, status=None, **part) == ([], 0)
     assert await interests.page_received(two.user, two.id, status=None, **part) == (
         [],
         0,

@@ -269,13 +269,14 @@ async def delete_shortlist_by_profile(
 async def list_sent_interests(
     uow: Annotated[UnitOfWork, Depends(get_uow)],
     current_user: Annotated[User, Depends(require_member)],
+    status_filter: ShortlistStatus | None = Query(None, alias="status"),
     page: int = Query(1, ge=1),
     size: int = Query(20, ge=1, le=100),
 ) -> InterestList:
     caller = await _get_caller_profile(current_user, uow)
 
     rows, total = await _interests(caller, uow).page_sent(
-        current_user, caller.id, page=page, page_size=size
+        current_user, caller.id, status=status_filter, page=page, page_size=size
     )
     profiles = await read_for_viewer(uow, current_user, [r.to_profile for r in rows])
     items = [

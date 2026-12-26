@@ -97,9 +97,17 @@ class ZohoInterestStore:
         return [i for i in interests if all(getattr(i, side) for side in sides)]
 
     async def page_sent(
-        self, viewer: User, profile_id: uuid.UUID, *, page: int, page_size: int
+        self,
+        viewer: User,
+        profile_id: uuid.UUID,
+        *,
+        status: str | None,
+        page: int,
+        page_size: int,
     ) -> tuple[list[Shortlist], int]:
-        wanted = {"from_profile_id": profile_id}
+        wanted: dict[str, Any] = {"from_profile_id": profile_id}
+        if status:
+            wanted["status"] = status
         return await self._page_with("to_profile", viewer, wanted, page, page_size)
 
     async def page_received(

@@ -134,6 +134,7 @@ NOTHING_TO_AIM_AT = {
     "GET /notifications/choices",
     "PATCH /notifications/choices",
     "POST /profiles/",
+    "POST /profiles/me/horoscope",
     "POST /profiles/me/request-approval",
     "POST /public/register/{slug}",
     "POST /users/",

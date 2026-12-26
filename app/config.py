@@ -74,6 +74,10 @@ class Settings(BaseSettings):
     FIREBASE_OTP_ENABLED: bool = False
     FIREBASE_SERVICE_ACCOUNT_JSON: str = ""
 
+    # ── Horoscopes ────────────────────────────────────────────────────────────
+    PLACE_SEARCH_URL: str = "https://nominatim.openstreetmap.org/search"
+    HOROSCOPE_API_URL: str = "https://niyathi.varanbook.in/api/v1/horoscope/pdf"
+
     # ── Mobile app ────────────────────────────────────────────────────────────
     # Older app versions are asked to update before they can continue.
     APP_MIN_VERSION_ANDROID: str = "1.0.0"

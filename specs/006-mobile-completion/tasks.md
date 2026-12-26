@@ -53,8 +53,10 @@ received interests. They pass 56 app tests against a stand-in server, not yet th
 - [ ] T019 [US2] Rebuild joining and profile steps, M01 to M11, in `mobile:lib/screens/`
 - [ ] T020 [US2] Rebuild matches, interests and account, M12 to M31, in `mobile:lib/screens/`
 - [ ] T021 [US2] Show saved content without a connection in `mobile:lib/services/`
-- [ ] T022 [P] [US2] Ask consent for horoscope creation, and route it through the server, in `app/routers/horoscope.py` and `mobile:lib/screens/`
-- [ ] T031 [US2] Add a status filter to sent interests in `app/routers/shortlist.py` and `mobile:lib/screens/`
+- [X] T022 [P] [US2] Create a horoscope through the server, only with the member's consent, in `app/routers/horoscope.py`
+- [ ] T022a [US2] Ask for that consent and use the new address in `mobile:lib/screens/`, and in `frontend/src/views/MyProfileView.vue` after the server is released
+- [X] T031 [US2] Add a status filter to sent interests in `app/routers/shortlist.py`
+- [ ] T031a [US2] Use it in `mobile:lib/screens/`
 
 ## Phase 6: User Story 3 - Run a centre (P2, waits for the approved design)
 

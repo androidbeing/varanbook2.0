@@ -48,6 +48,7 @@ _ALL_CENTRES = {
     "app/auth/dependencies.py": 1,
     "app/routers/users.py": 7,
     "app/routers/shortlist.py": 1,
+    "app/routers/horoscope.py": 1,
     "app/services/devices.py": 2,
     # Finding the centre itself, from its address or for the platform admin
     "app/middleware/tenant.py": 1,

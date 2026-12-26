@@ -91,7 +91,7 @@ async def test_pages_leave_out_people_who_cannot_be_reached(uow: UnitOfWork):
     part = {"page": 1, "page_size": 9}
 
     async def names(viewer) -> list[list[str]]:
-        sent, count = await interests.page_sent(viewer, me.id, **part)
+        sent, count = await interests.page_sent(viewer, me.id, status=None, **part)
         received, _ = await interests.page_received(viewer, me.id, status=None, **part)
         recipients, total = await interests.page_recipients(viewer, me.id, **part)
         assert (len(sent), len(recipients)) == (count, total)
@@ -107,6 +107,8 @@ async def test_pages_leave_out_people_who_cannot_be_reached(uow: UnitOfWork):
     for status, count in (("accepted", 1), ("shortlisted", 0)):
         found = await interests.page_received(me.user, me.id, status=status, **part)
         assert (len(found[0]), found[1]) == (count, count)
+        sent = await interests.page_sent(me.user, me.id, status=status, **part)
+        assert (len(sent[0]), sent[1]) == (1 - count, 1 - count)
 
 
 async def test_every_list_has_pages(uow: UnitOfWork):
@@ -116,7 +118,7 @@ async def test_every_list_has_pages(uow: UnitOfWork):
         await add_interest(uow, me, await add_profile(uow, centre))
     interests = uow.interests(Scope.centre(centre.id))
     for read in (
-        lambda **part: interests.page_sent(me.user, me.id, **part),
+        lambda **part: interests.page_sent(me.user, me.id, status=None, **part),
         lambda **part: interests.page_recipients(me.user, me.id, **part),
         lambda **part: interests.page_pairs(status=None, **part),
     ):

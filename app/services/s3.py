@@ -147,6 +147,18 @@ class S3Service:
             raise RuntimeError(f"S3 presigned GET failed: {exc}") from exc
         return url
 
+    def put_object(self, object_key: str, body: bytes, content_type: str) -> None:
+        """Save a file that the server itself made."""
+        try:
+            _s3_client.put_object(
+                Bucket=settings.S3_BUCKET_NAME,
+                Key=object_key,
+                Body=body,
+                ContentType=content_type,
+            )
+        except (BotoCoreError, ClientError) as exc:
+            raise RuntimeError(f"S3 upload failed: {exc}") from exc
+
     def delete_object(self, object_key: str) -> None:
         """Soft-delete: actually removes from S3 (versioning handles recovery)."""
         try:

@@ -83,13 +83,21 @@ class PostgresInterestStore:
         return list(rows)
 
     async def page_sent(
-        self, viewer: User, profile_id: uuid.UUID, *, page: int, page_size: int
+        self,
+        viewer: User,
+        profile_id: uuid.UUID,
+        *,
+        status: str | None,
+        page: int,
+        page_size: int,
     ) -> tuple[list[Shortlist], int]:
         query = (
             self._select(Shortlist.from_profile_id == profile_id, reachable_by(viewer))
             .join(Shortlist.to_profile)
             .options(joinedload(Shortlist.to_profile).joinedload(Profile.user))
         )
+        if status:
+            query = query.where(Shortlist.status == status)
         return await self._page(query, Shortlist.created_at.desc(), page, page_size)
 
     async def page_received(
