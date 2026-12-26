@@ -768,14 +768,15 @@ async function executeDeleteProfile() {
 async function loadAdminProfiles() {
   try {
     const [waitingRes, activeRes, maleRes, femaleRes] = await Promise.all([
-      profilesApi.list({ status: 'pending', size: 1 }),
+      // The website may be published before a server that knows this status.
+      profilesApi.list({ status: 'pending', size: 1 }).catch(() => null),
       profilesApi.list({ status: 'active', size: 1 }),
       profilesApi.list({ gender: 'male', size: 1 }),
       profilesApi.list({ gender: 'female', size: 1 }),
     ])
     adminStatCounts.value = {
       active: activeRes.total ?? 0,
-      waiting: waitingRes.total ?? 0,
+      waiting: waitingRes?.total ?? 0,
       male: maleRes.total ?? 0,
       female: femaleRes.total ?? 0,
     }
