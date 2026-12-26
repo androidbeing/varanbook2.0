@@ -1518,6 +1518,21 @@
     "title": "PresignedGetResponse",
     "type": "object"
    },
+   "ProfileApprovalDecline": {
+    "properties": {
+     "reason": {
+      "maxLength": 500,
+      "minLength": 1,
+      "title": "Reason",
+      "type": "string"
+     }
+    },
+    "required": [
+     "reason"
+    ],
+    "title": "ProfileApprovalDecline",
+    "type": "object"
+   },
    "ProfileCreate": {
     "description": "Initial profile creation payload submitted by a member.",
     "properties": {
@@ -2134,6 +2149,17 @@
       ],
       "title": "Date Of Birth"
      },
+     "decline_reason": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Decline Reason"
+     },
      "dhosam": {
       "anyOf": [
        {
@@ -2565,7 +2591,9 @@
      "draft",
      "active",
      "suspended",
-     "matched"
+     "matched",
+     "pending",
+     "declined"
     ],
     "title": "ProfileStatus",
     "type": "string"
@@ -5295,6 +5323,42 @@
     ],
     "title": "ValidationError",
     "type": "object"
+   },
+   "WaitingProfiles": {
+    "properties": {
+     "items": {
+      "items": {
+       "$ref": "#/components/schemas/ProfileRead"
+      },
+      "title": "Items",
+      "type": "array"
+     },
+     "page": {
+      "title": "Page",
+      "type": "integer"
+     },
+     "pages": {
+      "title": "Pages",
+      "type": "integer"
+     },
+     "size": {
+      "title": "Size",
+      "type": "integer"
+     },
+     "total": {
+      "title": "Total",
+      "type": "integer"
+     }
+    },
+    "required": [
+     "items",
+     "total",
+     "page",
+     "size",
+     "pages"
+    ],
+    "title": "WaitingProfiles",
+    "type": "object"
    }
   },
   "securitySchemes": {
@@ -7033,7 +7097,7 @@
     ]
    },
    "post": {
-    "description": "Create a biodata profile.\n\nOne profile per user (unique constraint on user_id).",
+    "description": "Create a biodata profile.\n\nOne profile per user (unique constraint on user_id). A member's profile waits\nfor the centre's approval.",
     "operationId": "create_profile_profiles__post",
     "requestBody": {
      "content": {
@@ -7144,6 +7208,93 @@
      }
     ],
     "summary": "Update current user's own profile",
+    "tags": [
+     "Matrimonial Profiles"
+    ]
+   }
+  },
+  "/profiles/me/request-approval": {
+   "post": {
+    "operationId": "request_approval_profiles_me_request_approval_post",
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ProfileRead"
+        }
+       }
+      },
+      "description": "Successful Response"
+     }
+    },
+    "security": [
+     {
+      "HTTPBearer": []
+     }
+    ],
+    "summary": "Ask the centre again after it declined",
+    "tags": [
+     "Matrimonial Profiles"
+    ]
+   }
+  },
+  "/profiles/waiting": {
+   "get": {
+    "operationId": "list_waiting_profiles_waiting_get",
+    "parameters": [
+     {
+      "in": "query",
+      "name": "page",
+      "required": false,
+      "schema": {
+       "default": 1,
+       "minimum": 1,
+       "title": "Page",
+       "type": "integer"
+      }
+     },
+     {
+      "in": "query",
+      "name": "size",
+      "required": false,
+      "schema": {
+       "default": 20,
+       "maximum": 100,
+       "minimum": 1,
+       "title": "Size",
+       "type": "integer"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/WaitingProfiles"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "security": [
+     {
+      "HTTPBearer": []
+     }
+    ],
+    "summary": "People waiting for approval, oldest first",
     "tags": [
      "Matrimonial Profiles"
     ]
@@ -7288,6 +7439,112 @@
      }
     ],
     "summary": "Update a matrimonial profile",
+    "tags": [
+     "Matrimonial Profiles"
+    ]
+   }
+  },
+  "/profiles/{profile_id}/approve": {
+   "post": {
+    "operationId": "approve_profile_profiles__profile_id__approve_post",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "profile_id",
+      "required": true,
+      "schema": {
+       "format": "uuid",
+       "title": "Profile Id",
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ProfileRead"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "security": [
+     {
+      "HTTPBearer": []
+     }
+    ],
+    "summary": "Approve a waiting person",
+    "tags": [
+     "Matrimonial Profiles"
+    ]
+   }
+  },
+  "/profiles/{profile_id}/decline": {
+   "post": {
+    "operationId": "decline_profile_profiles__profile_id__decline_post",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "profile_id",
+      "required": true,
+      "schema": {
+       "format": "uuid",
+       "title": "Profile Id",
+       "type": "string"
+      }
+     }
+    ],
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/ProfileApprovalDecline"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ProfileRead"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "security": [
+     {
+      "HTTPBearer": []
+     }
+    ],
+    "summary": "Decline a waiting person, with a reason that they will see",
     "tags": [
      "Matrimonial Profiles"
     ]

@@ -23,6 +23,7 @@ from slowapi.errors import RateLimitExceeded
 from slowapi.middleware import SlowAPIMiddleware
 
 from app.config import get_settings
+from app.errors import Refusal
 from app.middleware.audit import AuditMiddleware
 from app.middleware.rate_limit import limiter
 from app.middleware.tenant import TenantMiddleware
@@ -136,6 +137,14 @@ def create_app() -> FastAPI:
         response.headers["X-Request-ID"] = request_id
         log.info("request_complete", status=response.status_code, elapsed_ms=elapsed_ms)
         return response
+
+    # ── Refusals with a code ───────────────────────────────────────────────────
+    @app.exception_handler(Refusal)
+    async def refusal_handler(request: Request, exc: Refusal):
+        return JSONResponse(
+            status_code=exc.status_code,
+            content={"detail": exc.detail, "code": exc.code},
+        )
 
     # ── Data layer errors ──────────────────────────────────────────────────────
     @app.exception_handler(Unavailable)

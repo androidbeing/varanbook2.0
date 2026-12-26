@@ -121,6 +121,7 @@ const navItems = computed(() => {
     return [
       { title: 'Dashboard', icon: 'mdi-view-dashboard', to: '/dashboard' },
       { title: 'Browse Profiles', icon: 'mdi-account-group', to: '/profiles' },
+      { title: 'Approvals', icon: 'mdi-account-clock', to: '/admin/approvals' },
       { title: 'Memberships', icon: 'mdi-card-account-details-star', to: '/admin/membership' },
       { title: 'Onboard Members', icon: 'mdi-account-plus', to: '/admin/onboard-members' },
       { title: 'My Account', icon: 'mdi-account-cog', to: '/admin/profile' },

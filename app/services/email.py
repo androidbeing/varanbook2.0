@@ -16,6 +16,7 @@ from __future__ import annotations
 
 from email.mime.multipart import MIMEMultipart
 from email.mime.text import MIMEText
+from html import escape
 
 import structlog
 
@@ -288,6 +289,33 @@ class EmailService:
             + _muted("Log in to Varanbook to continue the conversation.")
         )
         await _send(to_email, f"{from_name} accepted your interest!", _base(content))
+
+    # ── Approval by the centre ─────────────────────────────────────────────────
+    @staticmethod
+    async def send_profile_approved(to_email: str) -> None:
+        cfg = _get_smtp_config()
+        content = (
+            _h1("Your profile is approved")
+            + _p(
+                "Your matrimonial centre has approved your profile. Other members can "
+                "see it now, and you can browse profiles too.",
+                mt=4,
+            )
+            + _btn("Browse Profiles", f"{cfg['frontend_url']}/profiles")
+        )
+        await _send(to_email, "Your Varanbook profile is approved", _base(content))
+
+    @staticmethod
+    async def send_profile_declined(to_email: str, reason: str) -> None:
+        cfg = _get_smtp_config()
+        content = (
+            _h1("Your profile needs a change")
+            + _p("Your matrimonial centre has not approved your profile yet.", mt=4)
+            + _info_table(_info_row("Reason", escape(reason)))
+            + _p("Please correct your profile, and then ask for approval again.")
+            + _btn("Open My Profile", f"{cfg['frontend_url']}/my-profile")
+        )
+        await _send(to_email, "Your Varanbook profile needs a change", _base(content))
 
     # ── Welcome ────────────────────────────────────────────────────────────────
     @staticmethod

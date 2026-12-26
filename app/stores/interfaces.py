@@ -21,7 +21,7 @@ from app.models.membership_plan import (
 )
 from app.models.partner_preference import PartnerPreference
 from app.models.password_reset import PasswordResetToken
-from app.models.profile import Profile
+from app.models.profile import Profile, ProfileStatus
 from app.models.refresh_token import RefreshToken
 from app.models.safety import MemberBlock, MemberReport, UserDevice
 from app.models.shortlist import Shortlist
@@ -214,6 +214,7 @@ class ProfileStore(Protocol):
         dhosam: str | None = None,
         city: str | None = None,
         search: str | None = None,
+        oldest_first: bool = False,
     ) -> tuple[list[Profile], int]:
         """
         Return one page, newest first and counted from 1, and the total.
@@ -226,9 +227,11 @@ class ProfileStore(Protocol):
 
     async def is_reachable(self, profile: Profile, viewer: User) -> bool:
         """
-        Whether the account is open and neither member has blocked the other.
+        Whether the account is open, the centre has approved the person, and
+        neither member has blocked the other.
 
-        Staff also reach closed accounts, until the member asks for deletion.
+        Staff also reach closed accounts, until the member asks for deletion, and
+        people whom they have not approved.
         """
         ...
 
@@ -237,6 +240,16 @@ class ProfileStore(Protocol):
         ...
 
     async def update(self, profile: Profile, **changes: Any) -> Profile: ...
+
+    async def update_if(
+        self, profile: Profile, expected: ProfileStatus, **changes: Any
+    ) -> Profile | None:
+        """
+        Make the changes only if the saved status still is `expected`.
+
+        Returns None otherwise, so the first of two decisions stands.
+        """
+        ...
 
     async def delete(self, profile: Profile) -> None:
         """Remove the profile with its preference and interests."""

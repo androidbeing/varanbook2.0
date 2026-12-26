@@ -146,7 +146,7 @@ async def self_register(
             profile={
                 "gender": payload.gender,
                 "mobile": payload.phone,
-                "status": ProfileStatus.ACTIVE,
+                "status": ProfileStatus.PENDING,
             },
         )
     except NotUnique:

@@ -16,6 +16,12 @@
       </v-chip>
     </div>
 
+    <ApprovalNotice
+      v-if="profileData"
+      :profile="profileData"
+      @asked="qc.invalidateQueries({ queryKey: ['my-profile'] })"
+    />
+
     <!-- Caste-lock warning banner -->
     <v-alert
       v-if="casteLocked && !form.caste && !isPending"
@@ -1076,6 +1082,7 @@ import { useQuery, useQueryClient } from '@tanstack/vue-query'
 import { profilesApi, preferencesApi, usersApi, filesApi } from '@/api/profiles'
 import { castesApi } from '@/api/castes'
 import { useAuthStore } from '@/stores/auth'
+import ApprovalNotice from '@/components/profiles/ApprovalNotice.vue'
 import type { Profile, PartnerPreference } from '@/types'
 
 const authStore = useAuthStore()

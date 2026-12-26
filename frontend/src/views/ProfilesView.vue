@@ -55,6 +55,20 @@
       <v-progress-circular indeterminate color="primary" size="48" />
     </div>
 
+    <!-- The centre has not approved this member yet -->
+    <v-alert
+      v-else-if="notApproved"
+      type="info"
+      variant="tonal"
+      icon="mdi-clock-outline"
+      title="Your centre has not approved your profile yet"
+      class="mb-4"
+    >
+      You can browse profiles after the approval. See
+      <router-link to="/my-profile" class="text-primary font-weight-semibold">My Profile</router-link>
+      for what to do.
+    </v-alert>
+
     <v-alert v-else-if="isError" type="error" variant="tonal" class="mb-4">
       Failed to load profiles. Please try again.
     </v-alert>
@@ -119,6 +133,7 @@
 <script lang="ts" setup>
 import { ref, computed, watch, reactive } from 'vue'
 import { useRouter } from 'vue-router'
+import axios from 'axios'
 import { useQuery, useQueryClient } from '@tanstack/vue-query'
 import { profilesApi, filesApi } from '@/api/profiles'
 import { useAuthStore } from '@/stores/auth'
@@ -156,7 +171,7 @@ const dhosamOptions = [
   { title: 'Multiple', value: 'multiple' },
 ]
 
-const { data, isPending, isError } = useQuery({
+const { data, isPending, isError, error } = useQuery({
   queryKey: computed(() => ['profiles', page.value, activeFilters.value]),
   queryFn: () =>
     profilesApi.list({
@@ -166,7 +181,14 @@ const { data, isPending, isError } = useQuery({
       city: activeFilters.value.city || undefined,
       search: activeFilters.value.search || undefined,
     }),
+  // Asking again does not change the centre's answer.
+  retry: (count, e) => !isNotApproved(e) && count < 3,
 })
+
+function isNotApproved(e: unknown): boolean {
+  return axios.isAxiosError(e) && e.response?.data?.code === 'not_approved'
+}
+const notApproved = computed(() => isNotApproved(error.value))
 
 const profiles = computed<Profile[]>(() => data.value?.items ?? [])
 const totalPages = computed(() => data.value?.pages ?? 1)

@@ -56,3 +56,10 @@ async def connect(
     db.add(entry)
     await db.flush()
     return entry
+
+
+async def approve(db, profile_id: str) -> None:
+    """What the centre does for a member who made their own profile."""
+    profile = await db.get(Profile, uuid.UUID(profile_id))
+    profile.status = ProfileStatus.ACTIVE
+    await db.flush()

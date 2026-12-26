@@ -203,6 +203,16 @@ class CheckRun:
             )
             people[who] = (headers, profile)
         self.report("Members without a phone number can join", True)
+        waiting = await self.ask("GET", "/profiles/waiting", staff)
+        names = [person["full_name"] for person in waiting["items"]]
+        unseen = await self.web.get("/profiles/", headers=people["ravi"][0])
+        self.report(
+            "New members wait for approval, the oldest first",
+            names == ["Ravi", "Anu", "Banu"] and unseen.status_code == 403,
+            names,
+        )
+        for _, profile in people.values():
+            await self.ask("POST", f"/profiles/{profile['id']}/approve", staff)
         self.report("Tamil is kept", people["anu"][1]["city"] == "சென்னை")
         await self.ask("POST", f"/public/register/{slug}", None, 409, json=body)
         self.report("An email address can join only once", True)

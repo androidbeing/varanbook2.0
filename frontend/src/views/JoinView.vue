@@ -40,7 +40,8 @@
               <h2 class="text-h6 font-weight-semibold mb-2">Registration Successful!</h2>
               <p class="text-body-2 text-medium-emphasis mb-6">
                 Your account has been created at <strong>{{ tenantInfo?.name }}</strong>.
-                You can now log in with your email and password.
+                Log in with your email and password to complete your profile. Other members
+                will see it after your centre approves it.
               </p>
               <v-btn color="primary" variant="elevated" size="large" to="/login" prepend-icon="mdi-login">
                 Go to Login
@@ -415,7 +416,7 @@ function resetOtp() {
 // ── Submit registration ───────────────────────────────────────────────────────
 async function handleRegister() {
   const { valid: isValid } = await formRef.value.validate()
-  if (!isValid || !phoneVerified.value) return
+  if (!isValid || (requiresPhoneOtp.value && !phoneVerified.value)) return
 
   submitting.value = true
   errorMsg.value = ''

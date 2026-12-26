@@ -124,6 +124,7 @@ async def test_profiles(uow: UnitOfWork):
     outsider = await add_account(uow, other)
     for attempt in (
         profiles.update(theirs, caste="Taken over"),
+        profiles.update_if(theirs, theirs.status, caste="Taken over"),
         profiles.save_preference(theirs, age_min=20),
         profiles.create(outsider),
         uow.accounts(Scope.centre(mine.id)).delete(theirs.user),

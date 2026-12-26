@@ -16,6 +16,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.auth.jwt import create_access_token
 from tests.conftest import make_tenant, make_user
+from tests.helpers import approve
 
 
 # ──────────────────────────────────────────────────────────────────────────────
@@ -42,6 +43,7 @@ async def _setup_member_profile(
     assert profile_resp.status_code == 201, (
         f"Profile creation failed: {profile_resp.text}"
     )
+    await approve(db, profile_resp.json()["id"])
     return headers, profile_resp.json()["id"]
 
 

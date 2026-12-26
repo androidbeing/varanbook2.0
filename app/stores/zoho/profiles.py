@@ -6,7 +6,7 @@ from collections.abc import Collection, Sequence
 from typing import Any
 
 from app.models.partner_preference import PartnerPreference
-from app.models.profile import Gender, Profile, ProfileStatus
+from app.models.profile import UNAPPROVED, Gender, Profile, ProfileStatus
 from app.models.safety import MemberBlock
 from app.models.user import User, UserRole
 from app.stores.base import Scope
@@ -66,12 +66,14 @@ class ZohoProfileStore:
         profiles = await self._profiles.select_any("id", profile_ids)
         if viewer.role == UserRole.MEMBER:
             states, blocked = ["open"], set(await self._blocked_with(viewer.id))
+            hidden = UNAPPROVED
         else:
-            states, blocked = ["open", "closed"], set()
+            states, blocked, hidden = ["open", "closed"], set(), ()
         reachable = [
             p
             for p in profiles
             if p._copies["account_state"] in states
+            and p.status not in hidden
             and p.user_id not in blocked
             and self._scope.allows(p.tenant_id)
         ]
@@ -111,6 +113,7 @@ class ZohoProfileStore:
         dhosam: str | None = None,
         city: str | None = None,
         search: str | None = None,
+        oldest_first: bool = False,
     ) -> tuple[list[Profile], int]:
         is_member = viewer.role == UserRole.MEMBER
         try:
@@ -124,6 +127,10 @@ class ZohoProfileStore:
             )
         except ValueError:
             return [], 0
+        if is_member:
+            statuses = [s for s in statuses if s not in UNAPPROVED]
+            if not statuses:
+                return [], 0
         # One condition in place of four. The order is that of KEYS["profiles"].
         wanted: dict[str, Any] = {
             "browse_key": [
@@ -153,9 +160,11 @@ class ZohoProfileStore:
                 for row in rows
                 if holds(row["city"], city) and holds(row["member_name"], search)
             ]
+            if oldest_first:
+                ids.reverse()
             total, ids = len(ids), ids[start : start + page_size]
             profiles = (
-                await self._profiles.select({"id": ids}, newest_first=True)
+                await self._profiles.select({"id": ids}, newest_first=not oldest_first)
                 if ids
                 else []
             )
@@ -164,7 +173,7 @@ class ZohoProfileStore:
                 self._profiles.select(
                     wanted,
                     excluding=excluding,
-                    newest_first=True,
+                    newest_first=not oldest_first,
                     offset=start,
                     limit=page_size,
                 ),
@@ -185,7 +194,7 @@ class ZohoProfileStore:
             return False
         if viewer.role != UserRole.MEMBER:
             return profile.user.deletion_requested_at is None
-        if not profile.user.is_active:
+        if not profile.user.is_active or profile.status in UNAPPROVED:
             return False
         pair = (viewer.id, profile.user_id)
         keys = [MemberBlock.key_for(*pair), MemberBlock.key_for(*reversed(pair))]
@@ -203,6 +212,17 @@ class ZohoProfileStore:
     async def update(self, profile: Profile, **changes: Any) -> Profile:
         self._scope.require(profile.tenant_id)
         return await self._profiles.update(profile, changes)
+
+    async def update_if(
+        self, profile: Profile, expected: ProfileStatus, **changes: Any
+    ) -> Profile | None:
+        self._scope.require(profile.tenant_id)
+        # Data Store cannot check and change in one step. Reading again leaves
+        # only the moment between the two calls.
+        current = await self.get(profile.id)
+        if current is None or current.status != expected:
+            return None
+        return await self._profiles.update(current, changes)
 
     async def delete(self, profile: Profile) -> None:
         self._scope.require(profile.tenant_id)

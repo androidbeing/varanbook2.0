@@ -45,6 +45,12 @@ class ProfileStatus(str, enum.Enum):
     ACTIVE = "active"
     SUSPENDED = "suspended"
     MATCHED = "matched"
+    PENDING = "pending"  # joined without staff, and waits for the centre's approval
+    DECLINED = "declined"
+
+
+# Nobody but the person and the centre's staff may see these.
+UNAPPROVED = (ProfileStatus.PENDING, ProfileStatus.DECLINED)
 
 
 # 12 Vedic rashi (zodiac signs)
@@ -253,6 +259,14 @@ class Profile(Base):
         ),
         default=ProfileStatus.ACTIVE,
     )
+    # The last decision of the centre, blank for someone whom staff added.
+    reviewed_by_id: Mapped[uuid.UUID | None] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("users.id", ondelete="SET NULL"), nullable=True
+    )
+    reviewed_at: Mapped[datetime | None] = mapped_column(
+        DateTime(timezone=True), nullable=True
+    )
+    decline_reason: Mapped[str | None] = mapped_column(String(500), nullable=True)
 
     # ── Audit ─────────────────────────────────────────────────────────────────
     created_at: Mapped[datetime] = mapped_column(
@@ -263,7 +277,9 @@ class Profile(Base):
     )
 
     # ── Relationships ─────────────────────────────────────────────────────────
-    user: Mapped["User"] = relationship("User", back_populates="profile")  # noqa: F821
+    user: Mapped["User"] = relationship(  # noqa: F821
+        "User", foreign_keys=[user_id], back_populates="profile"
+    )
     partner_preference: Mapped["PartnerPreference | None"] = relationship(  # noqa: F821
         "PartnerPreference",
         back_populates="profile",

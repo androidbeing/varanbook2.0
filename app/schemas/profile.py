@@ -4,8 +4,15 @@ schemas/profile.py – Pydantic request/response schemas for matrimonial profile
 
 import uuid
 from datetime import date, datetime, time
+from typing import Annotated
 
-from pydantic import BaseModel, Field, field_validator, model_validator
+from pydantic import (
+    BaseModel,
+    Field,
+    StringConstraints,
+    field_validator,
+    model_validator,
+)
 
 from app.models.profile import (
     Dhosam,
@@ -26,6 +33,12 @@ class ProfileStatusUpdate(BaseModel):
     status: ProfileStatus = Field(
         ..., description="Target status: 'active' or 'suspended'"
     )
+
+
+class ProfileApprovalDecline(BaseModel):
+    reason: Annotated[
+        str, StringConstraints(strip_whitespace=True, min_length=1, max_length=500)
+    ]
 
 
 class ProfileCreate(BaseModel):
@@ -225,6 +238,8 @@ class ProfileRead(BaseModel):
     horoscope_key: str | None
     photo_keys: list[str] | None
     status: ProfileStatus
+    # Only for the person and their centre, as nobody else sees a declined profile.
+    decline_reason: str | None = None
     created_at: datetime
     updated_at: datetime
     # Populated by the API when the viewer has an accepted shortlist with this profile.
@@ -238,6 +253,14 @@ class ProfileRead(BaseModel):
         if self.dhosam is not None:
             self.manglik = self.dhosam == Dhosam.CHEVVAI
         return self
+
+
+class WaitingProfiles(BaseModel):
+    items: list[ProfileRead]
+    total: int
+    page: int
+    size: int
+    pages: int
 
 
 class FileUploadRequest(BaseModel):

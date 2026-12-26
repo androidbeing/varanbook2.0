@@ -8,25 +8,25 @@
 
 ## Phase 1: Setup
 
-- [ ] T001 Check how the mobile app treats an unknown profile status and a 403 with a `code`, and record it in `specs/004-centre-approval/research.md`
+- [X] T001 Check how the mobile app treats an unknown profile status and a 403 with a `code`, and record it in `specs/004-centre-approval/research.md`
 
 ## Phase 2: Foundational
 
-- [ ] T002 Add the states and fields from `data-model.md` (`Profile.status`, `Profile.reviewed_by_id`, `Profile.reviewed_at`, `Profile.decline_reason`) in `app/models/profile.py` and `alembic/versions/017_centre_approval.py`
-- [ ] T003 Let refusals carry a fixed `code` beside `detail` in `app/main.py`
+- [X] T002 Add the states and fields from `data-model.md` (`Profile.status`, `Profile.reviewed_by_id`, `Profile.reviewed_at`, `Profile.decline_reason`) in `app/models/profile.py` and `alembic/versions/017_centre_approval.py`
+- [X] T003 Let refusals carry a fixed `code` beside `detail` in `app/main.py`
 
 ## Phase 3: User Story 1 - The centre approves (P1)
 
 **Goal**: Nobody is visible before approval. **Independent test**: `tests/test_approval.py`.
 
-- [ ] T004 [US1] Write failing tests for each scenario and each address that shows members in `tests/test_approval.py`
-- [ ] T005 [US1] Start people who join by link as `pending` in `app/routers/public.py`
-- [ ] T006 [US1] Hide `pending` and `declined` people, and stop them browsing, in `app/services/profile_access.py`
-- [ ] T007 [US1] Stop profile editing from changing `Profile.status` (`data-model.md`) in `app/routers/profiles.py`
-- [ ] T008 [US1] Add the waiting list, approve, decline and ask-again addresses in `app/routers/profiles.py`
-- [ ] T009 [P] [US1] Add approval and decline emails in `app/services/email.py`
-- [ ] T010 [US1] Add a basic approval list for staff in `frontend/src/views/ApprovalsView.vue` and `frontend/src/router/index.ts`
-- [ ] T011 [US1] Show the waiting or declined state to the person in `frontend/src/views/MyProfileView.vue`
+- [X] T004 [US1] Write failing tests for each scenario and each address that shows members in `tests/test_approval.py`
+- [X] T005 [US1] Start people who join by link as `pending` in `app/routers/public.py`
+- [X] T006 [US1] Hide `pending` and `declined` people, and stop them browsing, in `app/services/profile_access.py`
+- [X] T007 [US1] Stop profile editing from changing `Profile.status` (`data-model.md`) in `app/routers/profiles.py`
+- [X] T008 [US1] Add the waiting list, approve, decline and ask-again addresses in `app/routers/profiles.py`
+- [X] T009 [P] [US1] Add approval and decline emails in `app/services/email.py`
+- [X] T010 [US1] Add a basic approval list for staff in `frontend/src/views/ApprovalsView.vue` and `frontend/src/router/index.ts`
+- [X] T011 [US1] Show the waiting or declined state to the person in `frontend/src/views/MyProfileView.vue`
 
 ## Phase 4: User Story 2 - Sending needs a plan (P2)
 

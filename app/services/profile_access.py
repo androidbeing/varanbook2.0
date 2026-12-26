@@ -8,9 +8,10 @@ details never leave the server.
 import uuid
 from collections.abc import Sequence
 
-from fastapi import HTTPException
+from fastapi import HTTPException, status
 
-from app.models.profile import Profile
+from app.errors import Refusal
+from app.models.profile import UNAPPROVED, Profile
 from app.models.user import User, UserRole
 from app.schemas.profile import ProfileRead
 from app.stores import Scope, UnitOfWork
@@ -116,9 +117,33 @@ async def _is_reachable(uow: UnitOfWork, viewer: User, profile: Profile) -> bool
     return await uow.profiles(Scope.all_centres()).is_reachable(profile, viewer)
 
 
+async def _is_approved(uow: UnitOfWork, viewer: User) -> bool:
+    if viewer.role != UserRole.MEMBER:
+        return True
+    own = await uow.profiles(Scope.all_centres()).find_by_account(viewer.id)
+    # Whoever has no profile yet did not come through the centre's staff.
+    return own is not None and own.status not in UNAPPROVED
+
+
+async def assert_approved(uow: UnitOfWork, viewer: User) -> None:
+    """Members look at others only after their centre has approved them."""
+    if not await _is_approved(uow, viewer):
+        raise Refusal(
+            status.HTTP_403_FORBIDDEN,
+            "not_approved",
+            "Your centre has not approved your profile yet.",
+        )
+
+
 async def assert_reachable(uow: UnitOfWork, viewer: User, profile: Profile) -> None:
-    """404 for deleted, deactivated or blocked members, without saying which."""
-    if profile.user_id != viewer.id and not await _is_reachable(uow, viewer, profile):
+    """
+    404 for deleted, deactivated, blocked or unapproved members, without saying
+    which. 403 if the viewer is not approved.
+    """
+    if profile.user_id == viewer.id:
+        return
+    await assert_approved(uow, viewer)
+    if not await _is_reachable(uow, viewer, profile):
         raise HTTPException(status_code=404, detail="Profile not found.")
 
 
@@ -165,6 +190,8 @@ async def can_view_file(uow: UnitOfWork, viewer: User, key: str) -> bool:
         return False
     if profile.user_id == viewer.id:
         return True
+    if not await _is_approved(uow, viewer):
+        return False
     if not await _is_reachable(uow, viewer, profile):
         return False
     flag = (
