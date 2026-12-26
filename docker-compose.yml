@@ -6,7 +6,7 @@
 #   db       – PostgreSQL 15
 #   redis    – For optional Celery worker
 #   worker   – Celery background task worker
-#   localstack – AWS services emulation (S3, SQS) for local dev
+#   localstack – AWS services emulation (S3) for local dev
 ################################################################################
 
 version: "3.9"
@@ -42,14 +42,14 @@ services:
       timeout: 3s
       retries: 3
 
-  # ── LocalStack – emulates AWS S3 + SQS locally ────────────────────────────
+  # ── LocalStack – emulates AWS S3 locally ────────────────────────────
   localstack:
     image: localstack/localstack:3.4
     restart: unless-stopped
     ports:
       - "4566:4566"
     environment:
-      SERVICES: s3,sqs,secretsmanager
+      SERVICES: s3,secretsmanager
       DEBUG: 0
       DATA_DIR: /tmp/localstack/data
     volumes:
@@ -91,7 +91,6 @@ services:
       AWS_SECRET_ACCESS_KEY: localstack
       AWS_ENDPOINT_URL: http://localstack:4566    # override for localstack
       S3_BUCKET_NAME: varanbook-media-dev
-      SQS_NOTIFICATION_QUEUE_URL: http://localstack:4566/000000000000/varanbook-notifications-dev
 
       # CORS
       ALLOWED_ORIGINS: '["http://localhost:3000"]'

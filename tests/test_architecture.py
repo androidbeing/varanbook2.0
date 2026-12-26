@@ -46,9 +46,9 @@ def test_database_calls_stay_in_the_data_layer():
 _ALL_CENTRES = {
     # Signing in, one's own account and one's own profile
     "app/auth/dependencies.py": 1,
-    "app/routers/users.py": 6,
+    "app/routers/users.py": 7,
     "app/routers/shortlist.py": 1,
-    "app/services/devices.py": 1,
+    "app/services/devices.py": 2,
     # Finding the centre itself, from its address or for the platform admin
     "app/middleware/tenant.py": 1,
     "app/routers/public.py": 1,
@@ -59,7 +59,7 @@ _ALL_CENTRES = {
     "app/routers/safety.py": 1,
     # Found first, then checked: tests/test_centre_separation.py
     "app/routers/files.py": 2,
-    "app/routers/notifications.py": 2,
+    "app/routers/notifications.py": 3,
     "app/routers/profiles.py": 1,
     "app/services/profile_access.py": 5,
     # Work for every centre that nobody asks for

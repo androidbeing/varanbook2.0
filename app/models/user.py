@@ -21,7 +21,7 @@ from sqlalchemy import (
     func,
     text,
 )
-from sqlalchemy.dialects.postgresql import UUID
+from sqlalchemy.dialects.postgresql import ARRAY, UUID
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.database import Base
@@ -100,6 +100,8 @@ class User(Base):
 
     # ── Device / push ─────────────────────────────────────────────────────────
     fcm_token: Mapped[str | None] = mapped_column(String(512), nullable=True)
+    # Values of AlertKind. New kinds are on for everyone.
+    muted_alerts: Mapped[list[str] | None] = mapped_column(ARRAY(String), nullable=True)
 
     # ── Profile picture ───────────────────────────────────────────────────────
     # S3 object key for the user's avatar/profile picture

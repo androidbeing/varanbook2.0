@@ -9,6 +9,14 @@ import structlog
 from app.models.membership_plan import MemberSubscription
 from app.models.user import User
 from app.services.email import EmailService
+from app.services.notification import (
+    PLAN_ENDED,
+    PLAN_ENDING,
+    Alert,
+    deliver,
+    is_set_up,
+    prepare,
+)
 from app.stores import Scope, open_uow
 
 log = structlog.get_logger(__name__)
@@ -31,6 +39,20 @@ async def _send_to_each(
             )
 
 
+async def _alert_each(
+    members: list[tuple[MemberSubscription, User]], alert: Alert
+) -> None:
+    if not members or not is_set_up():
+        return
+    try:
+        async with open_uow() as uow:
+            messages = await prepare(uow, alert, [account for _, account in members])
+    except Exception:
+        log.exception("alert_not_prepared", type=alert.type)
+        return
+    await deliver(messages)
+
+
 async def end_overdue_memberships() -> None:
     """End memberships whose time is over, and tell their members."""
     async with open_uow() as uow:
@@ -46,6 +68,7 @@ async def end_overdue_memberships() -> None:
         )
 
     await _send_to_each(ended, _send)
+    await _alert_each(ended, PLAN_ENDED)
 
 
 async def warn_of_ending_memberships() -> None:
@@ -67,6 +90,7 @@ async def warn_of_ending_memberships() -> None:
         )
 
     await _send_to_each(ending, _send)
+    await _alert_each(ending, PLAN_ENDING)
 
 
 async def repeat(job: Callable[[], Awaitable[object]], every: timedelta) -> None:

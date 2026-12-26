@@ -285,9 +285,9 @@ class FileUploadResponse(BaseModel):
 
 
 class NotificationEnqueue(BaseModel):
-    """Payload for enqueueing a push notification via SQS → Lambda → FCM."""
+    """Payload for enqueueing a message to one person's devices."""
 
     user_id: uuid.UUID
     title: str = Field(..., max_length=200)
     body: str = Field(..., max_length=500)
-    data: dict | None = None  # extra key/value pairs passed to FCM
+    data: dict | None = None  # extra key/value pairs for the app

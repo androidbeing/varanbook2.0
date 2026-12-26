@@ -9,6 +9,7 @@ from app.models.membership_plan import MembershipPlanTemplate, MemberSubscriptio
 from app.models.profile import Profile
 from app.models.user import User, UserRole
 from app.routers import notifications
+from app.services import notification
 from app.stores.postgres.unit_of_work import PostgresUnitOfWork
 from tests.conftest import make_tenant, make_user
 from tests.helpers import connect, headers_for, make_admin, make_member
@@ -152,21 +153,15 @@ async def _register(client, member, token):
 
 @pytest.fixture
 def sent(monkeypatch):
-    jobs: list[dict] = []
+    messages: list[notification.Message] = []
 
-    def enqueue(**job):
-        jobs.append(job)
-        return "id"
+    def send(batch):
+        messages.extend(batch)
+        return []
 
-    def enqueue_bulk(batch):
-        jobs.extend(batch)
-        return ["id"] * len(batch)
-
-    monkeypatch.setattr(notifications._notif_svc, "enqueue", enqueue, raising=False)
-    monkeypatch.setattr(
-        notifications._notif_svc, "enqueue_bulk", enqueue_bulk, raising=False
-    )
-    return jobs
+    monkeypatch.setattr(notifications, "is_set_up", lambda: True)
+    monkeypatch.setattr(notification, "_send", send)
+    return messages
 
 
 async def _notify(client, admin, member):
@@ -185,13 +180,13 @@ async def test_notification_reaches_every_device_once(client, db, sent):
         await _register(client, a, token)
 
     assert (await _notify(client, admin, a)).status_code == 202
-    assert sorted(j["fcm_token"] for j in sent) == ["phone", "tablet"]
+    assert sorted(m.token for m in sent) == ["phone", "tablet"]
 
     sent.clear()
     await client.post(
         "/notifications/broadcast", params={"title": "t", "body": "b"}, headers=admin
     )
-    assert sorted(j["fcm_token"] for j in sent) == ["phone", "tablet"]
+    assert sorted(m.token for m in sent) == ["phone", "tablet"]
 
 
 async def test_shared_phone_follows_the_last_member_who_signed_in(client, db, sent):

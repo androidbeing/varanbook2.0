@@ -34,8 +34,7 @@ async def make_member(
         user_id=user.id,
         tenant_id=tenant.id,
         gender=gender,
-        status=ProfileStatus.ACTIVE,
-        **profile_fields,
+        **{"status": ProfileStatus.ACTIVE, **profile_fields},
     )
     db.add(profile)
     await db.flush()

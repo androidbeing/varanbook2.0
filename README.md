@@ -120,7 +120,6 @@ AWS_REGION=ap-south-1
 AWS_ACCESS_KEY_ID=localstack
 AWS_SECRET_ACCESS_KEY=localstack
 S3_BUCKET_NAME=varanbook-media-dev
-SQS_NOTIFICATION_QUEUE_URL=http://localhost:4566/000000000000/varanbook-notifications-dev
 
 # CORS â€“ must include the frontend URL
 ALLOWED_ORIGINS=["http://localhost:5173"]
@@ -187,7 +186,7 @@ The app will be served at **http://localhost:5173**.
 The `docker-compose.yml` spins up the full local stack:
 - **PostgreSQL 15** on port `5432`
 - **Redis 7** on port `6379`
-- **LocalStack** (S3, SQS, Secrets Manager) on port `4566`
+- **LocalStack** (S3, Secrets Manager) on port `4566`
 - **FastAPI** on port `8000` (with auto-reload and auto-migration)
 
 ```powershell

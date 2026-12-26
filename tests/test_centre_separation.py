@@ -127,6 +127,8 @@ NOTHING_TO_AIM_AT = {
     "POST /files/avatar/presign",
     "POST /files/presign",
     "POST /notifications/broadcast",
+    "GET /notifications/choices",
+    "PATCH /notifications/choices",
     "POST /profiles/",
     "POST /profiles/me/request-approval",
     "POST /public/register/{slug}",

@@ -14,7 +14,15 @@ Endpoints:
 import uuid
 from typing import Annotated
 
-from fastapi import APIRouter, Depends, HTTPException, Query, Request, status
+from fastapi import (
+    APIRouter,
+    BackgroundTasks,
+    Depends,
+    HTTPException,
+    Query,
+    Request,
+    status,
+)
 
 from app.auth.dependencies import require_admin, require_member
 from app.models.profile import Profile
@@ -32,6 +40,11 @@ from app.schemas.shortlist import (
     ShortlistStatusUpdate,
 )
 from app.services.membership import assert_may_send_interest
+from app.services.notification import (
+    INTEREST_ACCEPTED,
+    INTEREST_RECEIVED,
+    alert_people,
+)
 from app.services.profile_access import assert_reachable, read_for_viewer
 from app.stores import NotUnique, Scope, UnitOfWork, get_uow
 from app.stores.interfaces import InterestStore
@@ -73,6 +86,7 @@ async def _get_interest(
 async def create_shortlist(
     body: ShortlistCreate,
     request: Request,
+    background: BackgroundTasks,
     uow: Annotated[UnitOfWork, Depends(get_uow)],
     current_user: Annotated[User, Depends(require_member)],
 ) -> ShortlistRead:
@@ -104,6 +118,8 @@ async def create_shortlist(
         )
     except NotUnique:
         raise already_sent
+
+    await alert_people(background, uow, INTEREST_RECEIVED, [target.user])
 
     # Notify the recipient — fire-and-forget
     try:
@@ -314,6 +330,7 @@ async def list_received_interests(
 async def update_shortlist_status(
     shortlist_id: uuid.UUID,
     body: ShortlistStatusUpdate,
+    background: BackgroundTasks,
     uow: Annotated[UnitOfWork, Depends(get_uow)],
     current_user: Annotated[User, Depends(require_member)],
 ) -> ShortlistRead:
@@ -341,6 +358,7 @@ async def update_shortlist_status(
 
     # Notify the original sender when their interest is accepted — fire-and-forget
     if body.status == ShortlistStatus.ACCEPTED:
+        await alert_people(background, uow, INTEREST_ACCEPTED, [sender.user])
         try:
             from app.services.email import EmailService
 

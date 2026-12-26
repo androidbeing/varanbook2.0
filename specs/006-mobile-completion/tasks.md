@@ -19,18 +19,20 @@ received interests. They pass 56 app tests against a stand-in server, not yet th
 
 ## Phase 2: Foundational
 
-- [ ] T005 Send alerts straight to Firebase for every device, and drop devices that no longer exist, in `app/services/notification.py`
-- [ ] T006 Add alert choices in `app/models/notification.py`, with a migration, and `app/routers/notifications.py`
+- [X] T005 Send alerts straight to Firebase for every device, and drop devices that no longer exist, in `app/services/notification.py`
+- [X] T006 Add alert choices in `app/models/notification.py` and `app/models/user.py`, with a migration, and `app/routers/notifications.py`
 
 ## Phase 3: User Story 1 - Know at once (P1)
 
 **Goal**: Private alerts that open the right screen. **Independent test**: `tests/test_notifications.py` and four devices.
 
-- [ ] T007 [US1] Write failing tests for each event, choice and signed-out device in `tests/test_notifications.py`
-- [ ] T008 [US1] Send alerts for interests, plan dates, approval, joining and reports from `app/routers/` and the scheduled jobs
+- [X] T007 [US1] Write failing tests for each event, choice and signed-out device in `tests/test_notifications.py`
+- [X] T008 [US1] Send alerts for interests, plan dates, approval, joining and reports from `app/routers/` and the scheduled jobs
 - [ ] T009 [US1] Register, renew and remove the device in `mobile:lib/services/push_service.dart`
 - [ ] T010 [US1] Open the right screen in all three app states in `mobile:lib/services/push_service.dart`
 - [ ] T011 [US1] Ask after the first interest, and add the switches, in `mobile:lib/screens/`
+- [ ] T008a [US1] Add the new column to the Zoho test project with `setup --tables-only --apply`, and send one real alert, when T002 is done and the free allowance renews
+- [ ] T008b [US1] Owner: have the Tamil alerts in `app/services/notification.py` checked by a Tamil speaker
 - [ ] T012 [P] [US1] Add centre announcements in `app/routers/notifications.py`
 
 ## Phase 4: User Story 4 - Problems and progress (P2, does not need the design)

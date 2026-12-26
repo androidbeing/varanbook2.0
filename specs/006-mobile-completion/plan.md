@@ -14,7 +14,8 @@ because they do not need the new design, then the screens, then the store releas
 **Primary Dependencies**: Existing Firebase libraries, plus Firebase Messaging. The server uses the
 installed `firebase-admin`.
 
-**Storage**: `user_devices` exists. New tables: alert choices and announcements
+**Storage**: `user_devices` exists. What a person switched off is kept on their account, so no
+extra read is needed. New table: announcements
 
 **Testing**: Flutter tests, builds and emulator starts on GitHub; pytest on the server; real devices for alerts
 

@@ -141,7 +141,10 @@ async def test_where_notifications_go(uow: UnitOfWork):
     await devices.register(one.id, "x" * 512, **PHONE)
     await devices.register(closed.id, "closed phone", **PHONE)
     targets = await push_targets(uow, [one, closed])
-    assert sorted(targets) == [(one.id, "old website"), (one.id, "x" * 512)]
+    assert sorted(t[:2] for t in targets) == [
+        (one.id, "old website"),
+        (one.id, "x" * 512),
+    ]
     await devices.forget_all(one.id)
     one = await uow.accounts(EVERYONE).get(one.id)
     assert await push_targets(uow, [one]) == []

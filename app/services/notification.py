@@ -1,127 +1,220 @@
 """
-services/notification.py – Enqueue push notifications via AWS SQS → Lambda → FCM.
+services/notification.py – Alerts on people's phones, sent through Firebase.
 
-Architecture:
-  FastAPI  →  SQS queue  →  Lambda function  →  Google FCM  →  device
+An alert names nobody, as others can read a locked screen. Its `type` tells the
+app which screen to open. Alerts are extras: if one fails, the action that caused
+it still counts.
 
-Benefits:
-  - FastAPI never blocks on FCM latency.
-  - SQS provides at-least-once delivery and dead-letter queue support.
-  - Lambda auto-scales independently from the API tier.
-
-Environment variables required:
-  SQS_NOTIFICATION_QUEUE_URL  – full SQS queue URL
+They need FIREBASE_SERVICE_ACCOUNT_JSON. Without it nothing is read or sent.
 """
 
-import json
+import asyncio
 import uuid
-from datetime import UTC, datetime
+from collections.abc import Collection, Sequence
+from dataclasses import dataclass, field
 
-import boto3
-from botocore.exceptions import BotoCoreError, ClientError
+import structlog
+from fastapi import BackgroundTasks
 
 from app.config import get_settings
+from app.models.notification import AlertKind
+from app.models.user import User, UserRole
+from app.services.devices import forget_devices, push_targets
+from app.services.firebase import _get_app
+from app.stores import Scope, UnitOfWork, open_uow
 
-settings = get_settings()
+log = structlog.get_logger(__name__)
 
-# SQS client – one per worker
-_sqs = boto3.client(
-    "sqs",
-    region_name=settings.AWS_REGION,
-    aws_access_key_id=settings.AWS_ACCESS_KEY_ID or None,
-    aws_secret_access_key=settings.AWS_SECRET_ACCESS_KEY or None,
+BATCH = 500  # the most that Firebase takes at once
+
+
+@dataclass(frozen=True)
+class Alert:
+    kind: AlertKind  # what the person can switch off
+    type: str
+    english: str
+    tamil: str
+
+
+INTEREST_RECEIVED = Alert(
+    AlertKind.INTEREST_RECEIVED,
+    "interest_received",
+    "You have a new interest",
+    "உங்களுக்கு ஒரு புதிய விருப்பம் வந்துள்ளது",
+)
+INTEREST_ACCEPTED = Alert(
+    AlertKind.INTEREST_ACCEPTED,
+    "interest_accepted",
+    "Your interest was accepted",
+    "உங்கள் விருப்பம் ஏற்கப்பட்டது",
+)
+PLAN_ENDING = Alert(
+    AlertKind.PLAN,
+    "plan_ending",
+    "Your plan ends soon",
+    "உங்கள் திட்டம் விரைவில் முடிவடைகிறது",
+)
+PLAN_ENDED = Alert(
+    AlertKind.PLAN,
+    "plan_ended",
+    "Your plan has ended",
+    "உங்கள் திட்டம் முடிவடைந்தது",
+)
+PROFILE_APPROVED = Alert(
+    AlertKind.APPROVAL,
+    "profile_approved",
+    "Your centre approved your profile",
+    "உங்கள் மையம் உங்கள் சுயவிவரத்தை ஏற்றுக்கொண்டது",
+)
+PROFILE_DECLINED = Alert(
+    AlertKind.APPROVAL,
+    "profile_declined",
+    "Your centre did not approve your profile. Open the app to see why",
+    "உங்கள் மையம் உங்கள் சுயவிவரத்தை ஏற்கவில்லை. காரணத்தை அறிய செயலியைத் திறக்கவும்",
+)
+MEMBER_WAITING = Alert(
+    AlertKind.NEW_MEMBER,
+    "member_waiting",
+    "A new member is waiting for your approval",
+    "ஒரு புதிய உறுப்பினர் உங்கள் ஒப்புதலுக்காகக் காத்திருக்கிறார்",
+)
+REPORT_RECEIVED = Alert(
+    AlertKind.REPORT,
+    "report_received",
+    "A member sent a report",
+    "ஒரு உறுப்பினர் புகார் அனுப்பியுள்ளார்",
 )
 
 
-class NotificationService:
-    """Sends push notification jobs to SQS for async processing."""
+@dataclass(frozen=True)
+class Message:
+    """What one device receives."""
 
-    def enqueue(
-        self,
-        user_id: uuid.UUID,
-        fcm_token: str,
-        title: str,
-        body: str,
-        data: dict | None = None,
-    ) -> str:
-        """
-        Publish a push notification message to SQS.
+    user_id: uuid.UUID
+    token: str
+    type: str
+    title: str
+    body: str | None = None
+    data: dict[str, str] = field(default_factory=dict)
 
-        Returns:
-            SQS MessageId for tracing.
 
-        Message shape (consumed by the Lambda):
-        {
-            "user_id": "<uuid>",
-            "fcm_token": "<device_token>",
-            "title": "...",
-            "body": "...",
-            "data": {...},        # optional key-value pairs for FCM data payload
-            "enqueued_at": "<iso8601>"
-        }
-        """
-        if not settings.SQS_NOTIFICATION_QUEUE_URL:
-            raise RuntimeError(
-                "SQS_NOTIFICATION_QUEUE_URL is not configured. "
-                "Set it in .env or environment."
-            )
+def is_set_up() -> bool:
+    return bool(get_settings().FIREBASE_SERVICE_ACCOUNT_JSON.strip())
 
-        message_body = {
-            "user_id": str(user_id),
-            "fcm_token": fcm_token,
-            "title": title,
-            "body": body,
-            "data": data or {},
-            "enqueued_at": datetime.now(tz=UTC).isoformat(),
-        }
 
-        try:
-            response = _sqs.send_message(
-                QueueUrl=settings.SQS_NOTIFICATION_QUEUE_URL,
-                MessageBody=json.dumps(message_body),
-                # MessageGroupId only needed for FIFO queues; set if using .fifo suffix
-            )
-        except (BotoCoreError, ClientError) as exc:
-            raise RuntimeError(f"SQS send_message failed: {exc}") from exc
+def _wanting(users: Collection[User], kind: AlertKind) -> list[User]:
+    return [u for u in users if kind.value not in (u.muted_alerts or [])]
 
-        return response["MessageId"]
 
-    def enqueue_bulk(
-        self,
-        notifications: list[dict],
-    ) -> list[str]:
-        """
-        Batch-enqueue up to 10 notifications using SQS send_message_batch.
+async def prepare(
+    uow: UnitOfWork, alert: Alert, users: Collection[User]
+) -> list[Message]:
+    """One message for each device of the people who want this kind of alert."""
+    return [
+        Message(
+            target.user_id,
+            target.token,
+            alert.type,
+            alert.tamil if (target.locale or "").startswith("ta") else alert.english,
+        )
+        for target in await push_targets(uow, _wanting(users, alert.kind))
+    ]
 
-        Each item in `notifications` should have keys:
-          user_id, fcm_token, title, body, data (optional).
-        """
-        if not notifications:
-            return []
 
-        entries = [
-            {
-                "Id": str(i),
-                "MessageBody": json.dumps(
-                    {
-                        "user_id": str(n["user_id"]),
-                        "fcm_token": n["fcm_token"],
-                        "title": n["title"],
-                        "body": n["body"],
-                        "data": n.get("data", {}),
-                        "enqueued_at": datetime.now(tz=UTC).isoformat(),
-                    }
+async def prepare_announcement(
+    uow: UnitOfWork,
+    users: Collection[User],
+    title: str,
+    body: str,
+    data: dict | None = None,
+) -> list[Message]:
+    """The same for words that the centre wrote itself."""
+    extra = {str(key): str(value) for key, value in (data or {}).items()}
+    kind = AlertKind.ANNOUNCEMENT
+    return [
+        Message(target.user_id, target.token, kind.value, title, body, extra)
+        for target in await push_targets(uow, _wanting(users, kind))
+    ]
+
+
+# ── Sending ───────────────────────────────────────────────────────────────────
+def _send(batch: Sequence[Message]) -> list[Message]:
+    """Give the messages to Firebase. Return those whose device is gone."""
+    from firebase_admin import messaging
+
+    app = _get_app()
+    if app is None:
+        raise RuntimeError("Firebase could not start. Check its service account.")
+    answers = messaging.send_each(
+        [
+            messaging.Message(
+                token=message.token,
+                notification=messaging.Notification(message.title, message.body),
+                data={**message.data, "type": message.type},
+                android=messaging.AndroidConfig(priority="high"),
+                apns=messaging.APNSConfig(
+                    payload=messaging.APNSPayload(messaging.Aps(sound="default"))
                 ),
-            }
-            for i, n in enumerate(notifications[:10])  # SQS max batch = 10
-        ]
-
-        try:
-            response = _sqs.send_message_batch(
-                QueueUrl=settings.SQS_NOTIFICATION_QUEUE_URL,
-                Entries=entries,
             )
-        except (BotoCoreError, ClientError) as exc:
-            raise RuntimeError(f"SQS batch send failed: {exc}") from exc
+            for message in batch
+        ],
+        app=app,
+    ).responses
+    gone, failed = [], []
+    for message, answer in zip(batch, answers, strict=True):
+        if isinstance(answer.exception, messaging.UnregisteredError):
+            gone.append(message)
+        elif answer.exception:
+            failed.append(type(answer.exception).__name__)
+    if failed:
+        log.warning("alerts_failed", count=len(failed), reasons=sorted(set(failed)))
+    return gone
 
-        return [r["MessageId"] for r in response.get("Successful", [])]
+
+async def deliver(messages: Sequence[Message]) -> None:
+    """Send the messages, and forget the devices that are gone. Never fails."""
+    for start in range(0, len(messages), BATCH):
+        batch = messages[start : start + BATCH]
+        try:
+            gone = await asyncio.to_thread(_send, batch)
+            if gone:
+                async with open_uow() as uow:
+                    await forget_devices(uow, [(m.user_id, m.token) for m in gone])
+        except Exception:
+            log.exception("alerts_not_sent", count=len(batch))
+
+
+async def alert_people(
+    background: BackgroundTasks,
+    uow: UnitOfWork,
+    alert: Alert,
+    users: Collection[User],
+) -> None:
+    """Send an alert after the request has been answered."""
+    if not is_set_up():
+        return
+    try:
+        async with uow.savepoint():
+            messages = await prepare(uow, alert, users)
+    except Exception:
+        log.exception("alert_not_prepared", type=alert.type)
+        return
+    if messages:
+        background.add_task(deliver, messages)
+
+
+async def alert_staff(
+    background: BackgroundTasks, uow: UnitOfWork, alert: Alert, centre_id: uuid.UUID
+) -> None:
+    """Send an alert to everyone who works at the centre."""
+    if not is_set_up():
+        return
+    try:
+        async with uow.savepoint():
+            staff = await uow.accounts(Scope.centre(centre_id)).list_active(
+                centre_id, role=UserRole.ADMIN
+            )
+    except Exception:
+        log.exception("alert_not_prepared", type=alert.type)
+        return
+    await alert_people(background, uow, alert, staff)
