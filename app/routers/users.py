@@ -353,6 +353,7 @@ async def reset_password(
     # who knew the old one stays signed in, even if the server stops midway.
     await accounts.use_password_reset(record)
     await accounts.end_all_sessions(user.id)
+    await uow.devices(Scope.all_centres()).forget_all(user.id)
     await accounts.update(user, hashed_password=hash_password(body.new_password))
 
 

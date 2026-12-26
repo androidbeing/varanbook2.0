@@ -14,7 +14,7 @@ from datetime import UTC, datetime
 from typing import Annotated
 
 import bcrypt as _bcrypt
-from fastapi import APIRouter, Depends, HTTPException, status
+from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, status
 from pydantic import BaseModel
 
 from app.auth.dependencies import require_admin
@@ -24,6 +24,7 @@ from app.models.tenant import Tenant
 from app.models.user import User, UserRole
 from app.schemas.tenant import SelfRegisterRequest, TenantPublicInfo
 from app.schemas.user import UserRead
+from app.services.notification import MEMBER_WAITING, alert_staff
 from app.stores import NotUnique, Scope, UnitOfWork, get_uow
 
 logger = logging.getLogger(__name__)
@@ -100,6 +101,7 @@ async def get_app_config() -> AppConfig:
 async def self_register(
     slug: str,
     payload: SelfRegisterRequest,
+    background: BackgroundTasks,
     uow: Annotated[UnitOfWork, Depends(get_uow)],
 ) -> UserRead:
     tenant = await _get_tenant_by_slug(slug, uow)
@@ -154,6 +156,7 @@ async def self_register(
             status_code=409, detail="Email or phone already registered."
         )
 
+    await alert_staff(background, uow, MEMBER_WAITING, tenant.id)
     return UserRead.model_validate(user)
 
 

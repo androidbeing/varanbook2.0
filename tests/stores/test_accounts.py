@@ -102,6 +102,19 @@ async def test_active_accounts_of_the_platform_itself(uow: UnitOfWork):
     assert [a.id for a in await accounts.list_active(None)] == [admin.id]
 
 
+async def test_active_staff_of_a_centre(uow: UnitOfWork):
+    centre = await add_centre(uow)
+    staff = await add_account(uow, centre, role=UserRole.ADMIN)
+    await add_account(uow, centre, role=UserRole.ADMIN, is_active=False)
+    member = await add_account(uow, centre, muted_alerts=["plan"])
+    accounts = uow.accounts(Scope.centre(centre.id))
+    found = await accounts.list_active(centre.id, role=UserRole.ADMIN)
+    assert [a.id for a in found] == [staff.id]
+    # What a person switched off is kept.
+    assert (await accounts.get(member.id)).muted_alerts == ["plan"]
+    assert (await accounts.update(member, muted_alerts=None)).muted_alerts is None
+
+
 async def test_sessions(uow: UnitOfWork):
     accounts = uow.accounts(Scope.all_centres())
     centre = await add_centre(uow)

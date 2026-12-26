@@ -91,13 +91,17 @@ class PostgresAccountStore:
         rows = await self._session.execute(query)
         return {account_id: name for account_id, name in rows}
 
-    async def list_active(self, centre_id: uuid.UUID | None) -> list[User]:
+    async def list_active(
+        self, centre_id: uuid.UUID | None, *, role: UserRole | None = None
+    ) -> list[User]:
         if not self._scope.allows(centre_id):
             return []
-        accounts = await self._session.scalars(
-            select(User).where(User.tenant_id == centre_id, User.is_active.is_(True))
+        accounts = select(User).where(
+            User.tenant_id == centre_id, User.is_active.is_(True)
         )
-        return list(accounts)
+        if role:
+            accounts = accounts.where(User.role == role)
+        return list(await self._session.scalars(accounts))
 
     async def create(self, **fields: Any) -> User:
         self._scope.require(fields.get("tenant_id"))

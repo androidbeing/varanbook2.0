@@ -93,6 +93,7 @@ async def _erase(uow: UnitOfWork, user: User, profile: Profile | None) -> None:
         email=None,
         phone=None,
         avatar_key=None,
+        muted_alerts=None,
         phone_verified_at=None,
         email_verified_at=None,
         last_login_at=None,

@@ -10,7 +10,7 @@ from datetime import UTC, datetime
 from typing import Annotated, Any
 
 import structlog
-from fastapi import APIRouter, Depends, HTTPException, Query, status
+from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Query, status
 
 from app.auth.dependencies import get_current_user, require_admin
 from app.errors import Refusal
@@ -26,6 +26,13 @@ from app.schemas.profile import (
     WaitingProfiles,
 )
 from app.services.email import EmailService
+from app.services.notification import (
+    MEMBER_WAITING,
+    PROFILE_APPROVED,
+    PROFILE_DECLINED,
+    alert_people,
+    alert_staff,
+)
 from app.services.profile_access import (
     assert_approved,
     assert_can_edit,
@@ -293,6 +300,7 @@ async def list_waiting(
     summary="Ask the centre again after it declined",
 )
 async def request_approval(
+    background: BackgroundTasks,
     uow: Annotated[UnitOfWork, Depends(get_uow)],
     current_user: Annotated[User, Depends(get_current_user)],
 ) -> ProfileRead:
@@ -311,6 +319,7 @@ async def request_approval(
     )
     if not waiting:
         raise _already_decided()
+    await alert_staff(background, uow, MEMBER_WAITING, waiting.tenant_id)
     return full_read(waiting)
 
 
@@ -321,6 +330,7 @@ def _already_decided() -> Refusal:
 
 
 async def _decide(
+    background: BackgroundTasks,
     uow: UnitOfWork,
     profile_id: uuid.UUID,
     staff: User,
@@ -341,6 +351,8 @@ async def _decide(
     )
     if not decided:
         raise _already_decided()
+    alert = PROFILE_APPROVED if reason is None else PROFILE_DECLINED
+    await alert_people(background, uow, alert, [decided.user])
     if email := decided.user.email:
         try:
             if reason is None:
@@ -360,10 +372,13 @@ async def _decide(
 )
 async def approve_profile(
     profile_id: uuid.UUID,
+    background: BackgroundTasks,
     uow: Annotated[UnitOfWork, Depends(get_uow)],
     current_user: Annotated[User, Depends(require_admin)],
 ) -> ProfileRead:
-    return full_read(await _decide(uow, profile_id, current_user, ProfileStatus.ACTIVE))
+    return full_read(
+        await _decide(background, uow, profile_id, current_user, ProfileStatus.ACTIVE)
+    )
 
 
 @router.post(
@@ -374,12 +389,18 @@ async def approve_profile(
 async def decline_profile(
     profile_id: uuid.UUID,
     payload: ProfileApprovalDecline,
+    background: BackgroundTasks,
     uow: Annotated[UnitOfWork, Depends(get_uow)],
     current_user: Annotated[User, Depends(require_admin)],
 ) -> ProfileRead:
     return full_read(
         await _decide(
-            uow, profile_id, current_user, ProfileStatus.DECLINED, payload.reason
+            background,
+            uow,
+            profile_id,
+            current_user,
+            ProfileStatus.DECLINED,
+            payload.reason,
         )
     )
 

@@ -8,7 +8,7 @@ from decimal import Decimal
 import pytest
 
 from app.models.membership_plan import SubscriptionStatus
-from app.services import membership_jobs
+from app.services import membership_jobs, notification
 from app.services.email import EmailService
 from app.stores import NotUnique, Scope, UnitOfWork
 from tests.stores.builders import (
@@ -197,6 +197,33 @@ async def test_members_are_warned_once(uow: UnitOfWork, emails):
     for _ in range(2):
         await membership_jobs.warn_of_ending_memberships()
     assert emails == [("ending", "soon@example.com", "Gold")]
+
+
+async def test_members_are_alerted_about_their_plan(
+    uow: UnitOfWork, emails, monkeypatch
+):
+    centre, plan = await add_centre(uow), await add_plan(uow)
+    now, messages = datetime.now(UTC), []
+    devices = uow.devices(Scope.all_centres())
+    for name, days in (("over", -1), ("soon", 2), ("later", 9)):
+        member = await add_account(uow, centre, email=f"{name}@example.com")
+        await add_membership(uow, member, plan, expires_at=now + timedelta(days=days))
+        await devices.register(member.id, name, platform="ios", last_seen_at=now)
+
+    def send(batch):
+        messages.extend((m.token, m.type) for m in batch)
+        return batch  # each device is gone
+
+    monkeypatch.setattr(membership_jobs, "is_set_up", lambda: True)
+    monkeypatch.setattr(notification, "_send", send)
+    monkeypatch.setattr(notification, "open_uow", membership_jobs.open_uow)
+    await membership_jobs.end_overdue_memberships()
+    await membership_jobs.warn_of_ending_memberships()
+    assert messages == [("over", "plan_ended"), ("soon", "plan_ending")]
+    people = await uow.accounts(Scope.all_centres()).list_active(centre.id)
+    assert [d.token for d in await devices.list_for([p.id for p in people])] == [
+        "later"
+    ]
 
 
 async def test_a_failed_job_runs_again(monkeypatch: pytest.MonkeyPatch):

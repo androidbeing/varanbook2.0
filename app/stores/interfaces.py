@@ -26,7 +26,7 @@ from app.models.refresh_token import RefreshToken
 from app.models.safety import MemberBlock, MemberReport, UserDevice
 from app.models.shortlist import Shortlist
 from app.models.tenant import Tenant
-from app.models.user import User
+from app.models.user import User, UserRole
 from app.stores.base import Scope
 
 
@@ -115,9 +115,11 @@ class AccountStore(Protocol):
         """Return names by account. Unknown accounts are left out."""
         ...
 
-    async def list_active(self, centre_id: uuid.UUID | None) -> list[User]:
+    async def list_active(
+        self, centre_id: uuid.UUID | None, *, role: UserRole | None = None
+    ) -> list[User]:
         """
-        Return every active account of a centre.
+        Return every active account of a centre, or only those with this role.
 
         None means the platform's own accounts, which needs all centres.
         """

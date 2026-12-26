@@ -113,6 +113,19 @@
     "title": "AdminOnboardResponse",
     "type": "object"
    },
+   "AlertKind": {
+    "enum": [
+     "interest_received",
+     "interest_accepted",
+     "plan",
+     "approval",
+     "new_member",
+     "report",
+     "announcement"
+    ],
+    "title": "AlertKind",
+    "type": "string"
+   },
    "AppConfig": {
     "properties": {
      "android": {
@@ -752,7 +765,7 @@
     "type": "object"
    },
    "NotificationEnqueue": {
-    "description": "Payload for enqueueing a push notification via SQS → Lambda → FCM.",
+    "description": "Payload for enqueueing a message to one person's devices.",
     "properties": {
      "body": {
       "maxLength": 500,
@@ -6760,7 +6773,7 @@
   },
   "/notifications/broadcast": {
    "post": {
-    "description": "Sends a push notification to EVERY active member of the current tenant\non each registered device.\n\nMessages are batched in groups of 10 (SQS batch limit).",
+    "description": "Sent after the answer, to every device of each active person who wants it.",
     "operationId": "broadcast_notification_notifications_broadcast_post",
     "parameters": [
      {
@@ -6810,7 +6823,90 @@
       "HTTPBearer": []
      }
     ],
-    "summary": "Broadcast a push notification to all active members in the tenant",
+    "summary": "Send a message to everyone in the centre",
+    "tags": [
+     "Push Notifications"
+    ]
+   }
+  },
+  "/notifications/choices": {
+   "get": {
+    "operationId": "get_choices_notifications_choices_get",
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "additionalProperties": {
+          "type": "boolean"
+         },
+         "title": "Response Get Choices Notifications Choices Get",
+         "type": "object"
+        }
+       }
+      },
+      "description": "Successful Response"
+     }
+    },
+    "security": [
+     {
+      "HTTPBearer": []
+     }
+    ],
+    "summary": "Which kinds of alert I receive",
+    "tags": [
+     "Push Notifications"
+    ]
+   },
+   "patch": {
+    "description": "Kinds that are left out stay as they are.",
+    "operationId": "change_choices_notifications_choices_patch",
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "additionalProperties": {
+         "type": "boolean"
+        },
+        "title": "Payload",
+        "type": "object"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "additionalProperties": {
+          "type": "boolean"
+         },
+         "title": "Response Change Choices Notifications Choices Patch",
+         "type": "object"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "security": [
+     {
+      "HTTPBearer": []
+     }
+    ],
+    "summary": "Switch kinds of alert on or off",
     "tags": [
      "Push Notifications"
     ]
@@ -6818,7 +6914,7 @@
   },
   "/notifications/enqueue": {
    "post": {
-    "description": "Place a push notification on the SQS queue.\n\n- Loads target user to obtain the FCM tokens of their devices.\n- Admins can only notify users in their own tenant.\n- Returns 202 Accepted immediately; delivery is async.",
+    "description": "Sent after the answer. Staff can only reach people of their own centre, and\nnot those who switched off messages from it.",
     "operationId": "enqueue_notification_notifications_enqueue_post",
     "requestBody": {
      "content": {
@@ -6858,7 +6954,7 @@
       "HTTPBearer": []
      }
     ],
-    "summary": "Enqueue a push notification to a specific user",
+    "summary": "Send a message to one person's devices",
     "tags": [
      "Push Notifications"
     ]

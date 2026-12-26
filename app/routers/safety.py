@@ -9,7 +9,7 @@ import uuid
 from datetime import UTC, datetime, timedelta
 from typing import Annotated, Literal
 
-from fastapi import APIRouter, Depends, HTTPException, Query, status
+from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Query, status
 
 from app.auth.dependencies import get_current_user, require_admin
 from app.models.profile import UNAPPROVED, Profile
@@ -24,6 +24,7 @@ from app.schemas.safety import (
     ReportRead,
     ReportResolve,
 )
+from app.services.notification import REPORT_RECEIVED, alert_staff
 from app.services.profile_access import assert_approved
 from app.stores import NotUnique, Scope, UnitOfWork, get_uow
 
@@ -114,6 +115,7 @@ async def unblock_member(
 )
 async def report_member(
     body: ReportCreate,
+    background: BackgroundTasks,
     uow: Annotated[UnitOfWork, Depends(get_uow)],
     current_user: Annotated[User, Depends(get_current_user)],
 ) -> ReportCreated:
@@ -126,6 +128,7 @@ async def report_member(
         details=body.details,
         status="open",
     )
+    await alert_staff(background, uow, REPORT_RECEIVED, profile.tenant_id)
     return ReportCreated.model_validate(report)
 
 

@@ -46,7 +46,7 @@ class Settings(BaseSettings):
     AWS_SECRET_ACCESS_KEY: str = ""
     S3_BUCKET_NAME: str = "varanbook-media"
     S3_PRESIGNED_URL_EXPIRY: int = 3600  # seconds
-    SQS_NOTIFICATION_QUEUE_URL: str = ""
+    SQS_NOTIFICATION_QUEUE_URL: str = ""  # unused; older .env files still name it
 
     # ── Tenant resolution ─────────────────────────────────────────────────────
     # Header or subdomain strategy; header is simpler for API-first.
@@ -68,6 +68,7 @@ class Settings(BaseSettings):
 
     # ── Firebase Phone Auth (OTP verification) ────────────────────────────────
     # Set FIREBASE_OTP_ENABLED=true in production to enforce phone OTP.
+    # Alerts on phones need FIREBASE_SERVICE_ACCOUNT_JSON too.
     # FIREBASE_SERVICE_ACCOUNT_JSON: paste the full service account JSON as a
     # single-line string, OR leave empty to use Application Default Credentials.
     FIREBASE_OTP_ENABLED: bool = False

@@ -87,11 +87,14 @@ class ZohoAccountStore:
         accounts = await self._accounts.select_any("id", account_ids)
         return {a.id: a.full_name for a in accounts if self._scope.allows(a.tenant_id)}
 
-    async def list_active(self, centre_id: uuid.UUID | None) -> list[User]:
+    async def list_active(
+        self, centre_id: uuid.UUID | None, *, role: UserRole | None = None
+    ) -> list[User]:
         if not self._scope.allows(centre_id):
             return []
         return await self._accounts.select_all(
             {"tenant_id": centre_id, "is_active": True}
+            | ({"role": role} if role else {})
         )
 
     async def create(self, **fields: Any) -> User:
