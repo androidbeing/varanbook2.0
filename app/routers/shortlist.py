@@ -31,6 +31,7 @@ from app.schemas.shortlist import (
     ShortlistRead,
     ShortlistStatusUpdate,
 )
+from app.services.membership import assert_may_send_interest
 from app.services.profile_access import assert_reachable, read_for_viewer
 from app.stores import NotUnique, Scope, UnitOfWork, get_uow
 from app.stores.interfaces import InterestStore
@@ -63,28 +64,6 @@ async def _get_interest(
     return entry
 
 
-async def _assert_within_plan(
-    current_user: User, caller: Profile, uow: UnitOfWork
-) -> None:
-    """Refuse more interests than the plan allows since it started."""
-    centre = Scope.centre(caller.tenant_id)
-    membership = await uow.plans(centre).find_active_membership(current_user)
-    plan = membership.plan_template if membership else None
-    if plan is None or plan.max_interests is None:
-        return
-    sent = await _interests(caller, uow).count_sent_since(
-        caller.id, membership.starts_at
-    )
-    if sent >= plan.max_interests:
-        raise HTTPException(
-            status_code=429,
-            detail=(
-                f"You have reached the {plan.max_interests} interest request limit "
-                f"for your {plan.name} plan. Upgrade to send more."
-            ),
-        )
-
-
 @router.post(
     "/",
     response_model=ShortlistRead,
@@ -114,7 +93,7 @@ async def create_shortlist(
     )
     if await interests.find(caller.id, target.id):
         raise already_sent
-    await _assert_within_plan(current_user, caller, uow)
+    await assert_may_send_interest(uow, current_user, caller)
     try:
         entry = await interests.create(
             tenant_id=caller.tenant_id,

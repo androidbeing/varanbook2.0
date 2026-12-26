@@ -123,6 +123,35 @@
       <p class="text-body-2">Try adjusting your filters.</p>
     </div>
 
+    <!-- Why an interest was not sent -->
+    <v-dialog v-model="refusalOpen" max-width="440">
+      <v-card v-if="refusal" rounded="xl" class="pa-2">
+        <v-card-title class="text-wrap">
+          {{ refusal.code === 'plan_required' ? 'You need an active plan' : 'You have reached your limit' }}
+        </v-card-title>
+        <v-card-text>
+          <template v-if="refusal.centre">
+            To send an interest, ask <strong>{{ refusal.centre.name }}</strong> for a plan. You can
+            still answer interests that you receive.
+          </template>
+          <template v-else>{{ refusal.detail }}</template>
+        </v-card-text>
+        <v-card-actions class="flex-wrap justify-end">
+          <v-btn @click="refusalOpen = false">Close</v-btn>
+          <v-btn color="primary" to="/membership">See plans</v-btn>
+          <v-btn
+            v-if="refusal.centre"
+            color="primary"
+            variant="flat"
+            prepend-icon="mdi-phone"
+            :href="`tel:${refusal.centre.contact_number}`"
+          >
+            {{ refusal.centre.contact_number }}
+          </v-btn>
+        </v-card-actions>
+      </v-card>
+    </v-dialog>
+
     <!-- Snackbar feedback for shortlist toggle -->
     <v-snackbar v-model="snackbar" :color="snackColor" timeout="2500" location="bottom end">
       {{ snackText }}
@@ -152,6 +181,15 @@ if (auth.user?.role === 'member') shortlistStore.init()
 const snackbar = ref(false)
 const snackText = ref('')
 const snackColor = ref<'error' | 'success'>('success')
+
+/** A refusal that the member's plan explains, as the server sends it. */
+interface PlanRefusal {
+  code: 'plan_required' | 'interest_limit_reached'
+  detail: string
+  centre?: { name: string; contact_number: string }
+}
+const refusal = ref<PlanRefusal | null>(null)
+const refusalOpen = ref(false)
 
 const page = ref(1)
 const pageSize = 12
@@ -236,7 +274,13 @@ async function handleShortlist(profileId: string) {
     await qc.invalidateQueries({ queryKey: ['shortlisted-profiles'] })
     snackText.value = added ? 'Added to shortlist' : 'Removed from shortlist'
     snackColor.value = 'success'
-  } catch {
+  } catch (e) {
+    const answer = axios.isAxiosError(e) ? e.response?.data : null
+    if (answer?.code === 'plan_required' || answer?.code === 'interest_limit_reached') {
+      refusal.value = answer
+      refusalOpen.value = true
+      return
+    }
     snackText.value = 'Failed to update shortlist. Please try again.'
     snackColor.value = 'error'
   }
