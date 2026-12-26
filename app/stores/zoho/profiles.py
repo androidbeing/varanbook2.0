@@ -181,6 +181,8 @@ class ZohoProfileStore:
         return [b.blocked_user_id for b in by_me] + [b.blocker_user_id for b in of_me]
 
     async def is_reachable(self, profile: Profile, viewer: User) -> bool:
+        if not self._scope.allows(profile.tenant_id):
+            return False
         if viewer.role != UserRole.MEMBER:
             return profile.user.deletion_requested_at is None
         if not profile.user.is_active:

@@ -6,9 +6,9 @@ and why), a `plan.md` (how) and a `tasks.md` (the steps, ticked as they are fini
 | # | Feature | Owner's request | State |
 | --- | --- | --- | --- |
 | [001](001-reliable-foundation/spec.md) | Reliable database setup, checks and releases | Needed by all three | Done |
-| [002](002-data-layer/spec.md) | One data layer for all database calls | 1. Zoho Data Store | In progress |
-| [003](003-zoho-data-store/spec.md) | Varanbook on Catalyst Data Store | 1. Zoho Data Store | Decided, next after 002. Testing needs the owner's Catalyst project and keys |
-| [004](004-centre-approval/spec.md) | Centre approval and plan rules on the server | 2. UX, 3. Mobile | Ready after 002 |
+| [002](002-data-layer/spec.md) | One data layer for all database calls | 1. Zoho Data Store | Finished |
+| [003](003-zoho-data-store/spec.md) | Varanbook on Catalyst Data Store | 1. Zoho Data Store | Built. The speed test, a real restore and the live project remain |
+| [004](004-centre-approval/spec.md) | Centre approval and plan rules on the server | 2. UX, 3. Mobile | Next |
 | [005](005-web-redesign/spec.md) | Website redesign | 2. UX | Blocked: needs approved wireframes |
 | [006](006-mobile-completion/spec.md) | Mobile app completion | 3. Mobile | Part blocked: see its tasks |
 
