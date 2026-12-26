@@ -27,7 +27,9 @@ def invites(monkeypatch: pytest.MonkeyPatch) -> list[tuple]:
 
 
 async def _profile_of(db: AsyncSession, email: str) -> Profile:
-    return await db.scalar(select(Profile).join(User).where(User.email == email))
+    return await db.scalar(
+        select(Profile).join(Profile.user).where(User.email == email)
+    )
 
 
 # ── Joining ───────────────────────────────────────────────────────────────────
@@ -44,7 +46,7 @@ async def test_join_page_creates_member_and_profile(client: AsyncClient, db):
     assert joined.status_code == 201, joined.text
     profile = await _profile_of(db, "priya@example.com")
     assert (profile.tenant_id, profile.mobile) == (centre.id, "+919100000001")
-    assert (profile.gender.value, profile.status.value) == ("female", "active")
+    assert (profile.gender.value, profile.status.value) == ("female", "pending")
 
 
 async def test_join_page_refuses_a_known_phone(client: AsyncClient, db):

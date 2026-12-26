@@ -201,12 +201,12 @@
           </v-card>
         </v-col>
         <v-col cols="12" sm="6" lg="3">
-          <v-card rounded="xl" color="orange" variant="tonal">
+          <v-card rounded="xl" color="orange" variant="tonal" to="/admin/approvals">
             <v-card-text class="d-flex align-center ga-4 pa-5">
               <v-icon color="orange" size="36">mdi-account-clock</v-icon>
               <div>
-                <p class="text-body-2 text-medium-emphasis mb-0">Draft/Pending</p>
-                <p class="text-h5 font-weight-bold mb-0">{{ adminStats.draftProfiles }}</p>
+                <p class="text-body-2 text-medium-emphasis mb-0">Waiting for Approval</p>
+                <p class="text-h5 font-weight-bold mb-0">{{ adminStats.waiting }}</p>
               </div>
             </v-card-text>
           </v-card>
@@ -295,7 +295,7 @@
                 <template #item.actions="{ item }">
                   <div v-if="profileMap[item.id]" class="d-flex align-center ga-1">
                     <v-switch
-                      v-if="profileMap[item.id].status !== 'matched'"
+                      v-if="!['matched', 'pending', 'declined'].includes(profileMap[item.id].status)"
                       :model-value="profileMap[item.id].status === 'active'"
                       color="success"
                       density="compact"
@@ -373,6 +373,8 @@
           </v-card>
         </v-col>
       </v-row>
+
+      <ApprovalNotice v-if="myProfile" :profile="myProfile" @asked="myProfile = $event" />
 
       <!-- Profile completion alert -->
       <v-row v-if="profileCompletion < 60" class="mb-4">
@@ -586,6 +588,7 @@ import { useAuthStore } from '@/stores/auth'
 import { profilesApi } from '@/api/profiles'
 import { shortlistApi } from '@/api/shortlist'
 import client from '@/api/client'
+import ApprovalNotice from '@/components/profiles/ApprovalNotice.vue'
 import type { Profile } from '@/types'
 
 const router = useRouter()
@@ -634,12 +637,12 @@ const members = ref<any[]>([])
 const loadingMembers = ref(false)
 
 // Server-side accurate counts (avoid frontend pagination truncation)
-const adminStatCounts = ref({ active: 0, draft: 0, male: 0, female: 0 })
+const adminStatCounts = ref({ active: 0, waiting: 0, male: 0, female: 0 })
 
 const adminStats = computed(() => ({
   totalMembers: members.value.length,
   activeProfiles: adminStatCounts.value.active,
-  draftProfiles: adminStatCounts.value.draft,
+  waiting: adminStatCounts.value.waiting,
   maleCount: adminStatCounts.value.male,
   femaleCount: adminStatCounts.value.female,
 }))
@@ -764,20 +767,20 @@ async function executeDeleteProfile() {
 
 async function loadAdminProfiles() {
   try {
-    const [totalRes, activeRes, maleRes, femaleRes] = await Promise.all([
-      profilesApi.list({ size: 1 }),
+    const [waitingRes, activeRes, maleRes, femaleRes] = await Promise.all([
+      profilesApi.list({ status: 'pending', size: 1 }),
       profilesApi.list({ status: 'active', size: 1 }),
       profilesApi.list({ gender: 'male', size: 1 }),
       profilesApi.list({ gender: 'female', size: 1 }),
     ])
     adminStatCounts.value = {
       active: activeRes.total ?? 0,
-      draft: (totalRes.total ?? 0) - (activeRes.total ?? 0),
+      waiting: waitingRes.total ?? 0,
       male: maleRes.total ?? 0,
       female: femaleRes.total ?? 0,
     }
   } catch {
-    adminStatCounts.value = { active: 0, draft: 0, male: 0, female: 0 }
+    adminStatCounts.value = { active: 0, waiting: 0, male: 0, female: 0 }
   }
 }
 

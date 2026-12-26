@@ -133,7 +133,11 @@ class User(Base):
         "Tenant", back_populates="users"
     )
     profile: Mapped["Profile"] = relationship(  # noqa: F821
-        "Profile", back_populates="user", uselist=False, cascade="all, delete-orphan"
+        "Profile",
+        foreign_keys="Profile.user_id",
+        back_populates="user",
+        uselist=False,
+        cascade="all, delete-orphan",
     )
 
     def __repr__(self) -> str:

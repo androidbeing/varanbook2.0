@@ -21,6 +21,7 @@ from app.models.profile import Profile, ProfileStatus
 from app.models.tenant import Tenant
 from app.models.user import User, UserRole
 from tests.conftest import make_tenant, make_user
+from tests.helpers import approve, make_member
 
 
 def _auth_header(user) -> dict:
@@ -54,7 +55,7 @@ async def test_create_profile_success(client: AsyncClient, db: AsyncSession):
     assert response.status_code == 201, response.text
     data = response.json()
     assert data["user_id"] == str(user.id)
-    assert data["status"] == "active"  # self-service profiles are active immediately
+    assert data["status"] == "pending"  # until the centre approves
 
 
 @pytest.mark.asyncio
@@ -113,15 +114,16 @@ async def test_member_can_view_active_profile_in_same_tenant(
 ):
     """Member A can browse active profiles of other members in the same tenant."""
     tenant = await make_tenant(db, slug="prof-cross")
-    user_a = await make_user(db, tenant=tenant)
+    user_a = (await make_member(db, tenant)).user
     user_b = await make_user(db, tenant=tenant, email="b@example.com")
 
-    # Create profile as user_b (becomes active immediately)
+    # Create profile as user_b, which the centre approves
     create_resp = await client.post(
         "/profiles/", json=_valid_profile_payload(), headers=_auth_header(user_b)
     )
     assert create_resp.status_code == 201, create_resp.text
     profile_id = create_resp.json()["id"]
+    await approve(db, profile_id)
 
     # Member A can view the active profile
     response = await client.get(f"/profiles/{profile_id}", headers=_auth_header(user_a))
@@ -204,6 +206,7 @@ async def _setup_member(
     )
     assert resp.status_code == 201
     profile_id = resp.json()["id"]
+    await approve(db, profile_id)
     return user, headers, profile_id, tenant
 
 
@@ -229,11 +232,12 @@ async def test_privacy_flags_hide_sections_from_stranger(client: AsyncClient, db
     tenant = tenant_result.scalar_one()
     user_a = await make_user(db, tenant=tenant, email="priv_a1@test.com")
     # user_a also needs a profile (required for opposite-gender access check)
-    await client.post(
+    made = await client.post(
         "/profiles/",
         json=_valid_profile_payload(gender="male"),
         headers=_auth_header(user_a),
     )
+    await approve(db, made.json()["id"])
 
     # user_b profile has all privacy flags False (default)
     # user_a (no shortlist) fetches user_b's profile → connection_status null
@@ -275,6 +279,7 @@ async def test_accepted_connection_returns_connection_status(client: AsyncClient
     )
     assert create_resp.status_code == 201
     profile_b_id = create_resp.json()["id"]
+    await approve(db, profile_b_id)
 
     # A shortlists B
     sl_resp = await client.post(

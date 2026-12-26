@@ -12,7 +12,7 @@ from typing import Annotated, Literal
 from fastapi import APIRouter, Depends, HTTPException, Query, status
 
 from app.auth.dependencies import get_current_user, require_admin
-from app.models.profile import Profile
+from app.models.profile import UNAPPROVED, Profile
 from app.models.safety import MemberReport
 from app.models.user import User, UserRole
 from app.schemas.safety import (
@@ -24,6 +24,7 @@ from app.schemas.safety import (
     ReportRead,
     ReportResolve,
 )
+from app.services.profile_access import assert_approved
 from app.stores import NotUnique, Scope, UnitOfWork, get_uow
 
 router = APIRouter(prefix="/safety", tags=["Member Safety"])
@@ -45,6 +46,18 @@ async def _other_member(
     return profile
 
 
+async def _visible_member(
+    profile_id: uuid.UUID, current_user: User, uow: UnitOfWork
+) -> Profile:
+    """Like _other_member, without giving away who is not approved."""
+    profile = await _other_member(profile_id, current_user, uow)
+    if current_user.role == UserRole.MEMBER:
+        await assert_approved(uow, current_user)
+        if profile.status in UNAPPROVED:
+            raise HTTPException(status_code=404, detail="Profile not found.")
+    return profile
+
+
 @router.post("/blocks", response_model=BlockRead, status_code=status.HTTP_201_CREATED)
 async def block_member(
     body: BlockCreate,
@@ -52,7 +65,7 @@ async def block_member(
     current_user: Annotated[User, Depends(get_current_user)],
 ) -> BlockRead:
     """Hide both members from each other. Blocking twice is harmless."""
-    profile = await _other_member(body.profile_id, current_user, uow)
+    profile = await _visible_member(body.profile_id, current_user, uow)
     safety = uow.safety(Scope.centre(profile.tenant_id))
     try:
         async with uow.savepoint():
@@ -104,7 +117,7 @@ async def report_member(
     uow: Annotated[UnitOfWork, Depends(get_uow)],
     current_user: Annotated[User, Depends(get_current_user)],
 ) -> ReportCreated:
-    profile = await _other_member(body.profile_id, current_user, uow)
+    profile = await _visible_member(body.profile_id, current_user, uow)
     report = await uow.safety(Scope.centre(profile.tenant_id)).add_report(
         tenant_id=profile.tenant_id,
         reporter_user_id=current_user.id,

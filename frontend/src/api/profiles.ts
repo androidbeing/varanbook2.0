@@ -65,6 +65,24 @@ export const profilesApi = {
     return client.patch(`/profiles/${profileId}/status`, { status }).then((r) => r.data)
   },
 
+  /** People waiting for the centre's approval, the oldest first (staff only). */
+  waiting(page: number): Promise<PaginatedResponse<Profile>> {
+    return client.get('/profiles/waiting', { params: { page } }).then((r) => r.data)
+  },
+
+  approve(profileId: string): Promise<Profile> {
+    return client.post(`/profiles/${profileId}/approve`).then((r) => r.data)
+  },
+
+  decline(profileId: string, reason: string): Promise<Profile> {
+    return client.post(`/profiles/${profileId}/decline`, { reason }).then((r) => r.data)
+  },
+
+  /** Ask the centre again after it declined. */
+  requestApproval(): Promise<Profile> {
+    return client.post('/profiles/me/request-approval').then((r) => r.data)
+  },
+
   delete(profileId: string): Promise<void> {
     return client.delete(`/profiles/${profileId}`).then(() => undefined)
   },

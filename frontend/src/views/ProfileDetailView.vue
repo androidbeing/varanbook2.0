@@ -52,7 +52,7 @@
                 {{ profile.status === 'matched' ? 'Married' : profile.status }}
               </v-chip>
               <v-switch
-                v-if="(auth.isAdmin || auth.isSuperAdmin) && profile.status !== 'matched'"
+                v-if="(auth.isAdmin || auth.isSuperAdmin) && canSwitch"
                 :model-value="profile.status === 'active'"
                 color="success" density="compact" hide-details
                 :loading="togglingStatus" class="ml-1 flex-grow-0"
@@ -107,6 +107,17 @@
           <span class="text-body-2 text-medium-emphasis">Admin Actions</span>
           <v-spacer />
           <v-btn
+            v-if="profile.status === 'pending'"
+            color="primary"
+            variant="tonal"
+            prepend-icon="mdi-account-clock"
+            size="small"
+            to="/admin/approvals"
+          >
+            Waiting for approval
+          </v-btn>
+          <v-btn
+            v-if="canSwitch"
             color="pink"
             variant="tonal"
             prepend-icon="mdi-heart-multiple"
@@ -518,6 +529,10 @@ const openPanels = ref<number[]>([0])
 
 // ── Admin: toggle profile status ─────────────────────────────────────────
 const togglingStatus = ref(false)
+// Married people stay so, and new people need a decision in the approval list.
+const canSwitch = computed(
+  () => profile.value?.status === 'active' || profile.value?.status === 'suspended' || profile.value?.status === 'draft',
+)
 async function toggleStatus(activate: boolean) {
   if (!profile.value) return
   togglingStatus.value = true

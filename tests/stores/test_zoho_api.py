@@ -7,6 +7,7 @@ import pytest
 
 from app import stores
 from app.main import create_app
+from app.models.profile import ProfileStatus
 from app.models.user import User, UserRole
 from app.services.account_deletion import erase_job
 from app.services.email import EmailService
@@ -233,6 +234,12 @@ async def test_browsing_and_editing_profiles(client, on_zoho, admin):
     assert (await client.get("/users/me", headers=banu)).status_code == 401
 
 
+async def _approve(profile_id: str) -> None:
+    profiles = ZohoUnitOfWork(stores.get_client()).profiles(stores.Scope.all_centres())
+    profile = await profiles.get(uuid.UUID(profile_id))
+    await profiles.update(profile, status=ProfileStatus.ACTIVE)
+
+
 async def test_interests(client, on_zoho, admin, monkeypatch):
     async def _ignore(*_args):
         return None
@@ -257,6 +264,7 @@ async def test_interests(client, on_zoho, admin, monkeypatch):
             headers=headers,
         )
         assert profile.status_code == 201, profile.text
+        await _approve(profile.json()["id"])
         people[name] = (headers, profile.json()["id"])
     (ravi, ravi_id), (anu, anu_id) = people["Ravi"], people["Anu"]
 
@@ -406,7 +414,11 @@ async def test_blocks_reports_devices_and_deletion(client, on_zoho, admin):
         people.append(headers_for(account))
     staff, ravi, anu = people
     for headers, gender in ((ravi, "male"), (anu, "female")):
-        await client.post("/profiles/", json={"gender": gender}, headers=headers)
+        made = await client.post("/profiles/", json={"gender": gender}, headers=headers)
+        approved = await client.post(
+            f"/profiles/{made.json()['id']}/approve", headers=staff
+        )
+        assert approved.status_code == 200, approved.text
     anu_id = (await client.get("/profiles/me", headers=anu)).json()["id"]
 
     for _ in range(2):  # blocking twice is harmless

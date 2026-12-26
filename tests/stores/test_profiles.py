@@ -6,7 +6,7 @@ from datetime import UTC, date, datetime
 import pytest
 
 from app.models.partner_preference import PartnerPreference
-from app.models.profile import Profile, ProfileStatus
+from app.models.profile import UNAPPROVED, Profile, ProfileStatus
 from app.models.refresh_token import RefreshToken
 from app.models.safety import MemberBlock, MemberReport
 from app.models.shortlist import Shortlist
@@ -239,3 +239,77 @@ async def test_deleting_an_account_removes_what_belongs_to_it(uow: UnitOfWork):
         (MemberBlock, 0),
     ):
         assert await count_rows(uow, model) == left, model
+
+
+# ── Approval ──────────────────────────────────────────────────────────────────
+@pytest.mark.parametrize("status", UNAPPROVED)
+async def test_unapproved_people_are_reachable_only_by_staff(
+    uow: UnitOfWork, status: ProfileStatus
+):
+    centre = await add_centre(uow)
+    me = await add_profile(uow, centre, "Me")
+    staff = await add_account(uow, centre, role=UserRole.ADMIN)
+    waiting = await add_profile(uow, centre, "Waiting", status=status)
+    await add_interest(uow, me, waiting)
+    await add_interest(uow, waiting, me)
+
+    assert await _names(uow, me.user, centre) == []
+    assert await _names(uow, me.user, centre, status=status) == []
+    assert await _names(uow, me.user, centre, search="wait") == []
+    assert await _names(uow, staff, centre, status=status) == ["Waiting"]
+    profiles = uow.profiles(Scope.centre(centre.id))
+    assert not await profiles.is_reachable(waiting, me.user)
+    assert await profiles.is_reachable(waiting, staff)
+    interests, part = uow.interests(Scope.centre(centre.id)), {"page": 1}
+    part["page_size"] = 9
+    assert await interests.page_sent(me.user, me.id, **part) == ([], 0)
+    assert await interests.page_recipients(me.user, me.id, **part) == ([], 0)
+    assert await interests.page_received(me.user, me.id, status=None, **part) == ([], 0)
+
+
+async def test_oldest_first(uow: UnitOfWork):
+    centre = await add_centre(uow)
+    staff = await add_account(uow, centre, role=UserRole.ADMIN)
+    for day, name in enumerate(("One", "Two", "Three"), 1):
+        created = NOW.replace(day=day)
+        await add_profile(uow, centre, name, city="Salem", created_at=created)
+    profiles = uow.profiles(Scope.centre(centre.id))
+
+    for filters in ({}, {"city": "salem"}):
+        found = []
+        for page in (1, 2):
+            some, total = await profiles.browse(
+                staff, page=page, page_size=2, oldest_first=True, **filters
+            )
+            assert total == 3
+            found += [p.user.full_name for p in some]
+        assert found == ["One", "Two", "Three"]
+
+
+async def test_only_the_first_decision_is_saved(uow: UnitOfWork):
+    centre = await add_centre(uow)
+    waiting = await add_profile(uow, centre, status=ProfileStatus.PENDING)
+    staff = await add_account(uow, centre, role=UserRole.ADMIN)
+    profiles = uow.profiles(Scope.centre(centre.id))
+    seen_by_another = await profiles.get(waiting.id)
+
+    decided = await profiles.update_if(
+        waiting,
+        ProfileStatus.PENDING,
+        status=ProfileStatus.ACTIVE,
+        reviewed_by_id=staff.id,
+        reviewed_at=NOW,
+    )
+    assert (decided.status, decided.user.id) == (ProfileStatus.ACTIVE, waiting.user_id)
+    late = await profiles.update_if(
+        seen_by_another, ProfileStatus.PENDING, status=ProfileStatus.DECLINED
+    )
+    assert late is None
+    saved = await profiles.get(waiting.id)
+    assert (saved.status, saved.reviewed_by_id) == (ProfileStatus.ACTIVE, staff.id)
+    assert saved.reviewed_at.replace(tzinfo=UTC) == NOW
+
+    # The decision outlives the account of whoever made it.
+    await uow.accounts(Scope.centre(centre.id)).delete(staff)
+    saved = await profiles.update(await profiles.get(waiting.id), city="Salem")
+    assert (saved.status, saved.reviewed_by_id) == (ProfileStatus.ACTIVE, None)

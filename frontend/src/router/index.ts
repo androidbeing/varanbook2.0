@@ -98,6 +98,12 @@ const router = createRouter({
           meta: { adminOnly: true },
         },
         {
+          path: 'admin/approvals',
+          name: 'approvals',
+          component: () => import('@/views/ApprovalsView.vue'),
+          meta: { adminOnly: true },
+        },
+        {
           path: 'admin/shortlists',
           name: 'admin-shortlists',
           component: () => import('@/views/AdminShortlistsView.vue'),

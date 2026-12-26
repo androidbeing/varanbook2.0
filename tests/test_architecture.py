@@ -61,7 +61,7 @@ _ALL_CENTRES = {
     "app/routers/files.py": 2,
     "app/routers/notifications.py": 2,
     "app/routers/profiles.py": 1,
-    "app/services/profile_access.py": 4,
+    "app/services/profile_access.py": 5,
     # Work for every centre that nobody asks for
     "app/middleware/audit.py": 1,
     "app/services/account_deletion.py": 3,

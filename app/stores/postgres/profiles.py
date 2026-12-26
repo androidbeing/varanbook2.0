@@ -3,12 +3,22 @@
 import uuid
 from typing import Any
 
-from sqlalchemy import ColumnElement, String, and_, cast, delete, func, or_, select
+from sqlalchemy import (
+    ColumnElement,
+    String,
+    and_,
+    cast,
+    delete,
+    func,
+    or_,
+    select,
+    update,
+)
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import joinedload
 
 from app.models.partner_preference import PartnerPreference
-from app.models.profile import Profile
+from app.models.profile import UNAPPROVED, Profile, ProfileStatus
 from app.models.safety import MemberBlock
 from app.models.shortlist import Shortlist
 from app.models.user import User, UserRole
@@ -23,6 +33,7 @@ def reachable_by(viewer: User) -> ColumnElement[bool]:
             select(User.id).where(User.deletion_requested_at.is_(None))
         )
     return and_(
+        Profile.status.not_in(UNAPPROVED),
         Profile.user_id.in_(select(User.id).where(User.is_active.is_(True))),
         Profile.user_id.not_in(
             select(MemberBlock.blocked_user_id).where(
@@ -85,6 +96,7 @@ class PostgresProfileStore:
         dhosam: str | None = None,
         city: str | None = None,
         search: str | None = None,
+        oldest_first: bool = False,
     ) -> tuple[list[Profile], int]:
         query = select(Profile).where(
             Profile.tenant_id == self._scope.one_centre(), reachable_by(viewer)
@@ -108,9 +120,10 @@ class PostgresProfileStore:
         total = await self._session.execute(
             select(func.count()).select_from(query.subquery())
         )
+        created = Profile.created_at
         profiles = await self._session.scalars(
             query.options(joinedload(Profile.user))
-            .order_by(Profile.created_at.desc())
+            .order_by(created if oldest_first else created.desc())
             .offset((page - 1) * page_size)
             .limit(page_size)
         )
@@ -137,6 +150,19 @@ class PostgresProfileStore:
             setattr(profile, field, value)
         await self._session.flush()
         return await self._reload(profile)
+
+    async def update_if(
+        self, profile: Profile, expected: ProfileStatus, **changes: Any
+    ) -> Profile | None:
+        self._scope.require(profile.tenant_id)
+        # One statement, so of two servers only one finds the expected status.
+        changed = await self._session.execute(
+            update(Profile)
+            .where(Profile.id == profile.id, Profile.status == expected)
+            .values(**changes)
+            .execution_options(synchronize_session=False)
+        )
+        return await self._reload(profile) if changed.rowcount else None
 
     async def _reload(self, profile: Profile) -> Profile:
         """Fetch what the database filled in, and the account."""

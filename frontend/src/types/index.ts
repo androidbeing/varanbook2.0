@@ -31,7 +31,7 @@ export interface User {
 // ── Enums ────────────────────────────────────────────────────────────────────
 export type Gender = 'male' | 'female' | 'other'
 export type MaritalStatus = 'never_married' | 'divorced' | 'widowed' | 'awaiting_divorce'
-export type ProfileStatus = 'draft' | 'active' | 'suspended' | 'matched'
+export type ProfileStatus = 'draft' | 'active' | 'suspended' | 'matched' | 'pending' | 'declined'
 export type Rashi = 'mesha' | 'vrishabha' | 'mithuna' | 'karka' | 'simha' | 'kanya' | 'tula' | 'vrishchika' | 'dhanu' | 'makara' | 'kumbha' | 'meena'
 export type Star = 'ashwini' | 'bharani' | 'krittika' | 'rohini' | 'mrigashira' | 'ardra' | 'punarvasu' | 'pushya' | 'ashlesha' | 'magha' | 'purva_phalguni' | 'uttara_phalguni' | 'hasta' | 'chitra' | 'swati' | 'vishakha' | 'anuradha' | 'jyeshtha' | 'moola' | 'purva_ashadha' | 'uttara_ashadha' | 'shravana' | 'dhanishtha' | 'shatabhisha' | 'purva_bhadrapada' | 'uttara_bhadrapada' | 'revati'
 export type Dhosam = 'none' | 'chevvai' | 'rahu' | 'kethu' | 'shani' | 'multiple'
@@ -108,6 +108,8 @@ export interface Profile {
 
   // Status & audit
   status: ProfileStatus
+  /** Why the centre declined. Sent only to the person and to staff. */
+  decline_reason?: string | null
   created_at: string
   updated_at: string
 

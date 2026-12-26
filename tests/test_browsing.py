@@ -54,8 +54,6 @@ async def test_member_without_a_gender_may_choose_one(client: AsyncClient, db):
 
     assert sorted(await _names(client, me.headers)) == ["Anu", "Ravi"]
     assert await _names(client, me.headers, gender="male") == ["Ravi"]
-    no_profile = headers_for(await make_user(db, centre))
-    assert len(await _names(client, no_profile)) == 3
 
 
 async def test_blocks_hide_both_ways(client: AsyncClient, db):
@@ -184,7 +182,7 @@ async def test_missing_profiles(client: AsyncClient, db):
     assert unknown.status_code == 404
 
 
-async def test_saving_opens_a_draft_and_clears_fields(client: AsyncClient, db):
+async def test_saving_submits_a_draft_and_clears_fields(client: AsyncClient, db):
     me = await _named(db, await make_tenant(db), "Me", "male", city="Madurai")
     me.profile.status = "draft"
     await db.flush()
@@ -194,7 +192,7 @@ async def test_saving_opens_a_draft_and_clears_fields(client: AsyncClient, db):
         headers=me.headers,
     )
     body = saved.json()
-    assert (body["status"], body["caste"], body["city"]) == ("active", "Iyer", None)
+    assert (body["status"], body["caste"], body["city"]) == ("pending", "Iyer", None)
     # The gender was set by the centre.
     assert (body["gender"], body["full_name"]) == ("male", "Me")
 

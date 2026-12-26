@@ -6,21 +6,28 @@ their own profile; Admins can access any profile within their tenant.
 """
 
 import uuid
+from datetime import UTC, datetime
 from typing import Annotated, Any
 
+import structlog
 from fastapi import APIRouter, Depends, HTTPException, Query, status
 
 from app.auth.dependencies import get_current_user, require_admin
-from app.models.profile import Gender, Profile, ProfileStatus
+from app.errors import Refusal
+from app.models.profile import UNAPPROVED, Gender, Profile, ProfileStatus
 from app.models.shortlist import ShortlistStatus
 from app.models.user import User, UserRole
 from app.schemas.profile import (
+    ProfileApprovalDecline,
     ProfileCreate,
     ProfileRead,
     ProfileStatusUpdate,
     ProfileUpdate,
+    WaitingProfiles,
 )
+from app.services.email import EmailService
 from app.services.profile_access import (
+    assert_approved,
     assert_can_edit,
     assert_reachable,
     full_read,
@@ -29,6 +36,8 @@ from app.services.profile_access import (
 )
 from app.stores import NotUnique, Scope, UnitOfWork, get_uow
 from app.stores.interfaces import ProfileStore
+
+log = structlog.get_logger(__name__)
 
 router = APIRouter(prefix="/profiles", tags=["Matrimonial Profiles"])
 
@@ -114,7 +123,8 @@ async def create_profile(
     """
     Create a biodata profile.
 
-    One profile per user (unique constraint on user_id).
+    One profile per user (unique constraint on user_id). A member's profile waits
+    for the centre's approval.
     """
     already_exists = HTTPException(
         status_code=409, detail="Profile already exists for this user."
@@ -125,8 +135,11 @@ async def create_profile(
     try:
         profile = await profiles.create(
             current_user,
-            # member self-service profiles are active immediately
-            status=ProfileStatus.ACTIVE,
+            status=(
+                ProfileStatus.PENDING
+                if current_user.role == UserRole.MEMBER
+                else ProfileStatus.ACTIVE
+            ),
             **payload.model_dump(exclude=_ORPHAN_FIELDS),
         )
     except NotUnique:
@@ -159,6 +172,7 @@ async def list_profiles(
     """
     caste: str | None = None
     if current_user.role == UserRole.MEMBER:
+        await assert_approved(uow, current_user)
         own = await _all_profiles(uow).find_by_account(current_user.id)
         # ── Caste-lock filtering ─────────────────────────────────────────────
         if await _is_caste_locked(uow, current_user):
@@ -233,10 +247,141 @@ async def update_my_profile(
         )
 
     changes = _changes(profile, payload, current_user)
-    # Promote draft profiles to active whenever the member saves any section
+    # A saved draft is ready for the centre to look at.
     if profile.status == ProfileStatus.DRAFT:
-        changes["status"] = ProfileStatus.ACTIVE
+        changes["status"] = ProfileStatus.PENDING
     return full_read(await profiles.update(profile, **changes))
+
+
+# ── Approval by the centre ────────────────────────────────────────────────────
+# Before /{profile_id}, which would take "waiting" for an id.
+
+
+@router.get(
+    "/waiting",
+    response_model=WaitingProfiles,
+    summary="People waiting for approval, oldest first",
+)
+async def list_waiting(
+    uow: Annotated[UnitOfWork, Depends(get_uow)],
+    current_user: Annotated[User, Depends(require_admin)],
+    page: int = Query(1, ge=1),
+    size: int = Query(20, ge=1, le=100),
+) -> WaitingProfiles:
+    profiles, total = [], 0
+    if current_user.tenant_id:
+        centre = Scope.centre(current_user.tenant_id)
+        profiles, total = await uow.profiles(centre).browse(
+            current_user,
+            page=page,
+            page_size=size,
+            status=ProfileStatus.PENDING,
+            oldest_first=True,
+        )
+    return WaitingProfiles(
+        items=[full_read(p) for p in profiles],
+        total=total,
+        page=page,
+        size=size,
+        pages=max(1, -(-total // size)),
+    )
+
+
+@router.post(
+    "/me/request-approval",
+    response_model=ProfileRead,
+    summary="Ask the centre again after it declined",
+)
+async def request_approval(
+    uow: Annotated[UnitOfWork, Depends(get_uow)],
+    current_user: Annotated[User, Depends(get_current_user)],
+) -> ProfileRead:
+    profile = await _all_profiles(uow).find_by_account(current_user.id)
+    if not profile:
+        raise HTTPException(status_code=404, detail="Profile not found.")
+    if profile.status == ProfileStatus.PENDING:
+        return full_read(profile)  # asked twice
+    waiting = await _all_profiles(uow).update_if(
+        profile,
+        ProfileStatus.DECLINED,
+        status=ProfileStatus.PENDING,
+        reviewed_by_id=None,
+        reviewed_at=None,
+        decline_reason=None,
+    )
+    if not waiting:
+        raise _already_decided()
+    return full_read(waiting)
+
+
+def _already_decided() -> Refusal:
+    return Refusal(
+        409, "already_decided", "The centre has already decided about this person."
+    )
+
+
+async def _decide(
+    uow: UnitOfWork,
+    profile_id: uuid.UUID,
+    staff: User,
+    decision: ProfileStatus,
+    reason: str | None = None,
+) -> Profile:
+    """Record the first decision about a waiting person of the own centre."""
+    profile = await _get_profile(uow, profile_id)
+    if profile.tenant_id != staff.tenant_id:
+        raise HTTPException(status_code=403, detail="Access denied.")
+    decided = await _all_profiles(uow).update_if(
+        profile,
+        ProfileStatus.PENDING,
+        status=decision,
+        reviewed_by_id=staff.id,
+        reviewed_at=datetime.now(UTC),
+        decline_reason=reason,
+    )
+    if not decided:
+        raise _already_decided()
+    if email := decided.user.email:
+        try:
+            if reason is None:
+                await EmailService.send_profile_approved(email)
+            else:
+                await EmailService.send_profile_declined(email, reason)
+        except Exception:
+            # The decision counts, and the person sees it when they sign in.
+            log.exception("decision_email_failed", profile_id=str(profile_id))
+    return decided
+
+
+@router.post(
+    "/{profile_id}/approve",
+    response_model=ProfileRead,
+    summary="Approve a waiting person",
+)
+async def approve_profile(
+    profile_id: uuid.UUID,
+    uow: Annotated[UnitOfWork, Depends(get_uow)],
+    current_user: Annotated[User, Depends(require_admin)],
+) -> ProfileRead:
+    return full_read(await _decide(uow, profile_id, current_user, ProfileStatus.ACTIVE))
+
+
+@router.post(
+    "/{profile_id}/decline",
+    response_model=ProfileRead,
+    summary="Decline a waiting person, with a reason that they will see",
+)
+async def decline_profile(
+    profile_id: uuid.UUID,
+    payload: ProfileApprovalDecline,
+    uow: Annotated[UnitOfWork, Depends(get_uow)],
+    current_user: Annotated[User, Depends(require_admin)],
+) -> ProfileRead:
+    return full_read(
+        await _decide(
+            uow, profile_id, current_user, ProfileStatus.DECLINED, payload.reason
+        )
+    )
 
 
 @router.get(
@@ -311,6 +456,10 @@ async def update_profile_status(
     profile = await _get_profile(uow, profile_id)
     if profile.tenant_id != current_user.tenant_id:
         raise HTTPException(status_code=403, detail="Access denied.")
+    if profile.status in UNAPPROVED:
+        raise Refusal(
+            409, "not_approved", "Approve this person first, in the approval list."
+        )
     updated = await _all_profiles(uow).update(profile, status=payload.status)
     return full_read(updated)
 
