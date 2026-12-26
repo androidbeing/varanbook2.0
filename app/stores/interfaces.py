@@ -19,6 +19,7 @@ from app.models.membership_plan import (
     MemberSubscription,
     SubscriptionStatus,
 )
+from app.models.notification import Announcement
 from app.models.partner_preference import PartnerPreference
 from app.models.password_reset import PasswordResetToken
 from app.models.profile import Profile, ProfileStatus
@@ -234,6 +235,12 @@ class ProfileStore(Protocol):
 
         Staff also reach closed accounts, until the member asks for deletion, and
         people whom they have not approved.
+        """
+        ...
+
+    async def list_unapproved(self) -> set[uuid.UUID]:
+        """
+        Return the accounts in one centre that wait for approval or were declined.
         """
         ...
 
@@ -521,6 +528,22 @@ class DeviceStore(Protocol):
         ...
 
 
+class AnnouncementStore(Protocol):
+    """One centre's messages to all its members."""
+
+    async def add(self, **fields: Any) -> Announcement: ...
+
+    async def get(self, announcement_id: uuid.UUID) -> Announcement | None: ...
+
+    async def list_page(
+        self, *, page: int, page_size: int
+    ) -> tuple[list[Announcement], int]:
+        """Return one page, newest first and counted from 1, and the total."""
+        ...
+
+    async def delete(self, announcement: Announcement) -> None: ...
+
+
 class ActivityStore(Protocol):
     """The log of changes. It can only grow."""
 
@@ -547,6 +570,8 @@ class UnitOfWork(Protocol):
     def safety(self, scope: Scope) -> SafetyStore: ...
 
     def devices(self, scope: Scope) -> DeviceStore: ...
+
+    def announcements(self, scope: Scope) -> AnnouncementStore: ...
 
     def activity(self, scope: Scope) -> ActivityStore: ...
 

@@ -6,6 +6,7 @@ from pathlib import Path
 
 import pytest
 
+from app.models.profile import ProfileStatus
 from app.models.user import UserRole
 from app.stores import OutsideScope, Scope, UnitOfWork, interfaces
 from tests.stores.builders import (
@@ -121,8 +122,14 @@ async def test_profiles(uow: UnitOfWork):
     for filters in ({}, {"search": "name"}):
         found, total = await profiles.browse(staff, page=1, page_size=9, **filters)
         assert ([p.id for p in found], total) == ([own.id], 1)
+    outsider = await add_account(uow, other, email="outsider@example.com")
+    await uow.profiles(Scope.centre(other.id)).create(
+        outsider, status=ProfileStatus.PENDING
+    )
+    assert await profiles.list_unapproved() == set()
     outsider = await add_account(uow, other)
     for attempt in (
+        uow.profiles(Scope.all_centres()).list_unapproved(),
         profiles.update(theirs, caste="Taken over"),
         profiles.update_if(theirs, theirs.status, caste="Taken over"),
         profiles.save_preference(theirs, age_min=20),
@@ -229,6 +236,20 @@ async def test_blocks_reports_and_activity(uow: UnitOfWork):
             await attempt
     with pytest.raises(OutsideScope):
         uow.devices(centre)
+
+
+async def test_announcements(uow: UnitOfWork):
+    mine, other = await add_centre(uow), await add_centre(uow)
+    theirs = await uow.announcements(Scope.centre(other.id)).add(title="A", body="b")
+    announcements = uow.announcements(Scope.centre(mine.id))
+    assert await announcements.get(theirs.id) is None
+    assert await announcements.list_page(page=1, page_size=9) == ([], 0)
+    # The centre comes from the scope alone, so it cannot be named wrongly.
+    assert (await announcements.add(title="A", body="b")).tenant_id == mine.id
+    with pytest.raises(OutsideScope):
+        await announcements.delete(theirs)
+    with pytest.raises(OutsideScope):
+        uow.announcements(Scope.all_centres())
 
 
 def test_every_operation_is_considered():

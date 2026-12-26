@@ -31,9 +31,9 @@ received interests. They pass 56 app tests against a stand-in server, not yet th
 - [ ] T009 [US1] Register, renew and remove the device in `mobile:lib/services/push_service.dart`
 - [ ] T010 [US1] Open the right screen in all three app states in `mobile:lib/services/push_service.dart`
 - [ ] T011 [US1] Ask after the first interest, and add the switches, in `mobile:lib/screens/`
-- [ ] T008a [US1] Add the new column to the Zoho test project with `setup --tables-only --apply`, and send one real alert, when T002 is done and the free allowance renews
+- [ ] T008a [US1] Add the new column and the `announcements` table to the Zoho test project with `setup --tables-only --apply`, and send one real alert, when T002 is done and the free allowance renews
 - [ ] T008b [US1] Owner: have the Tamil alerts in `app/services/notification.py` checked by a Tamil speaker
-- [ ] T012 [P] [US1] Add centre announcements in `app/routers/notifications.py`
+- [X] T012 [P] [US1] Add centre announcements in `app/routers/notifications.py`
 
 ## Phase 4: User Story 4 - Problems and progress (P2, does not need the design)
 

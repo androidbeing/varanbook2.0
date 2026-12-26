@@ -200,6 +200,14 @@ class ZohoProfileStore:
         keys = [MemberBlock.key_for(*pair), MemberBlock.key_for(*reversed(pair))]
         return await self._blocks.find(pair_key=keys) is None
 
+    async def list_unapproved(self) -> set[uuid.UUID]:
+        wanted = {
+            "tenant_id": self._scope.one_centre(),
+            "status": [state.value for state in UNAPPROVED],
+        }
+        rows = await self._profiles.scan(["user_id"], wanted)
+        return {uuid.UUID(row["user_id"]) for row in rows}
+
     async def create(self, account: User, **fields: Any) -> Profile:
         self._scope.require(account.tenant_id)
         profile = await self._profiles.insert(

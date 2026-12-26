@@ -15,6 +15,7 @@ from sqlalchemy import select
 
 from app.database import Base
 from app.models.membership_plan import MembershipPlanTemplate, MemberSubscription
+from app.models.notification import Announcement
 from app.models.profile import Profile
 from app.models.safety import MemberReport
 from app.models.shortlist import ShortlistStatus
@@ -54,6 +55,7 @@ AIMED = [
         {},
         {"user_id": "{account}", "title": "Hello", "body": "Hello"},
     ),
+    ("DELETE", "/notifications/announcements/{announcement}", {}, None),
     ("POST", "/shortlists/", {}, {"to_profile_id": "{profile}"}),
     ("DELETE", "/shortlists/by-profile/{profile}", {}, None),
     ("PATCH", "/shortlists/{interest}", {}, {"status": "accepted"}),
@@ -98,6 +100,7 @@ LISTS = [
     "/subscriptions",
     "/castes/",
     "/castes/lock-status",
+    "/notifications/announcements",
     "/safety/blocks",
     "/safety/reports",
     "/self-registration/status",
@@ -126,6 +129,7 @@ NOTHING_TO_AIM_AT = {
     "POST /castes/",
     "POST /files/avatar/presign",
     "POST /files/presign",
+    "POST /notifications/announcements",
     "POST /notifications/broadcast",
     "GET /notifications/choices",
     "PATCH /notifications/choices",
@@ -180,7 +184,8 @@ async def other_centre(db) -> dict[str, str]:
         details=SECRET,
         status="open",
     )
-    db.add_all([membership, report])
+    announcement = Announcement(tenant_id=centre.id, title=SECRET, body=SECRET)
+    db.add_all([membership, report, announcement])
     await db.flush()
     return {
         "centre": str(centre.id),
@@ -191,6 +196,7 @@ async def other_centre(db) -> dict[str, str]:
         "plan": str(plan.id),
         "membership": str(membership.id),
         "report": str(report.id),
+        "announcement": str(announcement.id),
     }
 
 
@@ -271,6 +277,7 @@ async def test_the_records_do_exist_for_their_own_staff(
         "/shortlists/admin/pairs",
         "/subscriptions",
         "/safety/reports",
+        "/notifications/announcements",
         "/castes/",
         "/tenant/payment-info",
         f"/profiles/{other_centre['profile']}",
