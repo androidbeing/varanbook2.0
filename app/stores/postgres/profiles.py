@@ -137,6 +137,15 @@ class PostgresProfileStore:
         )
         return found is not None
 
+    async def list_unapproved(self) -> set[uuid.UUID]:
+        found = await self._session.scalars(
+            select(Profile.user_id).where(
+                Profile.tenant_id == self._scope.one_centre(),
+                Profile.status.in_(UNAPPROVED),
+            )
+        )
+        return set(found)
+
     async def create(self, account: User, **fields: Any) -> Profile:
         self._scope.require(account.tenant_id)
         profile = Profile(user_id=account.id, tenant_id=account.tenant_id, **fields)

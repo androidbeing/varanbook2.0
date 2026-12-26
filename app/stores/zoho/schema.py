@@ -22,6 +22,7 @@ from sqlalchemy.dialects.postgresql import ARRAY, JSONB
 import app.models.audit_log
 import app.models.file_record
 import app.models.membership_plan
+import app.models.notification
 import app.models.partner_preference
 import app.models.password_reset
 import app.models.profile
