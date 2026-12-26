@@ -1,19 +1,22 @@
 """Sending, answering and listing interests, as members and centres use them."""
 
-import uuid
 from datetime import UTC, datetime, timedelta
-from decimal import Decimal
 
 import pytest
 from httpx import AsyncClient
-from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.models.membership_plan import MembershipPlanTemplate, MemberSubscription
 from app.models.shortlist import ShortlistStatus
 from app.models.tenant import Tenant
 from app.services.email import EmailService
 from tests.conftest import make_tenant, make_user
-from tests.helpers import Member, connect, headers_for, make_admin, make_member
+from tests.helpers import (
+    Member,
+    connect,
+    headers_for,
+    join_plan,
+    make_admin,
+    make_member,
+)
 
 pytestmark = pytest.mark.asyncio
 
@@ -61,6 +64,7 @@ async def test_sending_tells_the_other_member(client: AsyncClient, db, emails):
     centre = await make_tenant(db)
     ravi = await _member(db, centre, "Ravi", "male")
     anu = await _member(db, centre, "Anu")
+    await join_plan(db, ravi.user)
     sent = await _send(client, ravi, anu)
     assert sent.status_code == 201, sent.text
     assert (sent.json()["status"], sent.json()["note"]) == ("shortlisted", "வணக்கம்")
@@ -86,32 +90,6 @@ async def test_who_cannot_receive_an_interest(client: AsyncClient, db):
     assert refused.json() == {"detail": "Create your profile first."}
 
 
-async def _join_plan(
-    db: AsyncSession, member: Member, most: int | None, status="active", **dates
-) -> None:
-    plan = MembershipPlanTemplate(
-        name=f"Plan {uuid.uuid4().hex[:6]}",
-        duration_months=3,
-        base_price_inr=Decimal(999),
-        max_interests=most,
-    )
-    db.add(plan)
-    await db.flush()
-    now = datetime.now(UTC)
-    db.add(
-        MemberSubscription(
-            user_id=member.user.id,
-            tenant_id=member.user.tenant_id,
-            plan_template_id=plan.id,
-            price_paid_inr=Decimal(999),
-            starts_at=dates.get("starts_at", now - timedelta(days=1)),
-            expires_at=now + timedelta(days=90),
-            status=status,
-        )
-    )
-    await db.flush()
-
-
 async def test_plan_limits_interests_since_it_started(client: AsyncClient, db):
     centre = await make_tenant(db)
     ravi = await _member(db, centre, "Ravi", "male")
@@ -119,8 +97,8 @@ async def test_plan_limits_interests_since_it_started(client: AsyncClient, db):
     before = await _member(db, centre, "Before")
     earlier = await connect(db, ravi, before, SENT)
     earlier.created_at = datetime.now(UTC) - timedelta(days=5)
-    await _join_plan(db, ravi, 1, status="expired")
-    await _join_plan(db, ravi, 2)
+    await join_plan(db, ravi.user, 1, status="expired")
+    await join_plan(db, ravi.user, 2)
 
     answers = [await _send(client, ravi, other) for other in others]
     assert [a.status_code for a in answers] == [201, 201, 429]
@@ -130,7 +108,7 @@ async def test_plan_limits_interests_since_it_started(client: AsyncClient, db):
 async def test_unlimited_plan(client: AsyncClient, db):
     centre = await make_tenant(db)
     ravi = await _member(db, centre, "Ravi", "male")
-    await _join_plan(db, ravi, None)
+    await join_plan(db, ravi.user, None)
     for number in range(3):
         other = await _member(db, centre, f"Member{number}")
         assert (await _send(client, ravi, other)).status_code == 201

@@ -2,8 +2,11 @@
 
 import uuid
 from dataclasses import dataclass
+from datetime import UTC, datetime, timedelta
+from decimal import Decimal
 
 from app.auth.jwt import create_access_token
+from app.models.membership_plan import MembershipPlanTemplate, MemberSubscription
 from app.models.profile import Profile, ProfileStatus
 from app.models.shortlist import Shortlist, ShortlistStatus
 from app.models.user import User, UserRole
@@ -62,4 +65,31 @@ async def approve(db, profile_id: str) -> None:
     """What the centre does for a member who made their own profile."""
     profile = await db.get(Profile, uuid.UUID(profile_id))
     profile.status = ProfileStatus.ACTIVE
+    await db.flush()
+
+
+async def join_plan(
+    db, user: User, most: int | None = None, status="active", **dates
+) -> None:
+    """Give a member a plan, with a limit of interests if `most` is given."""
+    plan = MembershipPlanTemplate(
+        name=f"Plan {uuid.uuid4().hex[:6]}",
+        duration_months=3,
+        base_price_inr=Decimal(999),
+        max_interests=most,
+    )
+    db.add(plan)
+    await db.flush()
+    now = datetime.now(UTC)
+    db.add(
+        MemberSubscription(
+            user_id=user.id,
+            tenant_id=user.tenant_id,
+            plan_template_id=plan.id,
+            price_paid_inr=Decimal(999),
+            starts_at=dates.get("starts_at", now - timedelta(days=1)),
+            expires_at=dates.get("expires_at", now + timedelta(days=90)),
+            status=status,
+        )
+    )
     await db.flush()

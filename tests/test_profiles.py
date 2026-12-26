@@ -21,7 +21,7 @@ from app.models.profile import Profile, ProfileStatus
 from app.models.tenant import Tenant
 from app.models.user import User, UserRole
 from tests.conftest import make_tenant, make_user
-from tests.helpers import approve, make_member
+from tests.helpers import approve, join_plan, make_member
 
 
 def _auth_header(user) -> dict:
@@ -207,6 +207,7 @@ async def _setup_member(
     assert resp.status_code == 201
     profile_id = resp.json()["id"]
     await approve(db, profile_id)
+    await join_plan(db, user)
     return user, headers, profile_id, tenant
 
 

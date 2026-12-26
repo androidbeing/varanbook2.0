@@ -42,7 +42,7 @@ before an interest is sent. Add a basic approval list to the present website.
 | `POST /profiles/{id}/approve` | Staff | 200, or 409 `already_decided` |
 | `POST /profiles/{id}/decline` with `reason` | Staff | 200, or 409 `already_decided` |
 | `POST /profiles/me/request-approval` | Declined person | 200 |
-| `POST /shortlists/` | Member | Adds 403 `plan_required` and 403 `not_approved` |
+| `POST /shortlists/` | Member | Adds 403 `plan_required` with the centre's name and number, 403 `not_approved`, and the code `interest_limit_reached` to the present 429 |
 
 ## Project Structure
 

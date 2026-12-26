@@ -18,6 +18,7 @@ from scripts.catalyst import load_test, seed_invented
 from scripts.catalyst.check_app import CheckRun
 from tests.conftest import _hash_password
 from tests.helpers import headers_for
+from tests.stores.builders import add_membership, add_plan
 from tests.stores.fake_catalyst import FakeCatalyst
 
 pytestmark = pytest.mark.asyncio
@@ -273,6 +274,13 @@ async def test_interests(client, on_zoho, admin, monkeypatch):
         return seen
 
     body = {"to_profile_id": anu_id}
+    refused = await client.post("/shortlists/", json=body, headers=ravi)
+    assert (refused.status_code, refused.json()["code"]) == (403, "plan_required")
+    uow = ZohoUnitOfWork(stores.get_client())
+    accounts = uow.accounts(stores.Scope.all_centres())
+    await add_membership(
+        uow, await accounts.find_by_email("ravi@example.com"), await add_plan(uow)
+    )
     sent = await client.post("/shortlists/", json=body, headers=ravi)
     assert sent.status_code == 201, sent.text
     assert (await client.post("/shortlists/", json=body, headers=ravi)).status_code == (

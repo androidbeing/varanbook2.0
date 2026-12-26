@@ -165,8 +165,8 @@ class CheckRun:
 
         people = await self.join(centre["slug"], staff)
         await self.check_browsing(people, staff, other_staff)
-        await self.check_interests(people)
         await self.check_memberships(people, admin, staff)
+        await self.check_interests(people)
         await self.check_safety(people, staff)
         await self.check_sessions()
         await self.check_deletion(people)
@@ -311,16 +311,26 @@ class CheckRun:
             staff,
             json={"custom_price_inr": "1499.25"},
         )
-        anu, profile = people["anu"]
-        body = {"user_id": profile["user_id"], "plan_template_id": plan["id"]}
-        joined = await self.ask("POST", "/subscriptions", staff, 201, json=body)
+        ravi, _ = people["ravi"]
+        interest = {"to_profile_id": people["anu"][1]["id"]}
+        refused = await self.ask("POST", "/shortlists/", ravi, 403, json=interest)
+        self.report(
+            "Sending an interest needs a plan", refused["code"] == "plan_required"
+        )
+        # Anu's stays as a payment record when she leaves.
+        for who in ("anu", "ravi"):
+            body = {
+                "user_id": people[who][1]["user_id"],
+                "plan_template_id": plan["id"],
+            }
+            joined = await self.ask("POST", "/subscriptions", staff, 201, json=body)
         self.report(
             "The centre's own price is exact",
             joined["price_paid_inr"] == "1499.25",
             joined["price_paid_inr"],
         )
         await self.ask("POST", "/subscriptions", staff, 409, json=body)
-        mine = await self.ask("GET", "/subscriptions/me", anu)
+        mine = await self.ask("GET", "/subscriptions/me", ravi)
         self.report(
             "A member has one membership at a time", mine["plan_name"] == plan["name"]
         )

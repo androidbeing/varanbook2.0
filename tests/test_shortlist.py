@@ -16,7 +16,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.auth.jwt import create_access_token
 from tests.conftest import make_tenant, make_user
-from tests.helpers import approve
+from tests.helpers import approve, join_plan
 
 
 # ──────────────────────────────────────────────────────────────────────────────
@@ -44,6 +44,7 @@ async def _setup_member_profile(
         f"Profile creation failed: {profile_resp.text}"
     )
     await approve(db, profile_resp.json()["id"])
+    await join_plan(db, user)
     return headers, profile_resp.json()["id"]
 
 

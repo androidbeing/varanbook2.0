@@ -32,15 +32,15 @@
 
 **Goal**: No plan, no sending. **Independent test**: `tests/test_plan_rules.py`.
 
-- [ ] T012 [US2] Write failing tests for no plan, ended plan, limit reached, and answering without a plan in `tests/test_plan_rules.py`
-- [ ] T013 [US2] Decide in one place whether a member may send in `app/services/membership.py`
-- [ ] T014 [US2] Use it when sending an interest in `app/routers/shortlist.py`
-- [ ] T015 [US2] Show the reason and the centre's contact in `frontend/src/views/ProfilesView.vue` and `ProfileDetailView.vue`
+- [X] T012 [US2] Write failing tests for no plan, ended plan, limit reached, and answering without a plan in `tests/test_plan_rules.py`
+- [X] T013 [US2] Decide in one place whether a member may send in `app/services/membership.py`
+- [X] T014 [US2] Use it when sending an interest in `app/routers/shortlist.py`
+- [X] T015 [US2] Show the reason and the centre's contact in `frontend/src/views/ProfilesView.vue` (`ProfileDetailView.vue` has no button to send)
 
 ## Phase 5: Polish
 
-- [ ] T016 Pass the full suite on both databases, and check both flows in a browser
-- [ ] T017 Write a short notice for centres about both changes in `specs/004-centre-approval/notice.md`
+- [X] T016 Pass the full suite on both databases, and check both flows in a browser
+- [X] T017 Write a short notice for centres about both changes in `specs/004-centre-approval/notice.md`
 
 ## Dependencies & Execution Order
 
