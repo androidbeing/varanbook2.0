@@ -315,6 +315,8 @@ Varanbook uses **PostgreSQL RLS** to enforce tenant isolation at the database le
 | `to_profile_id` | `UUID` | No | — | **FK → profiles.id** (CASCADE), indexed | Profile that received interest |
 | `status` | `VARCHAR` (enum) | No | `'shortlisted'` | — | `shortlisted`, `accepted`, `rejected` |
 | `note` | `TEXT` | Yes | `NULL` | — | Optional note from the sender |
+| `stage` | `VARCHAR(10)` | Yes | `NULL` | — | `meeting` or `fixed`: how far the families are after accepting. Only staff see and set it |
+| `stage_note` | `VARCHAR(200)` | Yes | `NULL` | — | What the staff wrote about it |
 | `created_at` | `TIMESTAMPTZ` | No | `now()` | — | Row creation timestamp |
 | `updated_at` | `TIMESTAMPTZ` | No | `now()` | — | Last update timestamp (auto-updated) |
 

@@ -338,7 +338,7 @@ test('older servers still show and connect people', async ({ page }) => {
 
 test('these pages are only for members', async ({ page }) => {
   await signIn(page, 'admin')
-  for (const [path, own] of [['/home', '/today'], ['/profiles', '/members'], ['/profiles/p1', '/members/p1'], ['/my-interests', '/admin/shortlists'], ['/my-interests/p1', '/members/p1'], ['/messages', '/today']]) {
+  for (const [path, own] of [['/home', '/today'], ['/profiles', '/members'], ['/profiles/p1', '/members/p1'], ['/my-interests', '/interests'], ['/my-interests/p1', '/members/p1'], ['/messages', '/today']]) {
     await page.goto(path)
     await expect(page).toHaveURL(own)
   }

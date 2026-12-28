@@ -240,6 +240,7 @@ async def test_interests(uow: UnitOfWork):
     )
     assert await interests.page_recipients(one.user, one.id, **part) == ([], 0)
     assert await interests.page_pairs(status=None, **part) == ([], 0)
+    assert await interests.page_stage("accepted", None, **part) == ([], 0)
     for attempt in (
         interests.update(theirs, note="Taken over"),
         interests.delete(theirs),
@@ -247,6 +248,7 @@ async def test_interests(uow: UnitOfWork):
             tenant_id=other.id, from_profile_id=two.id, to_profile_id=one.id
         ),
         uow.interests(Scope.all_centres()).page_pairs(status=None, **part),
+        uow.interests(Scope.all_centres()).page_stage("accepted", None, **part),
     ):
         with pytest.raises(OutsideScope):
             await attempt

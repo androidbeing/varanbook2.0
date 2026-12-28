@@ -76,6 +76,9 @@ cut off, because Tamil is often longer.
 - C10 starts the plan on the day it is confirmed. A present plan ends then, and its days that are left are added to the new one. It warns if the same reference was sent before.
 - C11 has no "Not offered", as a centre cannot leave out a plan. An empty price means the standard one. Only centres that Varanbook allows can set prices.
 - "Record cash payment" is a page of its own, and works like C10.
+- C08: staff move a pair to "Families meeting" or "Marriage fixed" in a dialog, with a short note. The families do not see it. "Asked for help" is left out, as M20 opens WhatsApp or a call instead.
+- C12: a phone shows the list of parts first, and then one part. "Staff" comes with invitations (T022). There is no switch for approval, because every new profile needs it.
+- The QR poster is printed from the browser, in Tamil and English.
 - Super admins keep the old pages until T022, and approving is for the centre's own staff.
 
 ## Still open

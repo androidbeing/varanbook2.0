@@ -180,7 +180,7 @@ const router = createRouter({
           path: 'my-interests',
           name: 'my-interests',
           component: () => import('@/flows/matches/InterestsPage.vue'),
-          beforeEnter: forMembers(() => '/admin/shortlists'),
+          beforeEnter: forMembers(() => '/interests'),
           meta: { redesigned: true },
         },
         {
@@ -203,10 +203,14 @@ const router = createRouter({
           name: 'my-profile',
           component: () => import('@/views/MyProfileView.vue'),
         },
+        { path: 'admin/profile', redirect: '/settings' },
         {
-          path: 'admin/profile',
-          name: 'admin-profile',
-          component: () => import('@/views/AdminProfileView.vue'),
+          path: 'settings/:part?',
+          name: 'settings',
+          component: () => import('@/flows/settings/SettingsPage.vue'),
+          props: true,
+          beforeEnter: forStaff,
+          meta: { redesigned: true },
         },
         {
           path: 'admin/tenants',
@@ -229,11 +233,13 @@ const router = createRouter({
           // The address in emails and bookmarks from before the member pages.
           redirect: '/members?show=pending',
         },
+        { path: 'admin/shortlists', redirect: '/interests' },
         {
-          path: 'admin/shortlists',
-          name: 'admin-shortlists',
-          component: () => import('@/views/AdminShortlistsView.vue'),
-          meta: { adminOnly: true },
+          path: 'interests',
+          name: 'pairs',
+          component: () => import('@/flows/pairs/PairsPage.vue'),
+          beforeEnter: forStaff,
+          meta: { redesigned: true },
         },
         { path: 'admin/membership', redirect: '/payments' },
         {

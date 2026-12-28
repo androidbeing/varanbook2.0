@@ -10,9 +10,6 @@ export interface MenuItem {
 
 /**
  * What each role sees in the main menu.
- *
- * The addresses still open the present screens. Each flow changes its own line
- * when it replaces them.
  */
 export const menus: Record<UserRole, MenuItem[]> = {
   member: [
@@ -24,10 +21,10 @@ export const menus: Record<UserRole, MenuItem[]> = {
   admin: [
     { label: 'today', icon: 'today', to: '/today' },
     { label: 'members', icon: 'people', to: '/members' },
-    { label: 'interests', icon: 'heart', to: '/admin/shortlists' },
+    { label: 'interests', icon: 'heart', to: '/interests' },
     { label: 'payments', icon: 'pay', to: '/payments' },
     { label: 'reports', icon: 'flag', to: '/reports' },
-    { label: 'settings', icon: 'settings', to: '/admin/profile' },
+    { label: 'settings', icon: 'settings', to: '/settings' },
   ],
   super_admin: [
     { label: 'overview', icon: 'today', to: '/dashboard' },

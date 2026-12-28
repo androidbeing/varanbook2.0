@@ -45,11 +45,11 @@ const props = defineProps<{ setup?: Today['setup'] }>()
 const { t } = useI18n()
 
 const STEPS: { name: SetupStep; to: string }[] = [
-  { name: 'logo', to: '/admin/profile' },
-  { name: 'payment', to: '/admin/profile' },
-  { name: 'communities', to: '/admin/profile' },
+  { name: 'logo', to: '/settings/centre' },
+  { name: 'payment', to: '/settings/payment' },
+  { name: 'communities', to: '/settings/communities' },
   { name: 'prices', to: '/payments/prices' },
-  { name: 'joining', to: '/admin/profile' },
+  { name: 'joining', to: '/settings/join' },
 ]
 
 const { data, isError, refetch } = useQuery({

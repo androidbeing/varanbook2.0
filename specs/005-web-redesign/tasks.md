@@ -56,7 +56,7 @@
 - [X] T019 [US4] Add payment claims with private proof in `app/routers/payments.py`
 - [X] T020 [US4] Build M23 and W03 to W05 in `frontend/src/flows/payments/`
 - [X] T021 [US4] Build C09 to C11 in `frontend/src/flows/payments/`
-- [ ] T021a [US4] Build C08 and C12 in `frontend/src/flows/settings/`
+- [X] T021a [US4] Build C08 in `frontend/src/flows/pairs/` and C12 in `frontend/src/flows/settings/`
 
 ## Phase 7: User Story 5 - Look after centres (P3)
 

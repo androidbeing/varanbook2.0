@@ -391,6 +391,15 @@ class InterestStore(Protocol):
         """
         ...
 
+    async def page_stage(
+        self, status: str, stage: str | None, *, page: int, page_size: int
+    ) -> tuple[list[Shortlist], int]:
+        """
+        The centre's pairs with this status and this PairStage, or without one,
+        with both profiles loaded. The oldest come first. Also return the total.
+        """
+        ...
+
     async def create(self, **fields: Any) -> Shortlist:
         """Raises NotUnique if this interest was already sent."""
         ...

@@ -1738,6 +1738,152 @@
     "title": "OTPLoginRequest",
     "type": "object"
    },
+   "PairMove": {
+    "properties": {
+     "note": {
+      "anyOf": [
+       {
+        "maxLength": 200,
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Note"
+     },
+     "place": {
+      "enum": [
+       "accepted",
+       "meeting",
+       "fixed"
+      ],
+      "title": "Place",
+      "type": "string"
+     }
+    },
+    "required": [
+     "place"
+    ],
+    "title": "PairMove",
+    "type": "object"
+   },
+   "PairPage": {
+    "properties": {
+     "items": {
+      "items": {
+       "$ref": "#/components/schemas/PairRead"
+      },
+      "title": "Items",
+      "type": "array"
+     },
+     "page": {
+      "title": "Page",
+      "type": "integer"
+     },
+     "pages": {
+      "title": "Pages",
+      "type": "integer"
+     },
+     "size": {
+      "title": "Size",
+      "type": "integer"
+     },
+     "total": {
+      "title": "Total",
+      "type": "integer"
+     }
+    },
+    "required": [
+     "items",
+     "total",
+     "page",
+     "size",
+     "pages"
+    ],
+    "title": "PairPage",
+    "type": "object"
+   },
+   "PairPerson": {
+    "properties": {
+     "name": {
+      "title": "Name",
+      "type": "string"
+     },
+     "profile_id": {
+      "format": "uuid",
+      "title": "Profile Id",
+      "type": "string"
+     }
+    },
+    "required": [
+     "profile_id",
+     "name"
+    ],
+    "title": "PairPerson",
+    "type": "object"
+   },
+   "PairPlace": {
+    "description": "Where two families stand, from the first interest to the marriage.",
+    "enum": [
+     "waiting",
+     "accepted",
+     "meeting",
+     "fixed"
+    ],
+    "title": "PairPlace",
+    "type": "string"
+   },
+   "PairRead": {
+    "properties": {
+     "created_at": {
+      "format": "date-time",
+      "title": "Created At",
+      "type": "string"
+     },
+     "id": {
+      "format": "uuid",
+      "title": "Id",
+      "type": "string"
+     },
+     "note": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Note"
+     },
+     "place": {
+      "$ref": "#/components/schemas/PairPlace"
+     },
+     "recipient": {
+      "$ref": "#/components/schemas/PairPerson"
+     },
+     "sender": {
+      "$ref": "#/components/schemas/PairPerson"
+     },
+     "updated_at": {
+      "format": "date-time",
+      "title": "Updated At",
+      "type": "string"
+     }
+    },
+    "required": [
+     "id",
+     "sender",
+     "recipient",
+     "place",
+     "note",
+     "created_at",
+     "updated_at"
+    ],
+    "title": "PairRead",
+    "type": "object"
+   },
    "PartnerPreferenceRead": {
     "description": "Response shape with identity fields.",
     "properties": {
@@ -8237,6 +8383,134 @@
     "summary": "Remove a caste from the tenant list (admin only)",
     "tags": [
      "Caste Master"
+    ]
+   }
+  },
+  "/centre/interests": {
+   "get": {
+    "description": "The oldest interest comes first, as it has waited longest.",
+    "operationId": "list_pairs_centre_interests_get",
+    "parameters": [
+     {
+      "in": "query",
+      "name": "place",
+      "required": false,
+      "schema": {
+       "allOf": [
+        {
+         "$ref": "#/components/schemas/PairPlace"
+        }
+       ],
+       "default": "waiting",
+       "title": "Place"
+      }
+     },
+     {
+      "in": "query",
+      "name": "page",
+      "required": false,
+      "schema": {
+       "default": 1,
+       "minimum": 1,
+       "title": "Page",
+       "type": "integer"
+      }
+     },
+     {
+      "in": "query",
+      "name": "size",
+      "required": false,
+      "schema": {
+       "default": 20,
+       "maximum": 100,
+       "minimum": 1,
+       "title": "Size",
+       "type": "integer"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/PairPage"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "security": [
+     {
+      "HTTPBearer": []
+     }
+    ],
+    "summary": "Pairs of families in one place",
+    "tags": [
+     "Centre"
+    ]
+   }
+  },
+  "/centre/interests/{interest_id}/place": {
+   "put": {
+    "description": "Only after both accepted. The families are not told.",
+    "operationId": "move_pair_centre_interests__interest_id__place_put",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "interest_id",
+      "required": true,
+      "schema": {
+       "format": "uuid",
+       "title": "Interest Id",
+       "type": "string"
+      }
+     }
+    ],
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/PairMove"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "204": {
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "security": [
+     {
+      "HTTPBearer": []
+     }
+    ],
+    "summary": "Say how far two families are",
+    "tags": [
+     "Centre"
     ]
    }
   },

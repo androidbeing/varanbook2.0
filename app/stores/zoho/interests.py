@@ -153,6 +153,23 @@ class ZohoInterestStore:
         shown = await self._with_profiles(interests, "from_profile", "to_profile")
         return shown, total
 
+    async def page_stage(
+        self, status: str, stage: str | None, *, page: int, page_size: int
+    ) -> tuple[list[Shortlist], int]:
+        wanted = {
+            "tenant_id": self._scope.one_centre(),
+            "status": status,
+            "stage": stage,
+        }
+        interests, total = await asyncio.gather(
+            self._interests.select(
+                wanted, offset=(page - 1) * page_size, limit=page_size
+            ),
+            self._interests.count(wanted),
+        )
+        shown = await self._with_profiles(interests, "from_profile", "to_profile")
+        return shown, total
+
     async def create(self, **fields: Any) -> Shortlist:
         self._scope.require(fields.get("tenant_id"))
         return await self._interests.insert(fields)
