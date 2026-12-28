@@ -62,6 +62,19 @@ class ZohoAccountStore:
             await self._accounts.select_any("id", [p.user_id for p in profiles])
         )
 
+    async def contacts_in_use(
+        self, emails: Collection[str], numbers: Collection[str]
+    ) -> set[str]:
+        self._scope.require_all_centres()
+        found = {a.email for a in await self._accounts.select_any("email", emails)}
+        found |= {a.phone for a in await self._accounts.select_any("phone", numbers)}
+        profiles = await self._profiles.select_any("mobile", numbers)
+        # A profile without an account is left from a registration that stopped.
+        owners = await self._accounts.select_any("id", [p.user_id for p in profiles])
+        known = {account.id for account in owners}
+        found |= {p.mobile for p in profiles if p.user_id in known}
+        return {contact for contact in found if contact}
+
     async def list_members(
         self, *, is_active: bool | None, page: int, page_size: int
     ) -> tuple[list[User], int]:

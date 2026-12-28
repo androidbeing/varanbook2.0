@@ -2,7 +2,7 @@
 
 import pytest
 from httpx import AsyncClient
-from sqlalchemy import select
+from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.models.profile import Profile
@@ -10,6 +10,7 @@ from app.models.user import User, UserRole
 from app.services.email import EmailService
 from tests.conftest import make_tenant, make_user
 from tests.helpers import headers_for, make_admin, make_member
+from tests.test_query_counts import count_queries
 
 pytestmark = pytest.mark.asyncio
 
@@ -91,7 +92,9 @@ async def test_onboard_one_member(client: AsyncClient, db, invites):
     assert added.status_code == 201, added.text
     password = added.json()["temp_password"]
     assert invites == [("priya@example.com", password, "Priya")]
-    assert (await _profile_of(db, "priya@example.com")).mobile == "+919100000001"
+    profile = await _profile_of(db, "priya@example.com")
+    assert profile.mobile == "+919100000001"
+    assert (profile.join_step, added.json()["profile_id"]) == (None, str(profile.id))
     login = await client.post(
         "/auth/login", json={"email": "priya@example.com", "password": password}
     )
@@ -104,6 +107,27 @@ async def test_onboard_one_member(client: AsyncClient, db, invites):
     same_phone = await client.post("/users/onboard", json=person, headers=admin)
     assert same_phone.status_code == 409
     assert "mobile" in same_phone.json()["detail"]
+
+
+async def test_staff_fill_in_the_steps_for_a_family(client: AsyncClient, db):
+    centre = await make_tenant(db)
+    admin = await make_admin(db, centre)
+    person = {
+        "full_name": "Priya",
+        "phone": "+919100000001",
+        "gender": "female",
+        "join_step": 0,
+    }
+    added = await client.post("/users/onboard", json=person, headers=admin)
+    url = f"/profiles/{added.json()['profile_id']}"
+    for step in range(1, 6):
+        saved = await client.patch(
+            url, json={"join_step": step, "date_of_birth": "2000-08-09"}, headers=admin
+        )
+        assert saved.status_code == 200, saved.text
+    assert (saved.json()["status"], saved.json()["join_step"]) == ("active", 5)
+    wishes = await client.put(f"{url}/preferences", json={"age_min": 25}, headers=admin)
+    assert wishes.status_code == 200, wishes.text
 
 
 async def test_onboard_refuses_a_number_on_someones_profile(client: AsyncClient, db):
@@ -129,7 +153,9 @@ async def test_onboard_from_a_file(client: AsyncClient, db, invites):
         "No Email,,,\n"
         "Taken Phone,taken@example.com,919100000009,\n"
         "Repeated,FIRST@example.com,,\n"
-        "Last,last@example.com,,other-word\n"
+        "Wrong Gender,wrong@example.com,,other-word\n"
+        "Phone Only,,91000 00002,\n"
+        "Last,last@example.com,,\n"
     )
     done = await client.post(
         "/users/onboard/bulk", files={"file": ("m.csv", file)}, headers=admin
@@ -141,18 +167,89 @@ async def test_onboard_from_a_file(client: AsyncClient, db, invites):
         "skipped",
         "error",
         "skipped",
-        "skipped",
+        "error",  # repeated in the file
+        "error",
+        "created",
         "created",
     ]
     assert (body["total"], body["created"], body["skipped"], body["errors"]) == (
-        6,
+        8,
+        3,
         2,
         3,
-        1,
     )
     assert [args[0] for args in invites] == ["first@example.com", "last@example.com"]
     assert (await _profile_of(db, "first@example.com")).gender.value == "female"
-    assert (await _profile_of(db, "last@example.com")).gender is None
+    last = await _profile_of(db, "last@example.com")
+    assert (last.gender, last.join_step) == (None, 0)
+    by_phone = await db.scalar(select(User).where(User.phone == "+919100000002"))
+    assert by_phone.full_name == "Phone Only"
+
+
+async def test_check_a_file_before_adding_anyone(client: AsyncClient, db, invites):
+    centre, elsewhere = await make_tenant(db), await make_tenant(db)
+    admin = await make_admin(db, centre)
+    await make_user(db, elsewhere, email="known@example.com")
+    await make_member(db, centre, mobile="919100000009")
+    before = await db.scalar(select(func.count()).select_from(User))
+    file = (
+        "\ufeffName;Mobile Number;E-mail;Sex\r\n"
+        "Anu;98400 11111;;F\r\n"
+        ";;;\r\n"
+        "Lakshmi;98400 0000;;female\r\n"
+        ";9840011112;;female\r\n"
+        "Ravi;9840011113;;yes\r\n"
+        "Mani;;;male\r\n"
+        "Devi;;devi@;female\r\n"
+        "Known;;Known@example.com;male\r\n"
+        "Known Phone;+91 91000-00009;;\r\n"
+        "Anu Again;+919840011111;;female\r\n"
+        "\u0b85\u0ba9\u0bc1;;anu@example.com;\u0baa\u0bc6\u0ba3\u0bcd\r\n"
+    )
+    with count_queries(db) as queries:
+        done = await client.post(
+            "/users/onboard/bulk/check", files={"file": ("m.csv", file)}, headers=admin
+        )
+    assert done.status_code == 200, done.text
+    body = done.json()
+    assert [(r["row"], r["status"], r["problem"]) for r in body["rows"]] == [
+        (2, "ready", None),
+        (4, "fix", "phone_wrong"),
+        (5, "fix", "name_missing"),
+        (6, "fix", "gender_wrong"),
+        (7, "fix", "contact_missing"),
+        (8, "fix", "email_wrong"),
+        (9, "known", None),
+        (10, "known", None),
+        (11, "fix", "repeated"),
+        (12, "ready", None),
+    ]
+    assert (body["ready"], body["known"], body["fix"]) == (2, 2, 6)
+    first, wrong = body["rows"][:2]
+    assert (first["phone"], first["gender"]) == ("+919840011111", "female")
+    assert wrong["phone"] == "98400 0000"
+    assert body["rows"][-1]["gender"] == "female"
+    assert len(queries) <= 5  # however long the file is
+    assert await db.scalar(select(func.count()).select_from(User)) == before
+    assert invites == []
+
+
+@pytest.mark.parametrize(
+    "file, code",
+    [
+        ("full_name,city\nAnu,Salem\n", "columns_missing"),
+        ("", "columns_missing"),
+        ("full_name,phone\n,\n", "no_rows"),
+        ("full_name,phone\n" + "Anu,9840011111\n" * 1001, "too_many_rows"),
+    ],
+)
+async def test_a_file_that_cannot_be_read(client: AsyncClient, db, file, code):
+    admin = await make_admin(db, await make_tenant(db))
+    for path in ("/users/onboard/bulk/check", "/users/onboard/bulk"):
+        refused = await client.post(
+            path, files={"file": ("m.csv", file)}, headers=admin
+        )
+        assert (refused.status_code, refused.json()["code"]) == (422, code)
 
 
 async def test_platform_admin_must_name_a_centre(client: AsyncClient, db):
@@ -162,6 +259,7 @@ async def test_platform_admin_must_name_a_centre(client: AsyncClient, db):
     for response in (
         await client.post("/users/onboard", json=person, headers=admin),
         await client.post("/users/onboard/bulk", files=file, headers=admin),
+        await client.post("/users/onboard/bulk/check", files=file, headers=admin),
         await client.get("/users/members", headers=admin),
     ):
         assert response.status_code == 400

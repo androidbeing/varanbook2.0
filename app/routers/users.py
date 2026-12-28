@@ -15,11 +15,11 @@ Endpoints:
   PATCH /users/me             – partial update
 """
 
-import csv
 import hashlib
-import io
 import secrets
 import uuid
+from collections import Counter
+from dataclasses import asdict
 from datetime import UTC, datetime, timedelta
 from typing import Annotated
 
@@ -43,7 +43,7 @@ from app.auth.jwt import (
     decode_token,
 )
 from app.config import get_settings
-from app.models.profile import ProfileStatus
+from app.models.profile import Gender, ProfileStatus
 from app.models.tenant import Tenant
 from app.models.user import User, UserRole
 from app.schemas.safety import (
@@ -55,6 +55,8 @@ from app.schemas.safety import (
 from app.schemas.user import (
     AdminOnboardRequest,
     AdminOnboardResponse,
+    BulkCheckResponse,
+    BulkCheckRow,
     BulkOnboardResponse,
     BulkOnboardRow,
     ForgotPasswordPhoneRequest,
@@ -75,6 +77,7 @@ from app.schemas.user import (
     UserUpdate,
 )
 from app.services.account_deletion import request_deletion
+from app.services.member_file import Problem, read_member_file
 from app.services.profile_access import assert_can_register_file
 from app.stores import NotStorable, NotUnique, Scope, UnitOfWork, get_uow
 from app.stores.interfaces import AccountStore
@@ -104,6 +107,17 @@ def _phone_variants(phone: str) -> list[str]:
     """
     stripped = phone.lstrip("+")
     return [phone, stripped] if phone.startswith("+") else [phone, f"+{phone}"]
+
+
+# For apps that show the text. The website words the codes itself.
+_PROBLEMS: dict[Problem, str] = {
+    "name_missing": "The full name is missing.",
+    "contact_missing": "Give a mobile number or an email address.",
+    "phone_wrong": "The mobile number is not complete.",
+    "email_wrong": "The email address is not right.",
+    "gender_wrong": "Gender must be male or female.",
+    "repeated": "Another row has the same email or mobile number.",
+}
 
 
 def _as_utc(value: datetime) -> datetime:
@@ -534,6 +548,7 @@ async def onboard_member(
                 "gender": payload.gender,
                 "mobile": payload.phone,
                 "status": ProfileStatus.ACTIVE,
+                "join_step": payload.join_step,
             },
         )
     except NotUnique:
@@ -556,9 +571,44 @@ async def onboard_member(
                 "onboard_member_email_failed",
                 extra={"email": user.email, "error": str(exc)},
             )
+    profiles = uow.profiles(Scope.centre(current_user.tenant_id))
     return MemberOnboardResponse(
         user=UserRead.model_validate(user),
         temp_password=temp_password,
+        profile_id=(await profiles.ids_by_account([user.id]))[user.id],
+    )
+
+
+@users_router.post(
+    "/onboard/bulk/check",
+    response_model=BulkCheckResponse,
+    summary="Admin: check a CSV of members before it is uploaded",
+)
+async def check_members_bulk(
+    uow: Annotated[UnitOfWork, Depends(get_uow)],
+    current_user: Annotated[User, Depends(require_admin)],
+    file: UploadFile = File(..., description="The file for `/users/onboard/bulk`"),
+) -> BulkCheckResponse:
+    """Say what the upload would do with each row. Nobody is added."""
+    if current_user.tenant_id is None:
+        raise HTTPException(
+            status_code=400, detail="Super admins must specify a tenant."
+        )
+    members = read_member_file(await file.read())
+    sound = [m for m in members if m.problem is None]
+    in_use = await _accounts(uow).contacts_in_use(
+        [m.email for m in sound if m.email],
+        [form for m in sound if m.phone for form in _phone_variants(m.phone)],
+    )
+
+    rows = []
+    for member in members:
+        contacts = {member.email, *_phone_variants(member.phone or "")}
+        state = "fix" if member.problem else "known" if contacts & in_use else "ready"
+        rows.append(BulkCheckRow(status=state, **asdict(member)))
+    counts = Counter(row.status for row in rows)
+    return BulkCheckResponse(
+        ready=counts["ready"], known=counts["known"], fix=counts["fix"], rows=rows
     )
 
 
@@ -571,35 +621,26 @@ async def onboard_members_bulk(
     uow: Annotated[UnitOfWork, Depends(get_uow)],
     current_user: Annotated[User, Depends(require_admin)],
     file: UploadFile = File(
-        ..., description="CSV file with columns: full_name, email, phone (optional)"
+        ..., description="CSV file with columns: full_name, phone, email, gender"
     ),
 ) -> BulkOnboardResponse:
     """
     Upload a CSV file to onboard multiple members at once.
 
-    Required CSV columns:
-        full_name, email
-    Optional columns:
-        phone
+    Needs the full name, and an email or phone, or both. The gender is optional.
 
     Each row is processed individually using savepoints so that one duplicate
     email does not abort the entire batch. A per-row status report is returned:
         created  – user account created successfully (invite email queued)
-        skipped  – email already exists in the system
-        error    – row was malformed (missing required fields)
+        skipped  – email or phone already exists in the system
+        error    – row has something to correct, see `/onboard/bulk/check`
     """
     if current_user.tenant_id is None:
         raise HTTPException(
             status_code=400, detail="Super admins must specify a tenant."
         )
 
-    raw = await file.read()
-    try:
-        decoded = raw.decode("utf-8-sig")  # handles BOM from Excel exports
-    except UnicodeDecodeError:
-        decoded = raw.decode("latin-1")
-
-    reader = csv.DictReader(io.StringIO(decoded))
+    listed = read_member_file(await file.read())
 
     # The savepoints below make current_user unreadable after a refused row.
     centre_id = current_user.tenant_id
@@ -609,35 +650,28 @@ async def onboard_members_bulk(
     invites: list[tuple[str, str, str]] = []
     created = skipped = errors = 0
 
-    for row_num, record in enumerate(reader, start=1):
-        email = (record.get("email") or "").strip().lower()
-        full_name = (record.get("full_name") or "").strip()
-        phone = (record.get("phone") or "").strip() or None
-        gender_raw = (record.get("gender") or "").strip().lower() or None
-        # Validate gender value; ignore unrecognised values gracefully
-        from app.models.profile import Gender as _Gender
-
-        gender = gender_raw if gender_raw in {g.value for g in _Gender} else None
-
-        if not email or not full_name:
+    for row_num, member in enumerate(listed, start=1):
+        email, phone = member.email, member.phone
+        shown = email or "—"
+        if member.problem:
             errors += 1
             rows.append(
                 BulkOnboardRow(
                     row=row_num,
-                    email=email or "—",
+                    email=shown,
                     status="error",
-                    detail="Missing required field: full_name and/or email",
+                    detail=_PROBLEMS[member.problem],
                 )
             )
             continue
 
         # Pre-check email duplicate (explicit — faster than relying on IntegrityError)
-        if await everyone.find_by_email(email):
+        if email and await everyone.find_by_email(email):
             skipped += 1
             rows.append(
                 BulkOnboardRow(
                     row=row_num,
-                    email=email,
+                    email=shown,
                     status="skipped",
                     detail="Email already registered",
                 )
@@ -650,7 +684,7 @@ async def onboard_members_bulk(
             rows.append(
                 BulkOnboardRow(
                     row=row_num,
-                    email=email,
+                    email=shown,
                     status="skipped",
                     detail="Mobile number already registered",
                 )
@@ -665,15 +699,16 @@ async def onboard_members_bulk(
                     tenant_id=centre_id,
                     email=email,
                     hashed_password=hash_password(temp_password),
-                    full_name=full_name,
+                    full_name=member.full_name,
                     phone=phone,
                     role=UserRole.MEMBER,
                     is_active=True,
-                    # Gender and mobile are locked from onboarding
+                    # The family goes on with the profile steps
                     profile={
-                        "gender": gender,
+                        "gender": Gender(member.gender) if member.gender else None,
                         "mobile": phone,
                         "status": ProfileStatus.ACTIVE,
+                        "join_step": 0,
                     },
                 )
         except NotUnique:
@@ -681,22 +716,23 @@ async def onboard_members_bulk(
             rows.append(
                 BulkOnboardRow(
                     row=row_num,
-                    email=email,
+                    email=shown,
                     status="skipped",
-                    detail="Email already registered",
+                    detail="Email or mobile number already registered",
                 )
             )
         except NotStorable as exc:
             errors += 1
             rows.append(
                 BulkOnboardRow(
-                    row=row_num, email=email, status="error", detail=str(exc)
+                    row=row_num, email=shown, status="error", detail=str(exc)
                 )
             )
         else:
             created += 1
-            rows.append(BulkOnboardRow(row=row_num, email=email, status="created"))
-            invites.append((email, temp_password, full_name))
+            rows.append(BulkOnboardRow(row=row_num, email=shown, status="created"))
+            if email:
+                invites.append((email, temp_password, member.full_name))
 
     # Sent last, so nobody is invited if a later row makes the whole file fail
     for invite in invites:

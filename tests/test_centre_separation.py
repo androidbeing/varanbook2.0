@@ -148,6 +148,7 @@ NOTHING_TO_AIM_AT = {
     "POST /users/me/devices",
     "POST /users/onboard",
     "POST /users/onboard/bulk",
+    "POST /users/onboard/bulk/check",
     "PUT /castes/",
     "PUT /castes/lock-status",
     "PUT /plans/{template_id}/price",

@@ -24,7 +24,7 @@
       </ol>
       <InfoPanel :title="t('setup.list')">
         <p>{{ t('setup.listText') }}</p>
-        <div><v-btn variant="outlined" color="primary" to="/admin/onboard-members">{{ t('setup.import') }}</v-btn></div>
+        <div><v-btn variant="outlined" color="primary" to="/members/import">{{ t('setup.import') }}</v-btn></div>
       </InfoPanel>
     </template>
   </div>

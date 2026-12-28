@@ -1,6 +1,6 @@
-<!-- Loads what the five steps need. -->
+<!-- Loads what the five steps need. With an id, staff fill them in for a member. -->
 <template>
-  <StepsEditor v-if="loaded" :step="step" :profile="loaded.profile" :wishes="loaded.wishes" />
+  <StepsEditor v-if="loaded" :step="step" :profile="loaded.profile" :wishes="loaded.wishes" :staff="!!id" />
   <FlowPage v-else :title="t(`steps.title${step}`)">
     <InfoPanel v-if="failed" late role="alert">
       <p>{{ t('steps.notLoaded') }}</p>
@@ -19,19 +19,22 @@ import InfoPanel from '@/design/InfoPanel.vue'
 import type { PartnerPreference, Profile } from '@/types'
 import StepsEditor from './StepsEditor.vue'
 
-defineProps<{ step: number }>()
+const props = defineProps<{ step: number; id?: string }>()
 
 const { t } = useI18n()
 const loaded = ref<{ profile: Profile; wishes: PartnerPreference | null }>()
 const failed = ref(false)
 
+const mine = () =>
+  profilesApi.mine().catch((error) => {
+    if (error?.response?.status !== 404) throw error
+    return profilesApi.create({})
+  })
+
 async function load() {
   failed.value = false
   try {
-    const profile = await profilesApi.mine().catch((error) => {
-      if (error?.response?.status !== 404) throw error
-      return profilesApi.create({})
-    })
+    const profile = props.id ? await profilesApi.get(props.id) : await mine()
     loaded.value = { profile, wishes: await preferencesApi.get(profile.id) }
   } catch {
     failed.value = true

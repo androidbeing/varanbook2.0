@@ -3,7 +3,7 @@
   <SetupPage v-if="today && isNew" :setup="today.setup" />
   <template v-else>
     <PageHeader :title="t('today.title')" :subtitle="date">
-      <v-btn to="/admin/onboard-members"><AppIcon name="plus" :size="20" class="mr-2" />{{ t('today.addMember') }}</v-btn>
+      <v-btn to="/members/add"><AppIcon name="plus" :size="20" class="mr-2" />{{ t('today.addMember') }}</v-btn>
       <template v-if="today" #below>
         <div class="counts">
           <router-link v-for="work in counts" :key="work.text" :to="work.to">

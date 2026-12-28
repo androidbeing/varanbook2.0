@@ -37,7 +37,7 @@
 
 - [X] T012 [US2] Provide the Today list in `app/routers/centre.py`
 - [X] T013 [US2] Build C01 to C04 and C07 in `frontend/src/flows/today/`
-- [ ] T014 [US2] Build C05 and C06, adding one person or many, in `frontend/src/flows/today/`
+- [X] T014 [US2] Build C05 and C06, adding one person or many, in `frontend/src/flows/adding/`
 - [X] T014a [US2] Build a page where staff read and settle member reports (`GET` and `PATCH /reports`), in `frontend/src/flows/today/`. No page shows them today. The design is C16
 
 ## Phase 5: User Story 3 - Find and connect (P2)

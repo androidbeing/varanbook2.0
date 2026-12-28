@@ -62,6 +62,21 @@ class PostgresAccountStore:
                 return True
         return False
 
+    async def contacts_in_use(
+        self, emails: Collection[str], numbers: Collection[str]
+    ) -> set[str]:
+        self._scope.require_all_centres()
+        found: set[str] = set()
+        for column, wanted in (
+            (User.email, emails),
+            (User.phone, numbers),
+            (Profile.mobile, numbers),
+        ):
+            found.update(
+                await self._session.scalars(select(column).where(column.in_(wanted)))
+            )
+        return found
+
     async def list_members(
         self, *, is_active: bool | None, page: int, page_size: int
     ) -> tuple[list[User], int]:

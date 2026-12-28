@@ -1,6 +1,7 @@
 <!-- M06 -->
 <template>
   <ChoiceChips
+    v-if="!staff"
     :model-value="profile.filled_for ?? null"
     :label="t('steps.filledFor')"
     :options="options.filledFor.value"
@@ -46,7 +47,7 @@ import type { Gender, MaritalStatus, Profile, ProfileFor } from '@/types'
 import { useOptions } from '../options'
 import { basicsProblem, bornProblem } from '../progress'
 
-const props = defineProps<{ profile: Profile; genderFixed: boolean; tried: boolean }>()
+const props = defineProps<{ profile: Profile; genderFixed: boolean; staff?: boolean; tried: boolean }>()
 const emit = defineEmits<{ change: [part: Partial<Profile>] }>()
 
 const { t } = useI18n()
