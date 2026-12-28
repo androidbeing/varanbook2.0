@@ -48,6 +48,7 @@ class S3Service:
         "avatar",
         "tenant_logo",
         "upi_qr",
+        "payment_proof",
     }
     ALLOWED_CONTENT_TYPES: ClassVar[set[str]] = {
         "image/jpeg",

@@ -97,6 +97,7 @@ const places: Record<
     open: (id) => `/members/${id}`,
     button: 'today.review',
   },
+  payment: { all: '/payments', open: (id) => `/payments/${id}`, button: 'payments.check' },
   report: { all: '/reports', open: (id) => `/reports?open=${id}`, button: 'today.read' },
 }
 
@@ -125,7 +126,7 @@ const counts = computed(() => [
   {
     count: today.value?.plans_ending ?? 0,
     text: t('today.plansEnding', today.value?.plans_ending ?? 0),
-    to: '/admin/membership' as RouteLocationRaw,
+    to: '/payments?show=ending' as RouteLocationRaw,
   },
 ])
 const steps = computed(() => Object.values(today.value?.setup ?? {}).filter(Boolean).length)

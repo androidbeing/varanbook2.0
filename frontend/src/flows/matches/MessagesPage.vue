@@ -68,6 +68,10 @@ function lineOf(m: Message): Line | null {
       return { icon: 'check', title: t('messages.accepted', { name }), to: `/my-interests/${m.profile_id}` }
     case 'announcement':
       return { icon: 'building', title: m.title ?? '', body: m.body }
+    case 'plan_started':
+      return { icon: 'check', title: t('messages.planStarted', { date }), to: '/membership' }
+    case 'payment_not_found':
+      return { icon: 'pay', title: t('messages.paymentNotFound'), to: '/membership' }
     case 'plan_ending':
       return { icon: 'clock', title: t('messages.planEnding', { date }), to: '/membership' }
     case 'plan_ended':

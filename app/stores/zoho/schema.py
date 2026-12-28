@@ -25,6 +25,7 @@ import app.models.membership_plan
 import app.models.notification
 import app.models.partner_preference
 import app.models.password_reset
+import app.models.payment
 import app.models.profile
 import app.models.refresh_token
 import app.models.safety
@@ -80,6 +81,10 @@ def _while_active(row: dict[str, Any]) -> str | None:
     return _joined("user_id", "tenant_id")(row)
 
 
+def _while_waiting(row: dict[str, Any]) -> str | None:
+    return row["user_id"] if row["status"] == "waiting" else None
+
+
 # Copies kept only in Data Store, so that browsing needs one search. The account
 # store changes them together with the account.
 COPIES: dict[str, tuple[Column, ...]] = {
@@ -115,6 +120,8 @@ KEYS: dict[str, Key] = {
     ),
     # Only one membership may be active, but many may have ended.
     "member_subscriptions": _key("active_key", True, _while_active, mandatory=False),
+    # A member waits for one payment at a time.
+    "payment_claims": _key("waiting_key", True, _while_waiting, mandatory=False),
     "user_devices": _key(
         "token_key",
         True,
@@ -203,7 +210,10 @@ def _is_unique(column: sa.Column) -> bool:
     if column.primary_key or column.unique:
         return True
     return any(
-        index.unique and list(index.columns) == [column]
+        index.unique
+        and list(index.columns) == [column]
+        # Unique only among some rows. KEYS has a field for each of these.
+        and index.dialect_options["postgresql"]["where"] is None
         for index in column.table.indexes
     )
 

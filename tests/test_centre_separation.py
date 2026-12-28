@@ -16,6 +16,7 @@ from sqlalchemy import select
 from app.database import Base
 from app.models.membership_plan import MembershipPlanTemplate, MemberSubscription
 from app.models.notification import Announcement
+from app.models.payment import PaymentClaim
 from app.models.profile import Profile
 from app.models.safety import MemberReport
 from app.models.shortlist import ShortlistStatus
@@ -69,6 +70,10 @@ AIMED = [
         {"user_id": "{account}", "plan_template_id": "{plan}"},
     ),
     ("PATCH", "/subscriptions/{membership}", {}, {"status": "cancelled"}),
+    ("POST", "/payments", {}, {"plan_template_id": "{plan}", "proof_key": "{proof}"}),
+    ("GET", "/payments/{payment}", {}, None),
+    ("POST", "/payments/{payment}/confirm", {}, {}),
+    ("POST", "/payments/{payment}/refuse", {}, {}),
     ("GET", "/centre/members/{profile}", {}, None),
     ("POST", "/centre/members/{profile}/notes", {}, {"body": "Taken over"}),
     ("DELETE", "/centre/notes/{note}", {}, None),
@@ -111,6 +116,8 @@ LISTS = [
     "/notifications/announcements",
     "/safety/blocks",
     "/safety/reports",
+    "/payments",
+    "/payments/mine",
     "/centre/today",
     "/centre/members",
     "/matches",
@@ -202,7 +209,15 @@ async def other_centre(db) -> dict[str, str]:
     )
     announcement = Announcement(tenant_id=centre.id, title=SECRET, body=SECRET)
     note = StaffNote(tenant_id=centre.id, profile_id=one.profile.id, body=SECRET)
-    db.add_all([membership, report, announcement, note])
+    payment = PaymentClaim(
+        tenant_id=centre.id,
+        user_id=one.user.id,
+        plan_template_id=plan.id,
+        price_inr=Decimal(999),
+        reference=SECRET,
+        proof_key=f"payment_proof/{centre.id}/1.jpg",
+    )
+    db.add_all([membership, report, announcement, note, payment])
     await db.flush()
     return {
         "centre": str(centre.id),
@@ -215,6 +230,8 @@ async def other_centre(db) -> dict[str, str]:
         "report": str(report.id),
         "announcement": str(announcement.id),
         "note": str(note.id),
+        "payment": str(payment.id),
+        "proof": payment.proof_key,
     }
 
 
@@ -265,7 +282,8 @@ async def test_naming_a_record_of_another_centre(
             headers=outsider,
         )
         # Files say 400 for a picture that was not uploaded by this centre.
-        refusals = (400, 403, 404) if path.startswith("/files/") else (403, 404)
+        about_files = path.startswith("/files/") or path == "/payments"
+        refusals = (400, 403, 404) if about_files else (403, 404)
         assert response.status_code in refusals, (method, path, response.text)
         assert SECRET not in response.text, (method, path)
         assert await _everything(db) == before, (method, path)
@@ -295,6 +313,7 @@ async def test_the_records_do_exist_for_their_own_staff(
         "/shortlists/admin/pairs",
         "/subscriptions",
         "/safety/reports",
+        "/payments",
         "/notifications/announcements",
         "/castes/",
         "/tenant/payment-info",

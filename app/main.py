@@ -36,6 +36,7 @@ from app.routers.membership_plans import admin_router as plan_admin_router
 from app.routers.membership_plans import router as membership_router
 from app.routers.messages import router as messages_router
 from app.routers.partner_preference import router as partner_pref_router
+from app.routers.payments import router as payments_router
 from app.routers.public import router as public_router
 from app.routers.public import self_reg_router
 from app.routers.safety import router as safety_router
@@ -209,6 +210,7 @@ def create_app() -> FastAPI:
     app.include_router(centre_router)
     app.include_router(matches_router)
     app.include_router(messages_router)
+    app.include_router(payments_router)
     app.include_router(self_reg_router)
 
     # ── Health check ──────────────────────────────────────────────────────────

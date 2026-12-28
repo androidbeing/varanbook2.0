@@ -29,6 +29,7 @@
     - [12. audit\_logs](#12-audit_logs)
     - [13. staff\_notes](#13-staff_notes)
     - [14. saved\_profiles](#14-saved_profiles)
+    - [15. payment\_claims](#15-payment_claims)
   - [Enum Reference](#enum-reference)
     - [UserRole](#userrole)
     - [Gender](#gender)
@@ -41,6 +42,7 @@
     - [IncomeRange](#incomerange)
     - [ShortlistStatus](#shortliststatus)
     - [SubscriptionStatus](#subscriptionstatus)
+    - [PaymentStatus](#paymentstatus)
     - [ScanStatus](#scanstatus)
   - [Relationship Map](#relationship-map)
   - [Index Summary](#index-summary)
@@ -63,7 +65,8 @@
      │                     │
      │                     ├──── * RefreshToken
      │                     ├──── * PasswordResetToken
-     │                     └──── * MemberSubscription
+     │                     ├──── * MemberSubscription
+     │                     └──── * PaymentClaim
      │
      ├──── * TenantPlanOverride ──── 1 MembershipPlanTemplate
      │
@@ -574,6 +577,28 @@ Nightly cleanup → Prune expired rows
 
 ---
 
+### 15. payment_claims
+
+> **Model:** `app.models.payment.PaymentClaim`  
+> **Purpose:** What members say they have paid, until their centre checks it. Erased with the member's account; the subscription that starts from it is the lasting record.
+
+| Column | Type | Nullable | Default | Constraints | Description |
+|--------|------|----------|---------|-------------|-------------|
+| `id` | `UUID` | No | `uuid4()` | **PK** | Record ID |
+| `tenant_id` | `UUID` | No | — | **FK** → `tenants.id` ON DELETE CASCADE | The centre |
+| `user_id` | `UUID` | No | — | **FK** → `users.id` ON DELETE CASCADE, Indexed | Who paid. Only one claim of theirs may wait |
+| `plan_template_id` | `UUID` | No | — | **FK** → `membership_plan_templates.id` ON DELETE RESTRICT | The plan they paid for |
+| `price_inr` | `NUMERIC(10,2)` | No | — | — | Its price when they paid |
+| `reference` | `VARCHAR(35)` | Yes | `NULL` | — | UPI reference number |
+| `proof_key` | `VARCHAR(255)` | Yes | `NULL` | — | Storage key of the screenshot, private to the centre's staff |
+| `status` | `VARCHAR(10)` | No | `waiting` | — | See [PaymentStatus](#paymentstatus) |
+| `note` | `TEXT` | Yes | `NULL` | — | Of the staff. Members never see it |
+| `decided_by_id` | `UUID` | Yes | `NULL` | **FK** → `users.id` ON DELETE SET NULL | Who settled it |
+| `decided_at` | `TIMESTAMPTZ` | Yes | `NULL` | — | When |
+| `created_at` | `TIMESTAMPTZ` | No | `now()` | — | When the member sent it |
+
+---
+
 ## Enum Reference
 
 ### UserRole
@@ -670,6 +695,14 @@ Nightly cleanup → Prune expired rows
 | `expired` | Subscription period has ended |
 | `cancelled` | Manually cancelled by admin |
 
+### PaymentStatus
+
+| Value | Description |
+|-------|-------------|
+| `waiting` | The centre has not checked it yet |
+| `confirmed` | The payment arrived, and the plan started |
+| `refused` | The centre could not find the payment |
+
 ### ScanStatus
 
 | Value | Description |
@@ -707,6 +740,10 @@ Nightly cleanup → Prune expired rows
 | `tenants` | `saved_profiles` | One-to-Many | `saved_profiles.tenant_id` | CASCADE |
 | `profiles` | `saved_profiles` | One-to-Many | `saved_profiles.profile_id` | CASCADE |
 | `profiles` | `saved_profiles` | One-to-Many | `saved_profiles.saved_profile_id` | CASCADE |
+| `tenants` | `payment_claims` | One-to-Many | `payment_claims.tenant_id` | CASCADE |
+| `users` | `payment_claims` | One-to-Many | `payment_claims.user_id` | CASCADE |
+| `users` | `payment_claims` | One-to-Many | `payment_claims.decided_by_id` | SET NULL |
+| `membership_plan_templates` | `payment_claims` | One-to-Many | `payment_claims.plan_template_id` | RESTRICT |
 | `profiles` | `file_records` | One-to-Many | `file_records.profile_id` | CASCADE |
 | `membership_plan_templates` | `tenant_plan_overrides` | One-to-Many | `tenant_plan_overrides.plan_template_id` | CASCADE |
 | `membership_plan_templates` | `member_subscriptions` | One-to-Many | `member_subscriptions.plan_template_id` | RESTRICT |
@@ -734,6 +771,9 @@ Nightly cleanup → Prune expired rows
 | `staff_notes` | `profile_id` | B-tree | "Notes about this member" queries |
 | `saved_profiles` | `(profile_id, saved_profile_id)` | Unique | A member's list, each profile once |
 | `saved_profiles` | `saved_profile_id` | B-tree | Deleting a profile |
+| `payment_claims` | `user_id` | B-tree | A member's payments |
+| `payment_claims` | `user_id` where `status = 'waiting'` | Unique | One waiting payment per member |
+| `payment_claims` | (`tenant_id`, `status`) | B-tree | A centre's payments to confirm |
 | `refresh_tokens` | `user_id` | B-tree | Token lookup by user |
 | `refresh_tokens` | `token_hash` | UNIQUE | Token verification |
 | `password_reset_tokens` | `user_id` | B-tree | Active reset lookup |

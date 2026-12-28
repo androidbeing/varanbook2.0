@@ -1,19 +1,13 @@
 import client from './client'
-import type { TenantPlan, Subscription, PaginatedResponse, TenantPaymentInfo } from '@/types'
-
-export interface SubscriptionsQuery {
-  status?: string
-  user_id?: string
-  search?: string
-  page?: number
-  size?: number
-}
+import type { TenantPlan, Subscription, TenantPaymentInfo } from '@/types'
 
 export interface CreateSubscriptionPayload {
   user_id: string
   plan_template_id: string
   starts_at?: string
   notes?: string
+  /** End a present plan now, and add its days that are left. */
+  replace_active?: boolean
 }
 
 export const membershipApi = {
@@ -27,11 +21,10 @@ export const membershipApi = {
     return client.get('/subscriptions/me').then((r) => r.data)
   },
 
-  /** Admin: paginated list of subscriptions in this tenant. */
-  listSubscriptions(
-    params: SubscriptionsQuery = {},
-  ): Promise<PaginatedResponse<Subscription>> {
-    return client.get('/subscriptions', { params }).then((r) => r.data)
+  /** The centre's own price. If not active, the standard one counts. */
+  setPrice(planId: string, price: string, isActive: boolean): Promise<TenantPlan> {
+    const body = { custom_price_inr: price, is_active: isActive }
+    return client.put(`/plans/${planId}/price`, body).then((r) => r.data)
   },
 
   /** Admin: assign a plan to a member, creating a new subscription. */

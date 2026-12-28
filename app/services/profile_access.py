@@ -266,15 +266,18 @@ async def assert_can_register_file(
         if not (
             await uow.profiles(everyone).find_by_file(key)
             or await uow.accounts(everyone).is_avatar_of_another(key, viewer.id)
+            or await uow.payments(everyone).is_proof(key)
         ):
             return
     raise HTTPException(status_code=400, detail="This file cannot be used here.")
 
 
 async def can_view_file(uow: UnitOfWork, viewer: User, key: str) -> bool:
+    purpose, _, rest = key.partition("/")
+    if purpose == "payment_proof":
+        return False  # Only with the payment itself: see routers/payments.py.
     if viewer.role == UserRole.SUPER_ADMIN or key == viewer.avatar_key:
         return True
-    purpose, _, rest = key.partition("/")
     if viewer.tenant_id is None or rest.partition("/")[0] != str(viewer.tenant_id):
         return False
     if viewer.role == UserRole.ADMIN or purpose in ("tenant_logo", "upi_qr"):

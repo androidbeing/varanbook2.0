@@ -53,9 +53,10 @@
 
 **Goal**: Proof beside Confirm. **Independent test**: `frontend/e2e/payment.spec.ts`.
 
-- [ ] T019 [US4] Add payment claims with private proof in `app/routers/payments.py`
-- [ ] T020 [US4] Build W03 to W05 in `frontend/src/flows/payments/`
-- [ ] T021 [US4] Build C08 to C12 in `frontend/src/flows/payments/` and `frontend/src/flows/settings/`
+- [X] T019 [US4] Add payment claims with private proof in `app/routers/payments.py`
+- [X] T020 [US4] Build M23 and W03 to W05 in `frontend/src/flows/payments/`
+- [X] T021 [US4] Build C09 to C11 in `frontend/src/flows/payments/`
+- [ ] T021a [US4] Build C08 and C12 in `frontend/src/flows/settings/`
 
 ## Phase 7: User Story 5 - Look after centres (P3)
 

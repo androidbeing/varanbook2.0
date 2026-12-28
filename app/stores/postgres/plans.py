@@ -120,13 +120,13 @@ class PostgresPlanStore:
         *,
         page: int,
         page_size: int,
-        status: SubscriptionStatus | None = None,
+        statuses: Collection[SubscriptionStatus] = (),
         account_id: uuid.UUID | None = None,
         search: str | None = None,
     ) -> tuple[list[MemberSubscription], int]:
         query = self._select(MemberSubscription.tenant_id == self._scope.one_centre())
-        if status:
-            query = query.where(MemberSubscription.status == status)
+        if statuses:
+            query = query.where(MemberSubscription.status.in_(statuses))
         if account_id:
             query = query.where(MemberSubscription.user_id == account_id)
         if search:
@@ -192,18 +192,28 @@ class PostgresPlanStore:
             )
         )
 
-    async def count_ending(self, start: datetime, end: datetime) -> int:
-        found = await self._session.scalar(
-            select(func.count())
-            .select_from(MemberSubscription)
-            .where(
-                MemberSubscription.tenant_id == self._scope.one_centre(),
-                MemberSubscription.status == SubscriptionStatus.ACTIVE,
-                MemberSubscription.expires_at >= start,
-                MemberSubscription.expires_at < end,
-            )
+    def _ending(self, start: datetime, end: datetime) -> Select:
+        return self._select(
+            MemberSubscription.tenant_id == self._scope.one_centre(),
+            MemberSubscription.status == SubscriptionStatus.ACTIVE,
+            MemberSubscription.expires_at >= start,
+            MemberSubscription.expires_at < end,
         )
-        return found or 0
+
+    async def count_ending(self, start: datetime, end: datetime) -> int:
+        ending = self._ending(start, end).subquery()
+        return await self._session.scalar(select(func.count()).select_from(ending)) or 0
+
+    async def list_ending(
+        self, start: datetime, end: datetime, *, page: int, page_size: int
+    ) -> list[MemberSubscription]:
+        found = await self._session.scalars(
+            self._ending(start, end)
+            .order_by(MemberSubscription.expires_at, MemberSubscription.id)
+            .offset((page - 1) * page_size)
+            .limit(page_size)
+        )
+        return list(found)
 
     async def end_overdue(self, now: datetime) -> list[tuple[MemberSubscription, User]]:
         return await self._change_active(

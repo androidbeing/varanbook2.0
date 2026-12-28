@@ -11,6 +11,7 @@ from app.models.membership_plan import (  # noqa: F401
 from app.models.notification import Announcement  # noqa: F401
 from app.models.partner_preference import PartnerPreference  # noqa: F401
 from app.models.password_reset import PasswordResetToken  # noqa: F401
+from app.models.payment import PaymentClaim, PaymentStatus  # noqa: F401
 from app.models.profile import (  # noqa: F401
     Dhosam,
     Gender,

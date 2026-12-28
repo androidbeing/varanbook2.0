@@ -44,7 +44,8 @@ def count_queries(db: AsyncSession):
         ("/matches", 10),
         ("/matches/{other}", 14),
         ("/saved", 10),
-        ("/messages", 12),
+        ("/messages", 13),
+        ("/payments/mine", 6),
     ],
 )
 async def test_queries_do_not_grow(

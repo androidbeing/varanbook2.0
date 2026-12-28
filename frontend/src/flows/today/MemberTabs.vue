@@ -45,12 +45,12 @@
     <template v-else>
       <ul v-if="overview.plans.length">
         <li v-for="plan in overview.plans" :key="plan.id">
-          <strong>{{ planName(plan) }} · {{ rupees(plan) }}</strong>
+          <strong>{{ planName(plan) }} · {{ rupees(plan.price_paid_inr) }}</strong>
           <span>{{ t(`member.planStatus.${plan.status}`, { date: day(plan.expires_at) }) }}</span>
         </li>
       </ul>
       <p v-else>{{ t('member.noActivity') }}</p>
-      <div><v-btn variant="outlined" color="primary" to="/admin/membership">{{ t('member.openPayments') }}</v-btn></div>
+      <div><v-btn variant="outlined" color="primary" :to="`/payments/cash?member=${profile.user_id}`">{{ t('payments.cash') }}</v-btn></div>
     </template>
   </div>
 
@@ -77,6 +77,7 @@ import InfoPanel from '@/design/InfoPanel.vue'
 import TabBar from '@/design/TabBar.vue'
 import { useDates } from '@/design/useDates'
 import type { MemberOverview, MemberPlan, Profile } from '@/types'
+import { rupees, usePlanWords } from '@/flows/payments/useMoney'
 import HoroscopeLink from './HoroscopeLink.vue'
 import StaffNotes from './StaffNotes.vue'
 import { useFacts } from './useFacts'
@@ -92,9 +93,8 @@ const TABS = ['overview', 'profile', 'interests', 'payments'] as const
 const tab = ref<(typeof TABS)[number]>(props.overview ? 'overview' : 'profile')
 const tabs = computed(() => TABS.map((value) => ({ value, title: t(`member.tab.${value}`) })))
 
-const planName = (plan: MemberPlan) =>
-  t('member.planMonths', { name: plan.name, n: plan.months }, plan.months)
-const rupees = (plan: MemberPlan) => `₹${Number(plan.price_paid_inr).toLocaleString('en-IN')}`
+const words = usePlanWords()
+const planName = (plan: MemberPlan) => words.named(plan.name, plan.months)
 
 const summary = computed(() => {
   const { plans, interests_used: used, interests_allowed: allowed } = props.overview!
@@ -124,7 +124,7 @@ const activity = computed(() => {
     })),
     ...plans.map((plan) => ({
       at: plan.starts_at,
-      value: t('member.planStarted', { name: plan.name, price: rupees(plan) }),
+      value: t('member.planStarted', { name: plan.name, price: rupees(plan.price_paid_inr) }),
     })),
   ]
     .sort((a, b) => b.at.localeCompare(a.at))

@@ -11,7 +11,14 @@ from app.models.shortlist import ShortlistStatus
 from app.models.user import UserRole
 from app.services.clock import INDIA
 from tests.conftest import make_tenant, make_user
-from tests.helpers import connect, headers_for, join_plan, make_admin, make_member
+from tests.helpers import (
+    connect,
+    headers_for,
+    join_plan,
+    make_admin,
+    make_member,
+    report_payment,
+)
 
 pytestmark = pytest.mark.asyncio
 
@@ -54,15 +61,19 @@ async def test_the_longest_waiting_come_first(client, db):
                 created_at=NOW - timedelta(days=days),
             )
         )
+    arun = await make_member(db, centre, "male", {"full_name": "Arun"})
+    await report_payment(db, arun.user, created_at=NOW - timedelta(days=5))
     await db.flush()
 
     today = await _get(client, "/centre/today", staff)
     assert [(w["kind"], w["count"]) for w in today["waiting"]] == [
         ("approval", 2),
+        ("payment", 1),
         ("report", 1),
     ]
     assert [(i["kind"], i["name"]) for i in today["longest"]] == [
         ("approval", "Kavitha"),
+        ("payment", "Arun"),
         ("report", "Manoj"),
         ("approval", "Meena"),
     ]
@@ -73,7 +84,7 @@ async def test_the_longest_waiting_come_first(client, db):
 async def test_a_quiet_day_and_a_new_centre(client, db):
     staff = await make_admin(db, await make_tenant(db))
     today = await _get(client, "/centre/today", staff)
-    assert [(w["count"], w["oldest_at"]) for w in today["waiting"]] == [(0, None)] * 2
+    assert [(w["count"], w["oldest_at"]) for w in today["waiting"]] == [(0, None)] * 3
     assert (today["longest"], today["plans_ending"]) == ([], 0)
     assert today["members"] == {
         "visible": 0,

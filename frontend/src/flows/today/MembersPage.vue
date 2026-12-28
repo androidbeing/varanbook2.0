@@ -37,11 +37,7 @@
           <td role="cell" class="end">{{ day(row.created_at) }}</td>
         </StaffRow>
       </StaffTable>
-      <nav v-if="data.pages > 1" :aria-label="t('members.title')">
-        <v-btn variant="outlined" color="primary" :disabled="page === 1" @click="page--">{{ t('members.before') }}</v-btn>
-        <span>{{ t('members.page', { page, pages: data.pages }) }}</span>
-        <v-btn variant="outlined" color="primary" :disabled="page >= data.pages" @click="page++">{{ t('members.after') }}</v-btn>
-      </nav>
+      <PageButtons v-model="page" :pages="data.pages" :label="t('members.title')" />
     </template>
   </div>
 </template>
@@ -55,6 +51,7 @@ import { centreApi } from '@/api/centre'
 import AppIcon from '@/design/AppIcon.vue'
 import ChoiceChips from '@/design/ChoiceChips.vue'
 import InfoPanel from '@/design/InfoPanel.vue'
+import PageButtons from '@/design/PageButtons.vue'
 import PageHeader from '@/design/PageHeader.vue'
 import PageState from '@/design/PageState.vue'
 import StaffRow from '@/design/StaffRow.vue'
@@ -138,13 +135,5 @@ function planOf({ plan }: MemberRow): string {
 
 .search {
   max-width: 480px;
-}
-
-nav {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 14px;
-  font-size: 16px;
 }
 </style>

@@ -114,6 +114,15 @@ async def test_memberships_for_a_list(uow: UnitOfWork):
     assert await plans.list_members_with_plan() == {one.id}
     assert await plans.count_ending(NOW, NOW + timedelta(days=4)) == 1
     assert await plans.count_ending(NOW, NOW + timedelta(days=3)) == 0
+    sooner = await add_account(uow, mine)
+    await add_membership(uow, sooner, plan, expires_at=NOW + timedelta(days=1))
+    soon = {"start": NOW, "end": NOW + timedelta(days=4), "page_size": 1}
+    ending = [
+        m.user_id
+        for page in (1, 2, 3)
+        for m in await plans.list_ending(**soon, page=page)
+    ]
+    assert ending == [sooner.id, one.id]
 
 
 async def test_staff_notes(uow: UnitOfWork):

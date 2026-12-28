@@ -39,12 +39,10 @@ import { useI18n } from 'vue-i18n'
 import { useQueryClient } from '@tanstack/vue-query'
 import { languages, setLanguage } from '@/plugins/i18n'
 import { useAuthStore } from '@/stores/auth'
-import { useMembershipStore } from '@/stores/membership_plan'
 
 const { t, locale } = useI18n()
 const router = useRouter()
 const auth = useAuthStore()
-const membership = useMembershipStore()
 const queries = useQueryClient()
 
 const initials = computed(() =>
@@ -59,7 +57,6 @@ const initials = computed(() =>
 async function signOut() {
   await auth.logout()
   // Nothing of this person may stay for the next one who signs in here.
-  membership.reset()
   queries.clear()
   router.push({ name: 'login' })
 }

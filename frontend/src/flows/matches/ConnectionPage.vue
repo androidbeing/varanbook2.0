@@ -59,7 +59,7 @@ import PageState from '@/design/PageState.vue'
 import { nameAndAge } from '@/design/useDates'
 import ContactButtons from './ContactButtons.vue'
 import PersonPhoto from './PersonPhoto.vue'
-import { useCentre } from './useCentre'
+import { linkToCentre, useCentre } from './useCentre'
 import { useMe } from './useMe'
 import { useRefresh } from './useRefresh'
 import { useWords } from './useWords'
@@ -83,14 +83,9 @@ const isConnected = computed(() => match.value?.interest?.status === 'accepted')
 const back = computed(() => ({ title: t('nav.interests'), to: '/my-interests?tab=connected' }))
 
 /** The centre arranges meetings itself, so it is written to or called. */
-const centreLink = computed(() => {
-  const { payment_whatsapp: whatsapp, contact_number: phone } = centre.value ?? {}
-  if (whatsapp) {
-    const text = t('connection.message', { me: me.value?.full_name ?? '', name: name.value })
-    return `https://wa.me/${whatsapp.replace(/\D/g, '')}?text=${encodeURIComponent(text)}`
-  }
-  return phone ? `tel:${phone}` : null
-})
+const centreLink = computed(() =>
+  linkToCentre(centre.value, t('connection.message', { me: me.value?.full_name ?? '', name: name.value })),
+)
 
 const ending = ref(false)
 const busy = ref(false)

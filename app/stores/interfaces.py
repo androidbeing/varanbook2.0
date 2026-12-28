@@ -22,6 +22,7 @@ from app.models.membership_plan import (
 from app.models.notification import Announcement
 from app.models.partner_preference import PartnerPreference
 from app.models.password_reset import PasswordResetToken
+from app.models.payment import PaymentClaim
 from app.models.profile import Gender, Profile, ProfileStatus
 from app.models.refresh_token import RefreshToken
 from app.models.safety import MemberBlock, MemberReport, UserDevice
@@ -463,13 +464,14 @@ class PlanStore(Protocol):
         *,
         page: int,
         page_size: int,
-        status: SubscriptionStatus | None = None,
+        statuses: Collection[SubscriptionStatus] = (),
         account_id: uuid.UUID | None = None,
         search: str | None = None,
     ) -> tuple[list[MemberSubscription], int]:
         """
         Return one centre's memberships, newest first, and the total.
 
+        Without `statuses`, those in any state are returned.
         `search` is part of the member's name or email, in any letter case.
         """
         ...
@@ -500,6 +502,12 @@ class PlanStore(Protocol):
         """Return how many active memberships of one centre end in this time."""
         ...
 
+    async def list_ending(
+        self, start: datetime, end: datetime, *, page: int, page_size: int
+    ) -> list[MemberSubscription]:
+        """Return a page of those that count_ending counts, the first to end first."""
+        ...
+
     async def end_overdue(self, now: datetime) -> list[tuple[MemberSubscription, User]]:
         """
         End the active memberships whose time is over. Needs all centres.
@@ -517,6 +525,44 @@ class PlanStore(Protocol):
         Return those that this call marked, each with its member.
         """
         ...
+
+
+class PaymentStore(Protocol):
+    """What members say they have paid, until the staff check it."""
+
+    async def add(self, member: User, **fields: Any) -> PaymentClaim:
+        """Raises NotUnique if one of the member's still waits."""
+        ...
+
+    async def get(self, claim_id: uuid.UUID) -> PaymentClaim | None: ...
+
+    async def list_of(self, account_id: uuid.UUID) -> list[PaymentClaim]:
+        """Return all of the member's, the newest first."""
+        ...
+
+    async def page_waiting(
+        self, *, page: int, page_size: int
+    ) -> tuple[list[PaymentClaim], int]:
+        """Return one page of one centre's, the oldest first, and the total."""
+        ...
+
+    async def list_like(self, claim: PaymentClaim) -> list[PaymentClaim]:
+        """Return the centre's others with the same reference, the oldest first."""
+        ...
+
+    async def is_proof(self, key: str) -> bool:
+        """Whether a claim has this file as its proof."""
+        ...
+
+    async def decide(self, claim: PaymentClaim, **changes: Any) -> PaymentClaim | None:
+        """
+        Make the changes only if the claim still waits.
+
+        Returns None otherwise, so the first of two decisions stands.
+        """
+        ...
+
+    async def remove_all_of(self, account_id: uuid.UUID) -> None: ...
 
 
 class SafetyStore(Protocol):
@@ -665,6 +711,8 @@ class UnitOfWork(Protocol):
     def interests(self, scope: Scope) -> InterestStore: ...
 
     def plans(self, scope: Scope) -> PlanStore: ...
+
+    def payments(self, scope: Scope) -> PaymentStore: ...
 
     def safety(self, scope: Scope) -> SafetyStore: ...
 

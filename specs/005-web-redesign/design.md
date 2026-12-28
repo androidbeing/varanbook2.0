@@ -70,6 +70,12 @@ cut off, because Tamil is often longer.
 - M20: "Ask my centre" opens WhatsApp or a call to the centre, so C02 needs no list of families who asked. "We found our match" comes with M29. Ending a connection hides both phone numbers, and no message is sent.
 - M22 is read from interests, announcements and the plan, and nothing is stored. So it has no mark for unread messages, and leaves out new matches and the approval, whose date is not kept.
 - Super admins no longer open the members' pages. Whether they may see profiles at all is an open question (T022).
+- M23 and W05 are one page, "My plan". Contacts after acceptance are left out there, as every member has them.
+- W03 lists the plans as they are, with "Free" as the last choice, which leads to Home.
+- W04 needs the reference number or the screenshot, so that the centre can find the payment. A member may have one waiting payment at a time.
+- C10 starts the plan on the day it is confirmed. A present plan ends then, and its days that are left are added to the new one. It warns if the same reference was sent before.
+- C11 has no "Not offered", as a centre cannot leave out a plan. An empty price means the standard one. Only centres that Varanbook allows can set prices.
+- "Record cash payment" is a page of its own, and works like C10.
 - Super admins keep the old pages until T022, and approving is for the centre's own staff.
 
 ## Still open

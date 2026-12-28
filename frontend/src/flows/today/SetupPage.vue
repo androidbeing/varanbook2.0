@@ -48,7 +48,7 @@ const STEPS: { name: SetupStep; to: string }[] = [
   { name: 'logo', to: '/admin/profile' },
   { name: 'payment', to: '/admin/profile' },
   { name: 'communities', to: '/admin/profile' },
-  { name: 'prices', to: '/admin/membership' },
+  { name: 'prices', to: '/payments/prices' },
   { name: 'joining', to: '/admin/profile' },
 ]
 

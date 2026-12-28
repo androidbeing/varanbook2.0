@@ -1,15 +1,107 @@
-"""services/membership.py – What a member's plan allows."""
+"""services/membership.py – Starting a member's plan, and what it allows."""
 
-from datetime import UTC, datetime
+import calendar
+from datetime import UTC, datetime, timedelta
+from decimal import Decimal
 
 from fastapi import status
 
 from app.errors import Refusal
-from app.models.membership_plan import MemberSubscription
+from app.models.membership_plan import (
+    MembershipPlanTemplate,
+    MemberSubscription,
+    SubscriptionStatus,
+)
 from app.models.profile import Profile
 from app.models.user import User
 from app.services.clock import as_utc
-from app.stores import Scope, UnitOfWork
+from app.stores import NotUnique, Scope, UnitOfWork
+
+
+# ── Starting a plan ───────────────────────────────────────────────────────────
+def _add_months(moment: datetime, months: int) -> datetime:
+    """The same day some months later, or the last day of a shorter month."""
+    years, month = divmod(moment.month - 1 + months, 12)
+    year, month = moment.year + years, month + 1
+    day = min(moment.day, calendar.monthrange(year, month)[1])
+    return moment.replace(year=year, month=month, day=day)
+
+
+async def price_of(
+    uow: UnitOfWork, centre: Scope, plan: MembershipPlanTemplate
+) -> Decimal:
+    """What the centre asks for the plan."""
+    own = (await uow.plans(centre).list_prices()).get(plan.id)
+    return plan.base_price_inr if own is None else own
+
+
+def time_left(present: MemberSubscription | None, now: datetime) -> timedelta:
+    """The part of a plan that the member paid for and has not used."""
+    if present is None:
+        return timedelta(0)
+    begins = max(now, as_utc(present.starts_at))
+    return max(timedelta(0), as_utc(present.expires_at) - begins)
+
+
+def end_of(
+    plan: MembershipPlanTemplate, starts_at: datetime, extra: timedelta
+) -> datetime:
+    return _add_months(starts_at, plan.duration_months) + extra
+
+
+async def start_membership(
+    uow: UnitOfWork,
+    member: User,
+    plan: MembershipPlanTemplate,
+    *,
+    price: Decimal,
+    by: User,
+    starts_at: datetime | None = None,
+    notes: str | None = None,
+    replace: bool = False,
+) -> MemberSubscription:
+    """
+    Give the member a plan. With `replace`, a present plan ends now, and its time
+    that is left is added to the new one. Without it, such a member is refused.
+    """
+    plans = uow.plans(Scope.centre(member.tenant_id))
+    now = datetime.now(UTC)
+    refusal = Refusal(
+        status.HTTP_409_CONFLICT,
+        "already_subscribed",
+        "This member already has an active subscription. "
+        "Cancel it before assigning a new plan.",
+    )
+    present = await plans.find_active_membership(member)
+    extra = timedelta(0)
+    if present:
+        if not replace:
+            raise refusal
+        extra = time_left(present, now)
+        await plans.update_membership(
+            present,
+            status=SubscriptionStatus.EXPIRED,
+            expires_at=min(now, as_utc(present.expires_at)),
+        )
+    starts_at = starts_at or now
+    try:
+        return await plans.create_membership(
+            user_id=member.id,
+            tenant_id=member.tenant_id,
+            plan_template_id=plan.id,
+            price_paid_inr=price,
+            starts_at=starts_at,
+            expires_at=end_of(plan, starts_at, extra),
+            status=SubscriptionStatus.ACTIVE,
+            notes=notes,
+            created_by_id=by.id,
+        )
+    except NotUnique:
+        # Another staff member gave a plan between the check above and now.
+        raise refusal
+
+
+# ── What a plan allows ────────────────────────────────────────────────────────
 
 
 async def _valid_membership(

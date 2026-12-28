@@ -14,14 +14,14 @@ from app.models.profile import ProfileStatus
 class WaitingWork(BaseModel):
     """One kind of work. Kinds are added over time, so skip unknown ones."""
 
-    kind: Literal["approval", "report"]
+    kind: Literal["approval", "payment", "report"]
     count: int
     oldest_at: datetime | None
 
 
 class WaitingItem(BaseModel):
-    kind: Literal["approval", "report"]
-    # The profile to approve, or the report.
+    kind: Literal["approval", "payment", "report"]
+    # The profile to approve, the payment to confirm, or the report.
     id: uuid.UUID
     # Whom it is about. Blank if the account is gone.
     name: str | None

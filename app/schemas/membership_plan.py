@@ -90,6 +90,10 @@ class TenantPlanRead(BaseModel):
     features: list[str] | None
     is_active: bool
     sort_order: int
+    # No limit if blank.
+    max_interests: int | None
+    # Whether whoever asks may change `effective_price_inr`.
+    may_set_price: bool = False
 
     model_config = {"from_attributes": True}
 
@@ -125,6 +129,11 @@ class SubscriptionCreate(BaseModel):
         description="Subscription start date/time (UTC). Defaults to now if omitted.",
     )
     notes: str | None = Field(None, max_length=500)
+    replace_active: bool = Field(
+        False,
+        description="End the member's present plan now, and add its days that "
+        "are left to this one. Otherwise a member with a plan is refused.",
+    )
 
 
 class SubscriptionRead(BaseModel):
@@ -145,6 +154,13 @@ class SubscriptionRead(BaseModel):
     created_by_id: uuid.UUID | None
     created_at: datetime
     updated_at: datetime
+    # No limit if blank.
+    interests_allowed: int | None
+    # Only when members ask for their own.
+    interests_used: int | None = None
+    # Only in the list for staff.
+    member_name: str | None = None
+    profile_id: uuid.UUID | None = None
 
     model_config = {"from_attributes": True}
 

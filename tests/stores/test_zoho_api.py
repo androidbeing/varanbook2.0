@@ -335,7 +335,28 @@ async def test_plans_and_memberships(client, on_zoho, admin):
     assert mine.json()["plan_name"] == "Gold"
     listed = await client.get("/subscriptions?search=ANU", headers=staff)
     assert listed.json()["total"] == 1
-    url = f"/subscriptions/{joined.json()['id']}"
+
+    await (
+        ZohoUnitOfWork(stores.get_client())
+        .profiles(stores.Scope.centre(centre_id))
+        .create(people[UserRole.MEMBER], status=ProfileStatus.ACTIVE)
+    )
+    paid = {"plan_template_id": plan.json()["id"], "reference": "432100001234"}
+    claim = await client.post("/payments", json=paid, headers=member)
+    assert claim.status_code == 201, claim.text
+    twice = await client.post("/payments", json=paid, headers=member)
+    assert twice.status_code == 409
+    waiting = (await client.get("/payments", headers=staff)).json()
+    assert (waiting["total"], waiting["items"][0]["member_name"]) == (1, "Anu")
+    url = f"/payments/{claim.json()['id']}/confirm"
+    confirmed = await client.post(url, json={"note": "Seen"}, headers=staff)
+    assert confirmed.status_code == 200, confirmed.text
+    assert (await client.post(url, json={}, headers=staff)).status_code == 409
+    listed = await client.get("/subscriptions?status=ended", headers=staff)
+    assert [m["id"] for m in listed.json()["items"]] == [joined.json()["id"]]
+
+    present = (await client.get("/subscriptions/me", headers=member)).json()
+    url = f"/subscriptions/{present['id']}"
     ended = await client.patch(url, json={"status": "cancelled"}, headers=staff)
     assert ended.json()["status"] == "cancelled"
     assert (await client.get("/subscriptions/me", headers=member)).json() is None

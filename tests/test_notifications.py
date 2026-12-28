@@ -16,7 +16,14 @@ from app.services import notification
 from app.stores import Scope
 from app.stores.postgres.unit_of_work import PostgresUnitOfWork
 from tests.conftest import make_tenant
-from tests.helpers import connect, headers_for, join_plan, make_member, make_user
+from tests.helpers import (
+    connect,
+    headers_for,
+    join_plan,
+    make_member,
+    make_user,
+    report_payment,
+)
 
 pytestmark = pytest.mark.asyncio
 EVERYONE = Scope.all_centres()
@@ -129,6 +136,28 @@ async def test_the_centres_decision_alerts_the_person(
     assert "Wrong photo" not in str(sent)
 
 
+@pytest.mark.parametrize(
+    "path, kind", [("confirm", "plan_started"), ("refuse", "payment_not_found")]
+)
+async def test_a_payment_alerts_the_staff_and_then_the_member(
+    client, db, centre, staff, sent, path, kind
+):
+    member = await make_member(db, centre)
+    await _add_device(db, member.user, "phone")
+    await _add_device(db, staff, "desk")
+    plan = (await report_payment(db, await make_user(db, centre))).plan_template_id
+    body = {"plan_template_id": str(plan), "reference": "432100001234"}
+    claim = await client.post("/payments", json=body, headers=member.headers)
+    assert claim.status_code == 201, claim.text
+    url = f"/payments/{claim.json()['id']}/{path}"
+    answer = await client.post(url, json={}, headers=headers_for(staff))
+    assert answer.status_code == 200, answer.text
+    assert [(m.token, m.type) for m in sent] == [
+        ("desk", "payment_waiting"),
+        ("phone", kind),
+    ]
+
+
 async def test_joining_and_asking_again_alert_the_staff_of_that_centre(
     client, db, centre, staff, couple, sent
 ):
@@ -203,7 +232,12 @@ async def _another(db, member):
 async def test_staff_have_their_own_kinds(client, staff):
     headers = headers_for(staff)
     choices = (await client.get("/notifications/choices", headers=headers)).json()
-    assert choices == {"new_member": True, "report": True, "announcement": True}
+    assert choices == {
+        "new_member": True,
+        "report": True,
+        "payment": True,
+        "announcement": True,
+    }
     for wrong in ({"plan": False}, {"unknown": False}):
         answer = await client.patch(
             "/notifications/choices", json=wrong, headers=headers

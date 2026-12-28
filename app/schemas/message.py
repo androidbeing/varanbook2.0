@@ -14,6 +14,8 @@ class MessageRead(BaseModel):
         "interest_received",
         "interest_accepted",
         "announcement",
+        "plan_started",
+        "payment_not_found",
         "plan_ending",
         "plan_ended",
     ]
@@ -24,5 +26,5 @@ class MessageRead(BaseModel):
     # The centre's own words, for an announcement.
     title: str | None = None
     body: str | None = None
-    # For the two about a plan.
+    # For those about a plan, but not about a payment.
     ends_at: datetime | None = None
