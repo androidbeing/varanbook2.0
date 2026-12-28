@@ -10,7 +10,7 @@
 
 - [X] T001 Owner: approve the wireframes or say what to change
 - [X] T002 Design one finished screen for each role, in English and Tamil, for approval, linked in `specs/005-web-redesign/design.md`
-- [ ] T003 Design the full set, with landing, privacy, password reset and the staff reports page, linked in `specs/005-web-redesign/design.md`
+- [X] T003 Design the full set, with landing, privacy, password reset and the staff reports page, linked in `specs/005-web-redesign/design.md`
 - [ ] T004 Owner: try the designs with three families and two staff members
 
 **Gate**: The owner approves the full set.
@@ -37,7 +37,7 @@
 - [ ] T012 [US2] Provide the Today list in `app/routers/centre.py`
 - [ ] T013 [US2] Build C01 to C04 and C07 in `frontend/src/flows/today/`
 - [ ] T014 [US2] Build C05 and C06, adding one person or many, in `frontend/src/flows/today/`
-- [ ] T014a [US2] Build a page where staff read and settle member reports (`GET` and `PATCH /reports`), in `frontend/src/flows/today/`. No page shows them today, and it has no wireframe yet, so T003 draws it
+- [ ] T014a [US2] Build a page where staff read and settle member reports (`GET` and `PATCH /reports`), in `frontend/src/flows/today/`. No page shows them today. The design is C16
 
 ## Phase 5: User Story 3 - Find and connect (P2)
 
@@ -65,7 +65,7 @@
 
 ## Phase 8: Polish
 
-- [ ] T024 Build the landing page without the horoscope matching claim in `frontend/src/views/LandingView.vue`
+- [ ] T024 Build L01 to L05: the landing page without the horoscope matching claim in `frontend/src/views/LandingView.vue`, the privacy page and password reset
 - [ ] T025 Remove replaced screens from `frontend/src/views/`
 - [ ] T026 Owner: arrange a Tamil review of `frontend/src/locales/ta.json`
 

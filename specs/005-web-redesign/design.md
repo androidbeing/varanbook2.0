@@ -2,14 +2,19 @@
 
 The owner approved the 59 [wireframes](https://claude.ai/artifact/NjPnrsdwkWAcA85qFWHgQR) on 28 December 2026.
 
-The look is drawn in the [Varanbook visual design](https://claude.ai/artifact/8NZXdEMgrGLgua5b7CnfNh),
-which is private to the owner. It waits for the owner's approval.
+The full set is drawn in the [Varanbook visual design](https://claude.ai/artifact/8NZXdEMgrGLgua5b7CnfNh),
+which is private to the owner. It has 65 screens, each in English and Tamil. The owner approved the look
+on 28 December 2026. The full set waits for the owner's approval.
 
-| Screen | Wireframe | Sizes checked |
-| --- | --- | --- |
-| Member home | M12 | Phone, English and Tamil |
-| Info Centre: Today | C02 | Phone, tablet and desktop, English and Tamil |
-| Admin: Overview | A01 | Phone, tablet and desktop, English and Tamil |
+| Area | Screens |
+| --- | --- |
+| Member | M01 to M24, M26 to M31, T01, W01, W03 to W05 |
+| Info Centre | C01 to C16 |
+| Admin | A01 to A09 |
+| Public | L01 landing, L02 privacy, L03 to L05 password reset |
+
+C16, where staff read member reports, and L01 to L05 are new and have no wireframe. Phone screens were
+checked at 390 px. Web pages were checked for overflow at 390, 768 and 1280 px, in both languages.
 
 ## Colours
 
@@ -38,8 +43,14 @@ cut off, because Tamil is often longer.
 - Side menu above 840 px. Below that it becomes a row that scrolls sideways.
 - Staff tables become a list on phones, with the button always in view.
 - Names are shown as each family typed them, in either language.
+- The bottom menu says "உறுப்பினர்" for Members on phones, because the plural does not fit.
+- Staff tables with five or more columns become a list below 1100 px in Tamil, and below 600 px in English.
+- When the menu scrolls sideways, the open page is scrolled into view.
 
 ## Still open
 
+- The owner approves the full set, and checks the privacy text (L02), which is a draft. It says Varanbook
+  staff cannot see member profiles, which becomes true with T022.
+- The landing page (L01) leaves out the testimonial, "50+ centres" and "Free to start" until the owner
+  confirms them.
 - A Tamil speaker checks the wording (T026).
-- The other screens, with landing, privacy and password reset (T003).
