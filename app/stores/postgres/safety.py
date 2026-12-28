@@ -113,6 +113,7 @@ class PostgresSafetyStore:
         page_size: int,
         status: str | None = None,
         created_before: datetime | None = None,
+        oldest_first: bool = False,
     ) -> tuple[list[MemberReport], int]:
         query = self._mine(select(MemberReport), MemberReport)
         if status:
@@ -122,8 +123,9 @@ class PostgresSafetyStore:
         total = await self._session.execute(
             select(func.count()).select_from(query.subquery())
         )
+        created = MemberReport.created_at
         rows = await self._session.scalars(
-            query.order_by(MemberReport.created_at.desc())
+            query.order_by(created if oldest_first else created.desc())
             .offset((page - 1) * page_size)
             .limit(page_size)
         )

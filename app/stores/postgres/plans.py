@@ -1,6 +1,7 @@
 """stores/postgres/plans.py – Plans and memberships in SQL. See PlanStore."""
 
 import uuid
+from collections.abc import Collection
 from datetime import datetime
 from decimal import Decimal
 from typing import Any
@@ -16,7 +17,7 @@ from app.models.membership_plan import (
     TenantPlanOverride,
 )
 from app.models.user import User
-from app.stores.base import Scope
+from app.stores.base import Scope, latest_by_member
 from app.stores.postgres.common import flush_unique
 
 
@@ -169,6 +170,40 @@ class PostgresPlanStore:
             query = query.where(MemberSubscription.tenant_id == self._scope.centre_id)
         cleared = await self._session.execute(query.values(notes=None))
         return cleared.rowcount > 0
+
+    async def latest_memberships(
+        self, account_ids: Collection[uuid.UUID]
+    ) -> dict[uuid.UUID, MemberSubscription]:
+        found = await self._session.scalars(
+            self._select(
+                MemberSubscription.tenant_id == self._scope.one_centre(),
+                MemberSubscription.user_id.in_(account_ids),
+            )
+        )
+        return latest_by_member(found)
+
+    async def list_members_with_plan(self) -> set[uuid.UUID]:
+        return set(
+            await self._session.scalars(
+                select(MemberSubscription.user_id).where(
+                    MemberSubscription.tenant_id == self._scope.one_centre(),
+                    MemberSubscription.status == SubscriptionStatus.ACTIVE,
+                )
+            )
+        )
+
+    async def count_ending(self, start: datetime, end: datetime) -> int:
+        found = await self._session.scalar(
+            select(func.count())
+            .select_from(MemberSubscription)
+            .where(
+                MemberSubscription.tenant_id == self._scope.one_centre(),
+                MemberSubscription.status == SubscriptionStatus.ACTIVE,
+                MemberSubscription.expires_at >= start,
+                MemberSubscription.expires_at < end,
+            )
+        )
+        return found or 0
 
     async def end_overdue(self, now: datetime) -> list[tuple[MemberSubscription, User]]:
         return await self._change_active(

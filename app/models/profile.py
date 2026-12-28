@@ -291,6 +291,10 @@ class Profile(Base):
         DateTime(timezone=True), nullable=True
     )
     decline_reason: Mapped[str | None] = mapped_column(String(500), nullable=True)
+    # The person cannot ask again. Otherwise the centre only wants changes.
+    decline_final: Mapped[bool] = mapped_column(
+        Boolean, default=False, server_default=false()
+    )
 
     # ── Audit ─────────────────────────────────────────────────────────────────
     created_at: Mapped[datetime] = mapped_column(

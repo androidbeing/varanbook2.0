@@ -118,6 +118,8 @@ export interface Profile {
   status: ProfileStatus
   /** Why the centre declined. Sent only to the person and to staff. */
   decline_reason?: string | null
+  /** The person cannot ask again. Missing on older servers. */
+  decline_final?: boolean | null
   created_at: string
   updated_at: string
 
@@ -286,6 +288,81 @@ export interface TenantPaymentInfo {
   payment_whatsapp: string | null
   tenant_name: string | null
   contact_number?: string | null
+}
+
+// ── The centre's day ─────────────────────────────────────────────────────────
+export type WaitingKind = 'approval' | 'report'
+
+export interface Today {
+  waiting: { kind: WaitingKind; count: number; oldest_at: string | null }[]
+  plans_ending: number
+  /** `id` is the profile to approve, or the report. */
+  longest: { kind: WaitingKind; id: string; name: string | null; since: string }[]
+  members: { visible: number; hidden: number; married: number; new_this_month: number }
+  setup: Record<SetupStep, boolean>
+}
+
+export type SetupStep = 'logo' | 'payment' | 'communities' | 'prices' | 'joining'
+
+export interface MemberPlan {
+  id: string
+  name: string
+  months: number
+  /** A decimal number as text. */
+  price_paid_inr: string
+  status: SubscriptionStatus
+  starts_at: string
+  expires_at: string
+}
+
+export interface MemberRow {
+  profile_id: string
+  name: string
+  date_of_birth: string | null
+  city: string | null
+  status: ProfileStatus
+  created_at: string
+  /** Missing on older servers. */
+  plan?: MemberPlan | null
+}
+
+export type MemberPage = PaginatedResponse<MemberRow>
+
+export interface StaffNote {
+  id: string
+  body: string
+  created_at: string
+}
+
+export interface MemberOverview {
+  phone_checked: boolean
+  plans: MemberPlan[]
+  interests: {
+    id: string
+    profile_id: string
+    name: string
+    sent: boolean
+    status: ShortlistStatus
+    created_at: string
+  }[]
+  interests_used: number | null
+  interests_allowed: number | null
+  notes: StaffNote[]
+  duplicates: { profile_id: string; name: string; created_at: string }[]
+}
+
+export interface MemberReport {
+  id: string
+  reporter_name: string | null
+  reported_name: string | null
+  /** Missing on older servers. */
+  reported_profile_id?: string | null
+  reason: string
+  details: string | null
+  status: string
+  resolution_note: string | null
+  resolved_at: string | null
+  created_at: string
 }
 
 // ── API Error ────────────────────────────────────────────────────────────────

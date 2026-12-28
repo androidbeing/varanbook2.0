@@ -13,6 +13,10 @@ export const icons = {
   building: 'M5 21V4h14v17zM9 8h2M13 8h2M9 12h2M13 12h2M10 21v-5h4v5',
   plus: 'M12 5v14M5 12h14',
   back: 'M15 5l-7 7 7 7',
+  next: 'M9 5l7 7-7 7',
+  flag: 'M6 21V4h11l-2 4 2 4H6',
+  phone:
+    'M7 4h3l1.500 4-2 1.500a11 11 0 0 0 5 5l1.500-2 4 1.500v3a2 2 0 0 1-2 2A15 15 0 0 1 5 6a2 2 0 0 1 2-2z',
   lock: 'M6 11h12v9H6zM8.500 11V8a3.500 3.500 0 0 1 7 0v3',
   camera:
     'M4 8h4l1.500-3h5L16 8h4v11H4zM12 10.500a3 3 0 1 0 0 6 3 3 0 0 0 0-6z',

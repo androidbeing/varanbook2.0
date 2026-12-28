@@ -2,6 +2,7 @@
 
 import asyncio
 import uuid
+from collections.abc import Collection
 from datetime import datetime
 from decimal import Decimal
 from typing import Any
@@ -13,7 +14,7 @@ from app.models.membership_plan import (
     TenantPlanOverride,
 )
 from app.models.user import User
-from app.stores.base import Scope
+from app.stores.base import Scope, latest_by_member
 from app.stores.zoho.client import Catalyst
 from app.stores.zoho.table import UndoLog, ZohoTable, holds
 
@@ -170,6 +171,36 @@ class ZohoPlanStore:
         for membership in memberships:
             await self._memberships.update(membership, {"notes": None})
         return bool(memberships)
+
+    async def latest_memberships(
+        self, account_ids: Collection[uuid.UUID]
+    ) -> dict[uuid.UUID, MemberSubscription]:
+        found = await self._memberships.select_any(
+            "user_id", account_ids, tenant_id=self._scope.one_centre()
+        )
+        latest = latest_by_member(found)
+        await self._with_plans(list(latest.values()))
+        return latest
+
+    async def list_members_with_plan(self) -> set[uuid.UUID]:
+        rows = await self._memberships.scan(
+            ["user_id"],
+            {
+                "tenant_id": self._scope.one_centre(),
+                "status": SubscriptionStatus.ACTIVE,
+            },
+        )
+        return {uuid.UUID(row["user_id"]) for row in rows}
+
+    async def count_ending(self, start: datetime, end: datetime) -> int:
+        return await self._memberships.count(
+            {
+                "tenant_id": self._scope.one_centre(),
+                "status": SubscriptionStatus.ACTIVE,
+            },
+            at_least={"expires_at": start},
+            before={"expires_at": end},
+        )
 
     async def end_overdue(self, now: datetime) -> list[tuple[MemberSubscription, User]]:
         self._scope.require_all_centres()

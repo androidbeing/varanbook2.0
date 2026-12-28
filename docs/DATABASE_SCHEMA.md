@@ -27,6 +27,7 @@
     - [10. refresh\_tokens](#10-refresh_tokens)
     - [11. password\_reset\_tokens](#11-password_reset_tokens)
     - [12. audit\_logs](#12-audit_logs)
+    - [13. staff\_notes](#13-staff_notes)
   - [Enum Reference](#enum-reference)
     - [UserRole](#userrole)
     - [Gender](#gender)
@@ -241,6 +242,7 @@ Varanbook uses **PostgreSQL RLS** to enforce tenant isolation at the database le
 | `contact_visible` | `BOOLEAN` | No | `false` | — | Contact information visible |
 | `horoscope_visible` | `BOOLEAN` | No | `false` | — | Horoscope document visible |
 | `photos_centre_only` | `BOOLEAN` | No | `false` | — | Not even accepted members see the photos |
+| `decline_final` | `BOOLEAN` | No | `false` | — | The centre declined for good, so the member may not ask again |
 | `filled_for` | `VARCHAR(20)` | Yes | — | — | self / daughter / son / relative |
 | `join_step` | `INTEGER` | Yes | — | — | Last finished step of 5; blank for whoever did not join in steps |
 | **Status / Audit** | | | | | |
@@ -540,6 +542,22 @@ Nightly cleanup → Prune expired rows
 
 ---
 
+### 13. staff_notes
+
+> **Model:** `app.models.staff_note.StaffNote`  
+> **Purpose:** What a centre's staff write down about a member. Members never see these.
+
+| Column | Type | Nullable | Default | Constraints | Description |
+|--------|------|----------|---------|-------------|-------------|
+| `id` | `UUID` | No | `uuid4()` | **PK** | Note ID |
+| `tenant_id` | `UUID` | No | — | **FK** → `tenants.id` ON DELETE CASCADE | The centre |
+| `profile_id` | `UUID` | No | — | **FK** → `profiles.id` ON DELETE CASCADE, Indexed | Whom it is about |
+| `author_id` | `UUID` | Yes | `NULL` | **FK** → `users.id` ON DELETE SET NULL | Who wrote it |
+| `body` | `TEXT` | No | — | — | The note |
+| `created_at` | `TIMESTAMPTZ` | No | `now()` | — | When it was written |
+
+---
+
 ## Enum Reference
 
 ### UserRole
@@ -667,6 +685,9 @@ Nightly cleanup → Prune expired rows
 | `profiles` | `partner_preferences` | One-to-One | `partner_preferences.profile_id` | CASCADE |
 | `profiles` | `shortlists` (sent) | One-to-Many | `shortlists.from_profile_id` | CASCADE |
 | `profiles` | `shortlists` (received) | One-to-Many | `shortlists.to_profile_id` | CASCADE |
+| `tenants` | `staff_notes` | One-to-Many | `staff_notes.tenant_id` | CASCADE |
+| `users` | `staff_notes` | One-to-Many | `staff_notes.author_id` | SET NULL |
+| `profiles` | `staff_notes` | One-to-Many | `staff_notes.profile_id` | CASCADE |
 | `profiles` | `file_records` | One-to-Many | `file_records.profile_id` | CASCADE |
 | `membership_plan_templates` | `tenant_plan_overrides` | One-to-Many | `tenant_plan_overrides.plan_template_id` | CASCADE |
 | `membership_plan_templates` | `member_subscriptions` | One-to-Many | `member_subscriptions.plan_template_id` | RESTRICT |
@@ -691,6 +712,7 @@ Nightly cleanup → Prune expired rows
 | `file_records` | `object_key` | UNIQUE | Ensure no duplicate S3 keys |
 | `file_records` | `tenant_id` | B-tree | RLS filtering |
 | `file_records` | `profile_id` | B-tree | "Files for this profile" queries |
+| `staff_notes` | `profile_id` | B-tree | "Notes about this member" queries |
 | `refresh_tokens` | `user_id` | B-tree | Token lookup by user |
 | `refresh_tokens` | `token_hash` | UNIQUE | Token verification |
 | `password_reset_tokens` | `user_id` | B-tree | Active reset lookup |

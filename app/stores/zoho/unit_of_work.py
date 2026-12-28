@@ -13,6 +13,7 @@ from app.stores.zoho.interests import ZohoInterestStore
 from app.stores.zoho.plans import ZohoPlanStore
 from app.stores.zoho.profiles import ZohoProfileStore
 from app.stores.zoho.safety import ZohoDeviceStore, ZohoSafetyStore
+from app.stores.zoho.staff_notes import ZohoStaffNoteStore
 from app.stores.zoho.table import UndoLog
 
 
@@ -46,6 +47,9 @@ class ZohoUnitOfWork:
 
     def announcements(self, scope: Scope) -> ZohoAnnouncementStore:
         return ZohoAnnouncementStore(self._client, scope, self._undo)
+
+    def staff_notes(self, scope: Scope) -> ZohoStaffNoteStore:
+        return ZohoStaffNoteStore(self._client, scope, self._undo)
 
     def activity(self, scope: Scope) -> ZohoActivityStore:
         return ZohoActivityStore(self._client, scope, self._undo)

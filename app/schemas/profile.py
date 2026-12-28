@@ -41,6 +41,9 @@ class ProfileApprovalDecline(BaseModel):
     reason: Annotated[
         str, StringConstraints(strip_whitespace=True, min_length=1, max_length=500)
     ]
+    final: bool = Field(
+        False, description="The person cannot ask again. Otherwise they may, corrected."
+    )
 
 
 class ProfileCreate(BaseModel):
@@ -257,6 +260,7 @@ class ProfileRead(BaseModel):
     status: ProfileStatus
     # Only for the person and their centre, as nobody else sees a declined profile.
     decline_reason: str | None = None
+    decline_final: bool | None = None
     created_at: datetime
     updated_at: datetime
     # Populated by the API when the viewer has an accepted shortlist with this profile.

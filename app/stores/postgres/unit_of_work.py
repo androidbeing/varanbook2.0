@@ -14,6 +14,7 @@ from app.stores.postgres.interests import PostgresInterestStore
 from app.stores.postgres.plans import PostgresPlanStore
 from app.stores.postgres.profiles import PostgresProfileStore
 from app.stores.postgres.safety import PostgresDeviceStore, PostgresSafetyStore
+from app.stores.postgres.staff_notes import PostgresStaffNoteStore
 
 
 class PostgresUnitOfWork:
@@ -45,6 +46,9 @@ class PostgresUnitOfWork:
 
     def announcements(self, scope: Scope) -> PostgresAnnouncementStore:
         return PostgresAnnouncementStore(self._session, scope)
+
+    def staff_notes(self, scope: Scope) -> PostgresStaffNoteStore:
+        return PostgresStaffNoteStore(self._session, scope)
 
     def activity(self, scope: Scope) -> PostgresActivityStore:
         return PostgresActivityStore(self._session, scope)

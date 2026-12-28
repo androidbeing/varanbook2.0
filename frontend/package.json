@@ -24,6 +24,7 @@
   },
   "devDependencies": {
     "@axe-core/playwright": "^4.14.1",
+    "@fontsource-variable/anek-tamil": "^6.0.0",
     "@playwright/test": "^1.63.0",
     "@types/node": "^22.0.0",
     "@vitejs/plugin-vue": "^5.2.1",

@@ -22,12 +22,12 @@ export const menus: Record<UserRole, MenuItem[]> = {
     { label: 'profile', icon: 'user', to: '/my-profile' },
   ],
   admin: [
-    { label: 'today', icon: 'today', to: '/dashboard' },
-    { label: 'members', icon: 'people', to: '/profiles' },
-    { label: 'approvals', icon: 'check', to: '/admin/approvals' },
+    { label: 'today', icon: 'today', to: '/today' },
+    { label: 'members', icon: 'people', to: '/members' },
     { label: 'addMembers', icon: 'plus', to: '/admin/onboard-members' },
     { label: 'interests', icon: 'heart', to: '/admin/shortlists' },
     { label: 'payments', icon: 'pay', to: '/admin/membership' },
+    { label: 'reports', icon: 'flag', to: '/reports' },
     { label: 'settings', icon: 'settings', to: '/admin/profile' },
   ],
   super_admin: [

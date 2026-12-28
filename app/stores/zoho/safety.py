@@ -86,6 +86,7 @@ class ZohoSafetyStore:
         page_size: int,
         status: str | None = None,
         created_before: datetime | None = None,
+        oldest_first: bool = False,
     ) -> tuple[list[MemberReport], int]:
         wanted = self._match(status=status) if status else self._match()
         before = {"created_at": created_before} if created_before else None
@@ -93,7 +94,7 @@ class ZohoSafetyStore:
             self._reports.select(
                 wanted,
                 before=before,
-                newest_first=True,
+                newest_first=not oldest_first,
                 offset=(page - 1) * page_size,
                 limit=page_size,
             ),

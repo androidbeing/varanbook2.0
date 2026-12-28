@@ -276,7 +276,7 @@ test('staff sign in by email', async ({ page }) => {
   await expectSound(page)
   right = true
   await press(page, 'Sign in')
-  await expect(page).toHaveURL('/dashboard')
+  await expect(page).toHaveURL('/today')
 })
 
 test('a finished member goes to the home page', async ({ page }) => {

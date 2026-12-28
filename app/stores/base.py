@@ -3,7 +3,10 @@ stores/base.py – Rules shared by every store, whichever database is behind it.
 """
 
 import uuid
+from collections.abc import Iterable
 from dataclasses import dataclass
+
+from app.models.membership_plan import MemberSubscription, SubscriptionStatus
 
 
 class NotUnique(Exception):
@@ -73,3 +76,27 @@ class Scope:
     def require_all_centres(self) -> None:
         if not self.everything:
             raise OutsideScope("This needs Scope.all_centres().")
+
+
+def phone_part(search: str | None) -> str | None:
+    """The digits to look for in phone numbers, if someone typed part of one."""
+    typed = search or ""
+    if any(c not in "0123456789+-() " for c in typed):
+        return None
+    digits = "".join(c for c in typed if c.isdigit()).lstrip("0")
+    return digits if len(digits) >= 4 else None
+
+
+def first_name(name: str) -> str:
+    return (name.split() or [""])[0].casefold()
+
+
+def latest_by_member(
+    memberships: Iterable[MemberSubscription],
+) -> dict[uuid.UUID, MemberSubscription]:
+    """Keep each member's active membership, or else the last one to end."""
+    ordered = sorted(
+        memberships,
+        key=lambda m: (m.status == SubscriptionStatus.ACTIVE, m.expires_at),
+    )
+    return {membership.user_id: membership for membership in ordered}

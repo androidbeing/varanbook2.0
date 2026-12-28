@@ -56,6 +56,11 @@ cut off, because Tamil is often longer.
 - M11 says that the answer can be seen on the site. Only the phone app gets messages.
 - "Saved" stands above the button at the foot, so that it is always in view.
 - "Only the centre" for photos appears once the server that enforces it is released.
+- C02 lists profiles and reports. "Payments to confirm" joins with T019, and "families who asked for help" is left out, as families cannot ask in the site yet. "Marriages" is a total, because no marriage date is stored.
+- C01 says "Do the first three before families join", as nothing stops a family from joining earlier. Its first step is the logo alone, because only Varanbook can change a centre's address. "Add member" and "Import members" open the present page until T014.
+- C03 searches by name or phone, as profiles have no number. "Paused" is called "Hidden".
+- C07's "Ask for changes" lets the family ask again, and "Do not approve" does not (`decline_final`).
+- Super admins keep the old pages until T022, and approving is for the centre's own staff.
 
 ## Still open
 

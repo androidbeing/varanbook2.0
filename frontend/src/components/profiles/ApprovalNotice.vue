@@ -20,11 +20,16 @@
     <p class="mb-2" style="white-space: pre-line">
       <strong>Reason:</strong> {{ profile.decline_reason }}
     </p>
-    <p class="mb-3">Correct your profile and save it. Then ask again.</p>
-    <v-btn color="primary" :loading="asking" @click="askAgain">Ask for approval again</v-btn>
-    <p v-if="failed" class="text-error mt-2 mb-0">
-      That did not work. Please try again.
+    <p v-if="profile.decline_final" class="mb-0">
+      Please contact your centre if you have a question.
     </p>
+    <template v-else>
+      <p class="mb-3">Correct your profile and save it. Then ask again.</p>
+      <v-btn color="primary" :loading="asking" @click="askAgain">Ask for approval again</v-btn>
+      <p v-if="failed" class="text-error mt-2 mb-0">
+        That did not work. Please try again.
+      </p>
+    </template>
   </v-alert>
 </template>
 

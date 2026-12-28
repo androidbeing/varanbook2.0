@@ -398,6 +398,40 @@
     "title": "CasteLockStatus",
     "type": "object"
    },
+   "CentreSetup": {
+    "description": "Which steps of getting ready are done.",
+    "properties": {
+     "communities": {
+      "title": "Communities",
+      "type": "boolean"
+     },
+     "joining": {
+      "title": "Joining",
+      "type": "boolean"
+     },
+     "logo": {
+      "title": "Logo",
+      "type": "boolean"
+     },
+     "payment": {
+      "title": "Payment",
+      "type": "boolean"
+     },
+     "prices": {
+      "title": "Prices",
+      "type": "boolean"
+     }
+    },
+    "required": [
+     "logo",
+     "payment",
+     "communities",
+     "prices",
+     "joining"
+    ],
+    "title": "CentreSetup",
+    "type": "object"
+   },
    "DeviceRead": {
     "properties": {
      "app_version": {
@@ -728,6 +762,31 @@
     "title": "InterestRead",
     "type": "object"
    },
+   "LikelyDuplicate": {
+    "properties": {
+     "created_at": {
+      "format": "date-time",
+      "title": "Created At",
+      "type": "string"
+     },
+     "name": {
+      "title": "Name",
+      "type": "string"
+     },
+     "profile_id": {
+      "format": "uuid",
+      "title": "Profile Id",
+      "type": "string"
+     }
+    },
+    "required": [
+     "profile_id",
+     "name",
+     "created_at"
+    ],
+    "title": "LikelyDuplicate",
+    "type": "object"
+   },
    "LoginRequest": {
     "description": "POST /auth/login – supports both email+password and phone+password.",
     "properties": {
@@ -804,6 +863,75 @@
     "title": "MaritalStatus",
     "type": "string"
    },
+   "MemberCounts": {
+    "properties": {
+     "hidden": {
+      "title": "Hidden",
+      "type": "integer"
+     },
+     "married": {
+      "title": "Married",
+      "type": "integer"
+     },
+     "new_this_month": {
+      "title": "New This Month",
+      "type": "integer"
+     },
+     "visible": {
+      "title": "Visible",
+      "type": "integer"
+     }
+    },
+    "required": [
+     "visible",
+     "hidden",
+     "married",
+     "new_this_month"
+    ],
+    "title": "MemberCounts",
+    "type": "object"
+   },
+   "MemberInterest": {
+    "properties": {
+     "created_at": {
+      "format": "date-time",
+      "title": "Created At",
+      "type": "string"
+     },
+     "id": {
+      "format": "uuid",
+      "title": "Id",
+      "type": "string"
+     },
+     "name": {
+      "title": "Name",
+      "type": "string"
+     },
+     "profile_id": {
+      "format": "uuid",
+      "title": "Profile Id",
+      "type": "string"
+     },
+     "sent": {
+      "title": "Sent",
+      "type": "boolean"
+     },
+     "status": {
+      "title": "Status",
+      "type": "string"
+     }
+    },
+    "required": [
+     "id",
+     "profile_id",
+     "name",
+     "sent",
+     "status",
+     "created_at"
+    ],
+    "title": "MemberInterest",
+    "type": "object"
+   },
    "MemberOnboardRequest": {
     "description": "Minimal info required for admin-initiated member onboarding.\n\nEither email or phone (or both) must be provided.\nWhen only phone is given no invite email is sent; the temp_password is\nreturned in the response body and the admin should share it directly.",
     "properties": {
@@ -864,6 +992,223 @@
      "temp_password"
     ],
     "title": "MemberOnboardResponse",
+    "type": "object"
+   },
+   "MemberOverview": {
+    "description": "What staff see beside a member's profile.",
+    "properties": {
+     "duplicates": {
+      "items": {
+       "$ref": "#/components/schemas/LikelyDuplicate"
+      },
+      "title": "Duplicates",
+      "type": "array"
+     },
+     "interests": {
+      "items": {
+       "$ref": "#/components/schemas/MemberInterest"
+      },
+      "title": "Interests",
+      "type": "array"
+     },
+     "interests_allowed": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Interests Allowed"
+     },
+     "interests_used": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Interests Used"
+     },
+     "notes": {
+      "items": {
+       "$ref": "#/components/schemas/StaffNoteRead"
+      },
+      "title": "Notes",
+      "type": "array"
+     },
+     "phone_checked": {
+      "title": "Phone Checked",
+      "type": "boolean"
+     },
+     "plans": {
+      "items": {
+       "$ref": "#/components/schemas/MemberPlan"
+      },
+      "title": "Plans",
+      "type": "array"
+     }
+    },
+    "required": [
+     "phone_checked",
+     "plans",
+     "interests",
+     "interests_used",
+     "interests_allowed",
+     "notes",
+     "duplicates"
+    ],
+    "title": "MemberOverview",
+    "type": "object"
+   },
+   "MemberPage": {
+    "properties": {
+     "items": {
+      "items": {
+       "$ref": "#/components/schemas/MemberRow"
+      },
+      "title": "Items",
+      "type": "array"
+     },
+     "page": {
+      "title": "Page",
+      "type": "integer"
+     },
+     "pages": {
+      "title": "Pages",
+      "type": "integer"
+     },
+     "size": {
+      "title": "Size",
+      "type": "integer"
+     },
+     "total": {
+      "title": "Total",
+      "type": "integer"
+     }
+    },
+    "required": [
+     "items",
+     "total",
+     "page",
+     "size",
+     "pages"
+    ],
+    "title": "MemberPage",
+    "type": "object"
+   },
+   "MemberPlan": {
+    "properties": {
+     "expires_at": {
+      "format": "date-time",
+      "title": "Expires At",
+      "type": "string"
+     },
+     "id": {
+      "format": "uuid",
+      "title": "Id",
+      "type": "string"
+     },
+     "months": {
+      "title": "Months",
+      "type": "integer"
+     },
+     "name": {
+      "title": "Name",
+      "type": "string"
+     },
+     "price_paid_inr": {
+      "title": "Price Paid Inr",
+      "type": "string"
+     },
+     "starts_at": {
+      "format": "date-time",
+      "title": "Starts At",
+      "type": "string"
+     },
+     "status": {
+      "title": "Status",
+      "type": "string"
+     }
+    },
+    "required": [
+     "id",
+     "name",
+     "months",
+     "price_paid_inr",
+     "status",
+     "starts_at",
+     "expires_at"
+    ],
+    "title": "MemberPlan",
+    "type": "object"
+   },
+   "MemberRow": {
+    "properties": {
+     "city": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "City"
+     },
+     "created_at": {
+      "format": "date-time",
+      "title": "Created At",
+      "type": "string"
+     },
+     "date_of_birth": {
+      "anyOf": [
+       {
+        "format": "date",
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Date Of Birth"
+     },
+     "name": {
+      "title": "Name",
+      "type": "string"
+     },
+     "plan": {
+      "anyOf": [
+       {
+        "$ref": "#/components/schemas/MemberPlan"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "profile_id": {
+      "format": "uuid",
+      "title": "Profile Id",
+      "type": "string"
+     },
+     "status": {
+      "$ref": "#/components/schemas/ProfileStatus"
+     }
+    },
+    "required": [
+     "profile_id",
+     "name",
+     "date_of_birth",
+     "city",
+     "status",
+     "created_at",
+     "plan"
+    ],
+    "title": "MemberRow",
     "type": "object"
    },
    "NotificationEnqueue": {
@@ -1635,6 +1980,12 @@
    },
    "ProfileApprovalDecline": {
     "properties": {
+     "final": {
+      "default": false,
+      "description": "The person cannot ask again. Otherwise they may, corrected.",
+      "title": "Final",
+      "type": "boolean"
+     },
      "reason": {
       "maxLength": 500,
       "minLength": 1,
@@ -2303,6 +2654,17 @@
        }
       ],
       "title": "Date Of Birth"
+     },
+     "decline_final": {
+      "anyOf": [
+       {
+        "type": "boolean"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Decline Final"
      },
      "decline_reason": {
       "anyOf": [
@@ -3640,6 +4002,18 @@
       ],
       "title": "Reported Name"
      },
+     "reported_profile_id": {
+      "anyOf": [
+       {
+        "format": "uuid",
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Reported Profile Id"
+     },
      "reported_user_id": {
       "anyOf": [
        {
@@ -4088,6 +4462,46 @@
      "status"
     ],
     "title": "ShortlistStatusUpdate",
+    "type": "object"
+   },
+   "StaffNoteCreate": {
+    "properties": {
+     "body": {
+      "maxLength": 1000,
+      "minLength": 1,
+      "title": "Body",
+      "type": "string"
+     }
+    },
+    "required": [
+     "body"
+    ],
+    "title": "StaffNoteCreate",
+    "type": "object"
+   },
+   "StaffNoteRead": {
+    "properties": {
+     "body": {
+      "title": "Body",
+      "type": "string"
+     },
+     "created_at": {
+      "format": "date-time",
+      "title": "Created At",
+      "type": "string"
+     },
+     "id": {
+      "format": "uuid",
+      "title": "Id",
+      "type": "string"
+     }
+    },
+    "required": [
+     "id",
+     "body",
+     "created_at"
+    ],
+    "title": "StaffNoteRead",
     "type": "object"
    },
    "Star": {
@@ -5276,6 +5690,43 @@
     "title": "TenantUpdate",
     "type": "object"
    },
+   "TodayRead": {
+    "properties": {
+     "longest": {
+      "items": {
+       "$ref": "#/components/schemas/WaitingItem"
+      },
+      "title": "Longest",
+      "type": "array"
+     },
+     "members": {
+      "$ref": "#/components/schemas/MemberCounts"
+     },
+     "plans_ending": {
+      "title": "Plans Ending",
+      "type": "integer"
+     },
+     "setup": {
+      "$ref": "#/components/schemas/CentreSetup"
+     },
+     "waiting": {
+      "items": {
+       "$ref": "#/components/schemas/WaitingWork"
+      },
+      "title": "Waiting",
+      "type": "array"
+     }
+    },
+    "required": [
+     "waiting",
+     "plans_ending",
+     "longest",
+     "members",
+     "setup"
+    ],
+    "title": "TodayRead",
+    "type": "object"
+   },
    "TokenResponse": {
     "properties": {
      "access_token": {
@@ -5591,6 +6042,47 @@
     "title": "ValidationError",
     "type": "object"
    },
+   "WaitingItem": {
+    "properties": {
+     "id": {
+      "format": "uuid",
+      "title": "Id",
+      "type": "string"
+     },
+     "kind": {
+      "enum": [
+       "approval",
+       "report"
+      ],
+      "title": "Kind",
+      "type": "string"
+     },
+     "name": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Name"
+     },
+     "since": {
+      "format": "date-time",
+      "title": "Since",
+      "type": "string"
+     }
+    },
+    "required": [
+     "kind",
+     "id",
+     "name",
+     "since"
+    ],
+    "title": "WaitingItem",
+    "type": "object"
+   },
    "WaitingProfiles": {
     "properties": {
      "items": {
@@ -5625,6 +6117,42 @@
      "pages"
     ],
     "title": "WaitingProfiles",
+    "type": "object"
+   },
+   "WaitingWork": {
+    "description": "One kind of work. Kinds are added over time, so skip unknown ones.",
+    "properties": {
+     "count": {
+      "title": "Count",
+      "type": "integer"
+     },
+     "kind": {
+      "enum": [
+       "approval",
+       "report"
+      ],
+      "title": "Kind",
+      "type": "string"
+     },
+     "oldest_at": {
+      "anyOf": [
+       {
+        "format": "date-time",
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Oldest At"
+     }
+    },
+    "required": [
+     "kind",
+     "count",
+     "oldest_at"
+    ],
+    "title": "WaitingWork",
     "type": "object"
    }
   },
@@ -6624,6 +7152,297 @@
     "summary": "Remove a caste from the tenant list (admin only)",
     "tags": [
      "Caste Master"
+    ]
+   }
+  },
+  "/centre/members": {
+   "get": {
+    "operationId": "list_members_centre_members_get",
+    "parameters": [
+     {
+      "in": "query",
+      "name": "status",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "$ref": "#/components/schemas/ProfileStatus"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Status"
+      }
+     },
+     {
+      "description": "Without an active plan",
+      "in": "query",
+      "name": "plan",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "const": "none",
+         "enum": [
+          "none"
+         ],
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "description": "Without an active plan",
+       "title": "Plan"
+      }
+     },
+     {
+      "description": "Name or phone",
+      "in": "query",
+      "name": "search",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "maxLength": 100,
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "description": "Name or phone",
+       "title": "Search"
+      }
+     },
+     {
+      "in": "query",
+      "name": "page",
+      "required": false,
+      "schema": {
+       "default": 1,
+       "minimum": 1,
+       "title": "Page",
+       "type": "integer"
+      }
+     },
+     {
+      "in": "query",
+      "name": "size",
+      "required": false,
+      "schema": {
+       "default": 20,
+       "maximum": 100,
+       "minimum": 1,
+       "title": "Size",
+       "type": "integer"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/MemberPage"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "security": [
+     {
+      "HTTPBearer": []
+     }
+    ],
+    "summary": "The centre's members",
+    "tags": [
+     "Centre"
+    ]
+   }
+  },
+  "/centre/members/{profile_id}": {
+   "get": {
+    "operationId": "member_overview_centre_members__profile_id__get",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "profile_id",
+      "required": true,
+      "schema": {
+       "format": "uuid",
+       "title": "Profile Id",
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/MemberOverview"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "security": [
+     {
+      "HTTPBearer": []
+     }
+    ],
+    "summary": "What staff see beside a member's profile",
+    "tags": [
+     "Centre"
+    ]
+   }
+  },
+  "/centre/members/{profile_id}/notes": {
+   "post": {
+    "operationId": "add_note_centre_members__profile_id__notes_post",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "profile_id",
+      "required": true,
+      "schema": {
+       "format": "uuid",
+       "title": "Profile Id",
+       "type": "string"
+      }
+     }
+    ],
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/StaffNoteCreate"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "201": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/StaffNoteRead"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "security": [
+     {
+      "HTTPBearer": []
+     }
+    ],
+    "summary": "Write a note that members never see",
+    "tags": [
+     "Centre"
+    ]
+   }
+  },
+  "/centre/notes/{note_id}": {
+   "delete": {
+    "operationId": "delete_note_centre_notes__note_id__delete",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "note_id",
+      "required": true,
+      "schema": {
+       "format": "uuid",
+       "title": "Note Id",
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "204": {
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "security": [
+     {
+      "HTTPBearer": []
+     }
+    ],
+    "summary": "Remove a staff note",
+    "tags": [
+     "Centre"
+    ]
+   }
+  },
+  "/centre/today": {
+   "get": {
+    "operationId": "today_centre_today_get",
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/TodayRead"
+        }
+       }
+      },
+      "description": "Successful Response"
+     }
+    },
+    "security": [
+     {
+      "HTTPBearer": []
+     }
+    ],
+    "summary": "What waits for the staff",
+    "tags": [
+     "Centre"
     ]
    }
   },

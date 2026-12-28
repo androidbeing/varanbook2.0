@@ -29,6 +29,7 @@ from app.middleware.rate_limit import limiter
 from app.middleware.tenant import TenantMiddleware
 from app.routers import files, notifications, profiles, tenant
 from app.routers.castes import router as castes_router
+from app.routers.centre import router as centre_router
 from app.routers.horoscope import router as horoscope_router
 from app.routers.membership_plans import admin_router as plan_admin_router
 from app.routers.membership_plans import router as membership_router
@@ -203,6 +204,7 @@ def create_app() -> FastAPI:
     app.include_router(castes_router)
     app.include_router(public_router)
     app.include_router(safety_router)
+    app.include_router(centre_router)
     app.include_router(self_reg_router)
 
     # ── Health check ──────────────────────────────────────────────────────────

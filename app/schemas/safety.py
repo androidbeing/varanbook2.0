@@ -64,6 +64,8 @@ class ReportRead(BaseModel):
     reported_user_id: uuid.UUID | None
     reporter_name: str | None = None
     reported_name: str | None = None
+    # Blank if the profile is gone.
+    reported_profile_id: uuid.UUID | None = None
     reason: str
     details: str | None
     status: str
