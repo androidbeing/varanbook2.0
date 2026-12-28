@@ -13,7 +13,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.models.shortlist import ShortlistStatus
 from tests.conftest import make_tenant
-from tests.helpers import connect, make_member
+from tests.helpers import connect, join_plan, make_admin, make_member
 
 
 @contextmanager
@@ -58,6 +58,30 @@ async def test_queries_do_not_grow(
 
     with count_queries(db) as queries:
         response = await client.get(path, headers=me.headers)
+
+    assert response.status_code == 200, response.text
+    assert len(queries) <= most, "\n\n".join(queries)
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(
+    "path, most",
+    [("/centre/today", 13), ("/centre/members", 5), ("/centre/members/{one}", 11)],
+)
+async def test_queries_of_staff_do_not_grow(
+    client: AsyncClient, db: AsyncSession, path: str, most: int
+):
+    tenant = await make_tenant(db)
+    staff = await make_admin(db, tenant)
+    people = [await make_member(db, tenant, "male") for _ in range(4)]
+    for person in people[1:]:
+        await connect(db, people[0], person)
+        await join_plan(db, person.user)
+    path = path.format(one=people[0].profile.id)
+    db.expunge_all()
+
+    with count_queries(db) as queries:
+        response = await client.get(path, headers=staff)
 
     assert response.status_code == 200, response.text
     assert len(queries) <= most, "\n\n".join(queries)

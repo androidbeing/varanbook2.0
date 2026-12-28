@@ -19,6 +19,7 @@ from app.models.notification import Announcement
 from app.models.profile import Profile
 from app.models.safety import MemberReport
 from app.models.shortlist import ShortlistStatus
+from app.models.staff_note import StaffNote
 from app.models.user import UserRole
 from tests.conftest import make_tenant, make_user
 from tests.helpers import connect, headers_for, make_member
@@ -67,6 +68,9 @@ AIMED = [
         {"user_id": "{account}", "plan_template_id": "{plan}"},
     ),
     ("PATCH", "/subscriptions/{membership}", {}, {"status": "cancelled"}),
+    ("GET", "/centre/members/{profile}", {}, None),
+    ("POST", "/centre/members/{profile}/notes", {}, {"body": "Taken over"}),
+    ("DELETE", "/centre/notes/{note}", {}, None),
     ("POST", "/safety/blocks", {}, {"profile_id": "{profile}"}),
     ("DELETE", "/safety/blocks/{profile}", {}, None),
     ("POST", "/safety/reports", {}, {"profile_id": "{profile}", "reason": "other"}),
@@ -103,6 +107,8 @@ LISTS = [
     "/notifications/announcements",
     "/safety/blocks",
     "/safety/reports",
+    "/centre/today",
+    "/centre/members",
     "/self-registration/status",
 ]
 
@@ -186,7 +192,8 @@ async def other_centre(db) -> dict[str, str]:
         status="open",
     )
     announcement = Announcement(tenant_id=centre.id, title=SECRET, body=SECRET)
-    db.add_all([membership, report, announcement])
+    note = StaffNote(tenant_id=centre.id, profile_id=one.profile.id, body=SECRET)
+    db.add_all([membership, report, announcement, note])
     await db.flush()
     return {
         "centre": str(centre.id),
@@ -198,6 +205,7 @@ async def other_centre(db) -> dict[str, str]:
         "membership": str(membership.id),
         "report": str(report.id),
         "announcement": str(announcement.id),
+        "note": str(note.id),
     }
 
 

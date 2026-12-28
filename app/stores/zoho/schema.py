@@ -29,6 +29,7 @@ import app.models.profile
 import app.models.refresh_token
 import app.models.safety
 import app.models.shortlist
+import app.models.staff_note
 import app.models.tenant
 import app.models.user  # noqa: F401
 from app.database import Base

@@ -3,13 +3,14 @@
 import asyncio
 import uuid
 from collections.abc import Collection, Sequence
+from datetime import datetime
 from typing import Any
 
 from app.models.partner_preference import PartnerPreference
 from app.models.profile import UNAPPROVED, Gender, Profile, ProfileStatus
 from app.models.safety import MemberBlock
 from app.models.user import User, UserRole
-from app.stores.base import Scope
+from app.stores.base import Scope, first_name, phone_part
 from app.stores.zoho.client import Catalyst
 from app.stores.zoho.dependants import delete_with_dependants
 from app.stores.zoho.schema import encode
@@ -114,6 +115,7 @@ class ZohoProfileStore:
         city: str | None = None,
         search: str | None = None,
         oldest_first: bool = False,
+        without_accounts: Collection[uuid.UUID] = (),
     ) -> tuple[list[Profile], int]:
         is_member = viewer.role == UserRole.MEMBER
         try:
@@ -149,16 +151,23 @@ class ZohoProfileStore:
             excluding["user_id"] = [viewer.id, *await self._blocked_with(viewer.id)]
 
         start = (page - 1) * page_size
-        if city or search:
+        if city or search or without_accounts:
             # Zoho does not say how LIKE treats capital letters, so names and
             # cities are compared here.
             rows = await self._profiles.scan(
-                ["id", "city", "member_name"], wanted, excluding
+                ["id", "user_id", "city", "member_name", "mobile"], wanted, excluding
             )
+            digits = None if is_member else phone_part(search)
+            unwanted = {str(account_id) for account_id in without_accounts}
             ids = [
                 row["id"]
                 for row in rows
-                if holds(row["city"], city) and holds(row["member_name"], search)
+                if holds(row["city"], city)
+                and (
+                    holds(row["member_name"], search)
+                    or (digits and digits in (row["mobile"] or ""))
+                )
+                and row["user_id"] not in unwanted
             ]
             if oldest_first:
                 ids.reverse()
@@ -188,6 +197,40 @@ class ZohoProfileStore:
             self._blocks.select_all({"blocked_user_id": account_id}),
         )
         return [b.blocked_user_id for b in by_me] + [b.blocker_user_id for b in of_me]
+
+    async def ids_by_account(
+        self, account_ids: Collection[uuid.UUID]
+    ) -> dict[uuid.UUID, uuid.UUID]:
+        found = await self.load_by_account(account_ids)
+        return {account: profile.id for account, profile in found.items()}
+
+    async def count_by_status(self) -> dict[ProfileStatus, int]:
+        return await self._profiles.count_by(
+            "status", {"tenant_id": self._scope.one_centre()}
+        )
+
+    async def count_since(self, moment: datetime) -> int:
+        return await self._profiles.count(
+            {"tenant_id": self._scope.one_centre()}, at_least={"created_at": moment}
+        )
+
+    async def find_alike(self, profile: Profile) -> list[Profile]:
+        self._scope.require(profile.tenant_id)
+        if not profile.date_of_birth:
+            return []
+        same = await self._profiles.select_all(
+            {
+                "tenant_id": profile.tenant_id,
+                "date_of_birth": profile.date_of_birth,
+                "gender": profile.gender,
+            }
+        )
+        name = first_name(profile.user.full_name)
+        return [
+            p
+            for p in await self._with_accounts(same)
+            if p.id != profile.id and first_name(p.user.full_name) == name
+        ]
 
     async def is_reachable(self, profile: Profile, viewer: User) -> bool:
         if not self._scope.allows(profile.tenant_id):

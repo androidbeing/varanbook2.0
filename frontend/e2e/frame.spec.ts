@@ -5,7 +5,7 @@ import { expectSound, signIn, type Role } from './server'
 
 const menus: Record<Role, string[]> = {
   member: ['Home', 'Matches', 'Interests', 'Profile'],
-  admin: ['Today', 'Members', 'To approve', 'Add members', 'Interests', 'Payments', 'Settings'],
+  admin: ['Today', 'Members', 'Add members', 'Interests', 'Payments', 'Reports', 'Settings'],
   super_admin: ['Overview', 'Centres'],
 }
 

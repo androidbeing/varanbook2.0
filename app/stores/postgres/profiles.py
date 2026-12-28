@@ -1,6 +1,8 @@
 """stores/postgres/profiles.py – Profiles in SQL. See ProfileStore."""
 
 import uuid
+from collections.abc import Collection
+from datetime import datetime
 from typing import Any
 
 from sqlalchemy import (
@@ -22,7 +24,7 @@ from app.models.profile import UNAPPROVED, Profile, ProfileStatus
 from app.models.safety import MemberBlock
 from app.models.shortlist import Shortlist
 from app.models.user import User, UserRole
-from app.stores.base import Scope
+from app.stores.base import Scope, first_name, phone_part
 from app.stores.postgres.common import flush_unique
 
 
@@ -97,6 +99,7 @@ class PostgresProfileStore:
         city: str | None = None,
         search: str | None = None,
         oldest_first: bool = False,
+        without_accounts: Collection[uuid.UUID] = (),
     ) -> tuple[list[Profile], int]:
         query = select(Profile).where(
             Profile.tenant_id == self._scope.one_centre(), reachable_by(viewer)
@@ -114,9 +117,13 @@ class PostgresProfileStore:
         if city:
             query = query.where(Profile.city.ilike(f"%{city}%"))
         if search:
-            query = query.join(User, Profile.user_id == User.id).where(
-                User.full_name.ilike(f"%{search}%")
-            )
+            matches = User.full_name.ilike(f"%{search}%")
+            digits = phone_part(search)
+            if digits and viewer.role != UserRole.MEMBER:
+                matches = or_(matches, Profile.mobile.contains(digits))
+            query = query.join(User, Profile.user_id == User.id).where(matches)
+        if without_accounts:
+            query = query.where(Profile.user_id.not_in(without_accounts))
         total = await self._session.execute(
             select(func.count()).select_from(query.subquery())
         )
@@ -128,6 +135,55 @@ class PostgresProfileStore:
             .limit(page_size)
         )
         return list(profiles), total.scalar_one()
+
+    async def ids_by_account(
+        self, account_ids: Collection[uuid.UUID]
+    ) -> dict[uuid.UUID, uuid.UUID]:
+        query = select(Profile.user_id, Profile.id).where(
+            Profile.user_id.in_(account_ids)
+        )
+        if not self._scope.everything:
+            query = query.where(Profile.tenant_id == self._scope.centre_id)
+        return {
+            account: profile for account, profile in await self._session.execute(query)
+        }
+
+    async def count_by_status(self) -> dict[ProfileStatus, int]:
+        rows = await self._session.execute(
+            select(Profile.status, func.count())
+            .where(Profile.tenant_id == self._scope.one_centre())
+            .group_by(Profile.status)
+        )
+        return {status: count for status, count in rows}
+
+    async def count_since(self, moment: datetime) -> int:
+        found = await self._session.scalar(
+            select(func.count())
+            .select_from(Profile)
+            .where(
+                Profile.tenant_id == self._scope.one_centre(),
+                Profile.created_at >= moment,
+            )
+        )
+        return found or 0
+
+    async def find_alike(self, profile: Profile) -> list[Profile]:
+        self._scope.require(profile.tenant_id)
+        if not profile.date_of_birth:
+            return []
+        found = await self._session.scalars(
+            select(Profile)
+            .where(
+                Profile.tenant_id == profile.tenant_id,
+                Profile.date_of_birth == profile.date_of_birth,
+                Profile.gender == profile.gender,
+                Profile.id != profile.id,
+            )
+            .options(joinedload(Profile.user))
+            .order_by(Profile.created_at)
+        )
+        name = first_name(profile.user.full_name)
+        return [p for p in found if first_name(p.user.full_name) == name]
 
     async def is_reachable(self, profile: Profile, viewer: User) -> bool:
         if not self._scope.allows(profile.tenant_id):

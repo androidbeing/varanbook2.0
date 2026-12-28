@@ -1,5 +1,17 @@
-import { createRouter, createWebHistory } from 'vue-router'
+import { createRouter, createWebHistory, type RouteLocationNormalized } from 'vue-router'
 import { useAuthStore } from '@/stores/auth'
+
+/** Who is signed in may still be loading when a page is opened by its address. */
+async function isCentreStaff(): Promise<boolean> {
+  const auth = useAuthStore()
+  if (!auth.user) await auth.fetchMe()
+  return auth.user?.role === 'admin'
+}
+const forStaff = async () => (await isCentreStaff()) || { name: 'dashboard' }
+/** Sends staff from a page of members to their own. */
+const staffTo =
+  (path: (to: RouteLocationNormalized) => string) => async (to: RouteLocationNormalized) =>
+    (await isCentreStaff()) ? path(to) : true
 
 const router = createRouter({
   history: createWebHistory(import.meta.env.BASE_URL),
@@ -76,17 +88,56 @@ const router = createRouter({
           path: 'dashboard',
           name: 'dashboard',
           component: () => import('@/views/DashboardView.vue'),
+          beforeEnter: staffTo(() => '/today'),
+        },
+        {
+          path: 'today',
+          name: 'today',
+          component: () => import('@/flows/today/TodayPage.vue'),
+          beforeEnter: forStaff,
+          meta: { redesigned: true },
+        },
+        {
+          path: 'centre-setup',
+          name: 'centre-setup',
+          component: () => import('@/flows/today/SetupPage.vue'),
+          beforeEnter: forStaff,
+          meta: { redesigned: true },
+        },
+        {
+          path: 'members',
+          name: 'members',
+          component: () => import('@/flows/today/MembersPage.vue'),
+          beforeEnter: forStaff,
+          meta: { redesigned: true },
+        },
+        {
+          path: 'members/:id',
+          name: 'member',
+          component: () => import('@/flows/today/MemberPage.vue'),
+          props: true,
+          beforeEnter: forStaff,
+          meta: { redesigned: true },
+        },
+        {
+          path: 'reports',
+          name: 'reports',
+          component: () => import('@/flows/today/ReportsPage.vue'),
+          beforeEnter: forStaff,
+          meta: { redesigned: true },
         },
         {
           path: 'profiles',
           name: 'profiles',
           component: () => import('@/views/ProfilesView.vue'),
+          beforeEnter: staffTo(() => '/members'),
         },
         {
           path: 'profiles/:id',
           name: 'profile-detail',
           component: () => import('@/views/ProfileDetailView.vue'),
           props: true,
+          beforeEnter: staffTo((to) => `/members/${to.params.id}`),
         },
         {
           path: 'shortlisted',
@@ -126,9 +177,8 @@ const router = createRouter({
         },
         {
           path: 'admin/approvals',
-          name: 'approvals',
-          component: () => import('@/views/ApprovalsView.vue'),
-          meta: { adminOnly: true },
+          // The address in emails and bookmarks from before the member pages.
+          redirect: '/members?show=pending',
         },
         {
           path: 'admin/shortlists',

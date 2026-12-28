@@ -50,3 +50,31 @@ body {
     padding: 20px 16px 32px;
   }
 }
+
+/* Long Tamil labels wrap instead of being cut off. */
+.vb-page .v-btn,
+.vb-dialog .v-btn {
+  height: auto;
+  min-height: 44px;
+  padding-block: 8px;
+  font-size: 16px;
+  font-weight: 600;
+}
+
+.vb-page .v-btn .v-btn__content,
+.vb-dialog .v-btn .v-btn__content {
+  white-space: normal;
+}
+
+.vb-page h2 {
+  margin: 0;
+  font-size: 22px;
+  line-height: 1.3;
+  font-weight: 700;
+}
+
+.vb-link {
+  color: var(--vb-blue);
+  font-weight: 600;
+  text-underline-offset: 3px;
+}

@@ -144,11 +144,15 @@ async def _with_names(
 ) -> list[ReportRead]:
     ids = {i for r in reports for i in (r.reporter_user_id, r.reported_user_id) if i}
     names = await uow.accounts(scope).get_names(ids)
+    profiles = await uow.profiles(scope).ids_by_account(
+        {r.reported_user_id for r in reports if r.reported_user_id}
+    )
     return [
         ReportRead.model_validate(r).model_copy(
             update={
                 "reporter_name": names.get(r.reporter_user_id),
                 "reported_name": names.get(r.reported_user_id),
+                "reported_profile_id": profiles.get(r.reported_user_id),
             }
         )
         for r in reports

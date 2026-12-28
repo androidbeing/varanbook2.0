@@ -26,6 +26,7 @@ from app.models.profile import Profile, ProfileStatus
 from app.models.refresh_token import RefreshToken
 from app.models.safety import MemberBlock, MemberReport, UserDevice
 from app.models.shortlist import Shortlist
+from app.models.staff_note import StaffNote
 from app.models.tenant import Tenant
 from app.models.user import User, UserRole
 from app.stores.base import Scope
@@ -218,13 +219,37 @@ class ProfileStore(Protocol):
         city: str | None = None,
         search: str | None = None,
         oldest_first: bool = False,
+        without_accounts: Collection[uuid.UUID] = (),
     ) -> tuple[list[Profile], int]:
         """
         Return one page, newest first and counted from 1, and the total.
 
         Only profiles that the viewer can reach are included, and never a
         member's own. `city` and `search`, which looks at the name, match a part
-        of the text in capital or small letters. Needs one centre.
+        of the text in capital or small letters. For staff, `search` also looks at
+        the mobile number. Needs one centre.
+        """
+        ...
+
+    async def ids_by_account(
+        self, account_ids: Collection[uuid.UUID]
+    ) -> dict[uuid.UUID, uuid.UUID]:
+        """Return each account's profile. Accounts without one are left out."""
+        ...
+
+    async def count_by_status(self) -> dict[ProfileStatus, int]:
+        """Return how many profiles one centre has in each state, if any."""
+        ...
+
+    async def count_since(self, moment: datetime) -> int:
+        """Return how many profiles were made in one centre since then."""
+        ...
+
+    async def find_alike(self, profile: Profile) -> list[Profile]:
+        """
+        Return others in the centre who may be the same person, oldest first.
+
+        They have the same date of birth, gender and first name.
         """
         ...
 
@@ -440,6 +465,20 @@ class PlanStore(Protocol):
         """Empty the notes on the member's memberships. Return whether any exist."""
         ...
 
+    async def latest_memberships(
+        self, account_ids: Collection[uuid.UUID]
+    ) -> dict[uuid.UUID, MemberSubscription]:
+        """Return each member's active membership, or the last one to end."""
+        ...
+
+    async def list_members_with_plan(self) -> set[uuid.UUID]:
+        """Return the accounts in one centre that have an active membership."""
+        ...
+
+    async def count_ending(self, start: datetime, end: datetime) -> int:
+        """Return how many active memberships of one centre end in this time."""
+        ...
+
     async def end_overdue(self, now: datetime) -> list[tuple[MemberSubscription, User]]:
         """
         End the active memberships whose time is over. Needs all centres.
@@ -501,8 +540,9 @@ class SafetyStore(Protocol):
         page_size: int,
         status: str | None = None,
         created_before: datetime | None = None,
+        oldest_first: bool = False,
     ) -> tuple[list[MemberReport], int]:
-        """Return one page, newest first, and the total."""
+        """Return one page, newest first unless asked otherwise, and the total."""
         ...
 
     async def update_report(
@@ -532,6 +572,22 @@ class DeviceStore(Protocol):
     async def list_for(self, account_ids: Collection[uuid.UUID]) -> list[UserDevice]:
         """Return the registered devices, without older tokens."""
         ...
+
+
+class StaffNoteStore(Protocol):
+    """What one centre's staff write about its members."""
+
+    async def add(
+        self, profile: Profile, *, author_id: uuid.UUID, body: str
+    ) -> StaffNote: ...
+
+    async def get(self, note_id: uuid.UUID) -> StaffNote | None: ...
+
+    async def list_about(self, profile: Profile) -> list[StaffNote]:
+        """Newest first."""
+        ...
+
+    async def delete(self, note: StaffNote) -> None: ...
 
 
 class AnnouncementStore(Protocol):
@@ -578,6 +634,8 @@ class UnitOfWork(Protocol):
     def devices(self, scope: Scope) -> DeviceStore: ...
 
     def announcements(self, scope: Scope) -> AnnouncementStore: ...
+
+    def staff_notes(self, scope: Scope) -> StaffNoteStore: ...
 
     def activity(self, scope: Scope) -> ActivityStore: ...
 

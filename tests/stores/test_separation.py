@@ -1,6 +1,6 @@
 """One centre can never read, change or delete another centre's records."""
 
-from datetime import UTC, datetime
+from datetime import UTC, date, datetime, timedelta
 from decimal import Decimal
 from pathlib import Path
 
@@ -117,6 +117,9 @@ async def test_profiles(uow: UnitOfWork):
     assert await profiles.find_by_account(theirs.user_id) is None
     assert await profiles.find_by_file("horoscope/x/1.pdf") is None
     assert await profiles.get_preference(theirs) is None
+    assert await profiles.ids_by_account([theirs.user_id]) == {}
+    assert sum((await profiles.count_by_status()).values()) == 1
+    assert await profiles.count_since(theirs.created_at - timedelta(days=1)) == 1
     staff = await add_account(uow, mine, role=UserRole.ADMIN)
     assert not await profiles.is_reachable(theirs, staff)
     for filters in ({}, {"search": "name"}):
@@ -136,9 +139,37 @@ async def test_profiles(uow: UnitOfWork):
         profiles.create(outsider),
         uow.accounts(Scope.centre(mine.id)).delete(theirs.user),
         uow.profiles(Scope.all_centres()).browse(staff, page=1, page_size=9),
+        uow.profiles(Scope.all_centres()).count_by_status(),
+        uow.profiles(Scope.all_centres()).count_since(theirs.created_at),
     ):
         with pytest.raises(OutsideScope):
             await attempt
+
+
+async def test_likely_duplicates(uow: UnitOfWork):
+    mine, other = await add_centre(uow), await add_centre(uow)
+    same = {"date_of_birth": date(2000, 8, 9)}
+    own, _ = await add_profile(uow, mine, **same), await add_profile(uow, other, **same)
+    assert await uow.profiles(Scope.centre(mine.id)).find_alike(own) == []
+
+
+async def test_staff_notes(uow: UnitOfWork):
+    mine, other = await add_centre(uow), await add_centre(uow)
+    member = await add_profile(uow, other)
+    theirs = await uow.staff_notes(Scope.centre(other.id)).add(
+        member, author_id=member.user_id, body="Calls after six"
+    )
+    notes = uow.staff_notes(Scope.centre(mine.id))
+    assert await notes.get(theirs.id) is None
+    assert await notes.list_about(member) == []
+    for attempt in (
+        notes.delete(theirs),
+        notes.add(member, author_id=member.user_id, body="x"),
+    ):
+        with pytest.raises(OutsideScope):
+            await attempt
+    with pytest.raises(OutsideScope):
+        uow.staff_notes(Scope.all_centres())
 
 
 async def test_interests(uow: UnitOfWork):
@@ -184,6 +215,9 @@ async def test_plans_and_memberships(uow: UnitOfWork):
     assert await plans.list_prices() == {}
     assert await plans.find_active_membership(member) is None
     assert await plans.get_membership(theirs.id) is None
+    assert await plans.latest_memberships([member.id]) == {}
+    assert await plans.list_members_with_plan() == set()
+    assert await plans.count_ending(now - timedelta(1), now + timedelta(1)) == 0
     for search in (None, member.full_name):
         page = await plans.page_memberships(page=1, page_size=9, search=search)
         assert page == ([], 0)
@@ -196,6 +230,8 @@ async def test_plans_and_memberships(uow: UnitOfWork):
         plans.end_overdue(now),
         plans.mark_ending_soon(now, now),
         everywhere.list_prices(),
+        everywhere.list_members_with_plan(),
+        everywhere.count_ending(now, now),
         everywhere.save_price(plan, **price),
         everywhere.page_memberships(page=1, page_size=9),
     ):

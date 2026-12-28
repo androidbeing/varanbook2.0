@@ -354,6 +354,10 @@ async def request_approval(
         raise HTTPException(status_code=404, detail="Profile not found.")
     if profile.status == ProfileStatus.PENDING:
         return full_read(profile)  # asked twice
+    if profile.decline_final:
+        raise Refusal(
+            409, "decline_final", "Please talk to your centre about its decision."
+        )
     waiting = await _all_profiles(uow).update_if(
         profile,
         ProfileStatus.DECLINED,
@@ -381,6 +385,7 @@ async def _decide(
     staff: User,
     decision: ProfileStatus,
     reason: str | None = None,
+    final: bool = False,
 ) -> Profile:
     """Record the first decision about a waiting person of the own centre."""
     profile = await _get_profile(uow, profile_id)
@@ -393,6 +398,7 @@ async def _decide(
         reviewed_by_id=staff.id,
         reviewed_at=datetime.now(UTC),
         decline_reason=reason,
+        decline_final=final,
     )
     if not decided:
         raise _already_decided()
@@ -403,7 +409,7 @@ async def _decide(
             if reason is None:
                 await EmailService.send_profile_approved(email)
             else:
-                await EmailService.send_profile_declined(email, reason)
+                await EmailService.send_profile_declined(email, reason, final)
         except Exception:
             # The decision counts, and the person sees it when they sign in.
             log.exception("decision_email_failed", profile_id=str(profile_id))
@@ -446,6 +452,7 @@ async def decline_profile(
             current_user,
             ProfileStatus.DECLINED,
             payload.reason,
+            payload.final,
         )
     )
 

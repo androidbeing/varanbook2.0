@@ -32,7 +32,7 @@ received interests. They pass 56 app tests against a stand-in server, not yet th
 - [ ] T010 [US1] Open the right screen in all three app states in `mobile:lib/services/push_service.dart`
 - [ ] T011 [US1] Ask after the first interest, and add the switches, in `mobile:lib/screens/`
 - [ ] T011a [US1] Let a declined member ask the centre again from My Profile in `mobile:lib/screens/`
-- [ ] T008a [US1] Add the new columns (`users.muted_alerts`, and `filled_for`, `join_step` and `photos_centre_only` on `profiles`) and the `announcements` table to the Zoho test project with `setup --tables-only --apply`, and send one real alert, when T002 is done and the free allowance renews
+- [ ] T008a [US1] Add the new columns (`users.muted_alerts`, and `filled_for`, `join_step`, `photos_centre_only` and `decline_final` on `profiles`) and the `announcements` and `staff_notes` tables to the Zoho test project with `setup --tables-only --apply`, and send one real alert, when T002 is done and the free allowance renews
 - [ ] T008b [US1] Owner: have the Tamil alerts in `app/services/notification.py` checked by a Tamil speaker
 - [X] T012 [P] [US1] Add centre announcements in `app/routers/notifications.py`
 
@@ -51,6 +51,7 @@ received interests. They pass 56 app tests against a stand-in server, not yet th
 - [ ] T016 [US2] Add English and Tamil in `mobile:lib/l10n/`
 - [ ] T017 [US2] Build phone and tablet layouts in `mobile:lib/layout/`
 - [ ] T018 [US2] Open join links and QR codes in `mobile:lib/router/`, `mobile:android/` and `mobile:ios/`
+- [ ] T018a [US2] Serve `assetlinks.json` and `apple-app-site-association` at `/.well-known/` on the website, so that links open the app. Needs the owner's Android signing key fingerprint and Apple team
 - [ ] T019 [US2] Rebuild joining and profile steps, M01 to M11, in `mobile:lib/screens/`
 - [ ] T020 [US2] Rebuild matches, interests and account, M12 to M31, in `mobile:lib/screens/`
 - [ ] T021 [US2] Show saved content without a connection in `mobile:lib/services/`

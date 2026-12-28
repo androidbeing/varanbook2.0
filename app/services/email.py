@@ -306,8 +306,20 @@ class EmailService:
         await _send(to_email, "Your Varanbook profile is approved", _base(content))
 
     @staticmethod
-    async def send_profile_declined(to_email: str, reason: str) -> None:
+    async def send_profile_declined(
+        to_email: str, reason: str, final: bool = False
+    ) -> None:
         cfg = _get_smtp_config()
+        if final:
+            content = (
+                _h1("Your profile was not approved")
+                + _p("Your matrimonial centre has decided not to approve it.", mt=4)
+                + _info_table(_info_row("Reason", escape(reason)))
+                + _p("If you have a question, please talk to your centre.")
+            )
+            subject = "Your Varanbook profile was not approved"
+            await _send(to_email, subject, _base(content))
+            return
         content = (
             _h1("Your profile needs a change")
             + _p("Your matrimonial centre has not approved your profile yet.", mt=4)

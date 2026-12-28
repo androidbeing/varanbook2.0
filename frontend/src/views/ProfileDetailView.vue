@@ -106,16 +106,7 @@
           <v-icon color="medium-emphasis">mdi-shield-account</v-icon>
           <span class="text-body-2 text-medium-emphasis">Admin Actions</span>
           <v-spacer />
-          <v-btn
-            v-if="profile.status === 'pending'"
-            color="primary"
-            variant="tonal"
-            prepend-icon="mdi-account-clock"
-            size="small"
-            to="/admin/approvals"
-          >
-            Waiting for approval
-          </v-btn>
+          <v-chip v-if="profile.status === 'pending'" color="primary">Waiting for approval</v-chip>
           <v-btn
             v-if="canSwitch"
             color="pink"

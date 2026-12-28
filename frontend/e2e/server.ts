@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs'
 import AxeBuilder from '@axe-core/playwright'
 import { expect, type Page } from '@playwright/test'
 
@@ -8,6 +9,20 @@ type Answer = object | ((body: any) => { status: number; body?: object })
 
 const empty = { items: [], total: 0, page: 1, size: 20, pages: 1 }
 
+// The site's real letters, because Tamil ones are wider than most others.
+const LETTERS = ['latin', 'tamil']
+  .map((part) => {
+    const file = `node_modules/@fontsource-variable/anek-tamil/files/anek-tamil-${part}-wght-normal.woff2`
+    const range = part === 'tamil' ? 'U+0964-0965,U+0B82-0BFA,U+200C-200D,U+20B9,U+25CC' : 'U+0000-00FF,U+2000-206F'
+    return `@font-face {
+      font-family: 'Anek Tamil';
+      font-weight: 100 800;
+      src: url(data:font/woff2;base64,${readFileSync(file, 'base64')});
+      unicode-range: ${range};
+    }`
+  })
+  .join('')
+
 /**
  * Plays the server. Give it only the addresses that a test is about, as
  * "METHOD /path". Everything else gets an empty list, and no request leaves
@@ -16,6 +31,9 @@ const empty = { items: [], total: 0, page: 1, size: 20, pages: 1 }
 export async function serve(page: Page, answers: Record<string, Answer> = {}) {
   await page.route('**/*', (route) => {
     const url = new URL(route.request().url())
+    if (url.hostname === 'fonts.googleapis.com') {
+      return route.fulfill({ contentType: 'text/css', body: LETTERS })
+    }
     if (url.hostname !== 'localhost') return route.abort()
     if (!url.pathname.startsWith('/api/')) return route.continue()
 
@@ -92,6 +110,16 @@ export async function signIn(page: Page, role: Role, answers: Record<string, Ans
 
 /** Nothing may be cut off sideways, and no serious accessibility problem may remain. */
 export async function expectSound(page: Page) {
+  await page.evaluate(() => document.fonts.ready.then(() => undefined))
+  // Whatever still fades in has too little contrast. It starts a frame later.
+  await page.evaluate(
+    () => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))),
+  )
+  await page.waitForFunction(() =>
+    document
+      .getAnimations()
+      .every((a) => a.playState !== 'running' || a.effect?.getTiming().iterations === Infinity),
+  )
   const overflow = await page.evaluate(
     () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
   )
