@@ -28,6 +28,7 @@
     - [11. password\_reset\_tokens](#11-password_reset_tokens)
     - [12. audit\_logs](#12-audit_logs)
     - [13. staff\_notes](#13-staff_notes)
+    - [14. saved\_profiles](#14-saved_profiles)
   - [Enum Reference](#enum-reference)
     - [UserRole](#userrole)
     - [Gender](#gender)
@@ -558,6 +559,21 @@ Nightly cleanup → Prune expired rows
 
 ---
 
+### 14. saved_profiles
+
+> **Model:** `app.models.saved_profile.SavedProfile`  
+> **Purpose:** Profiles that a member keeps for later. Neither the other family nor the centre is told.
+
+| Column | Type | Nullable | Default | Constraints | Description |
+|--------|------|----------|---------|-------------|-------------|
+| `id` | `UUID` | No | `uuid4()` | **PK** | Record ID |
+| `tenant_id` | `UUID` | No | — | **FK** → `tenants.id` ON DELETE CASCADE | The centre |
+| `profile_id` | `UUID` | No | — | **FK** → `profiles.id` ON DELETE CASCADE, unique with `saved_profile_id` | Whose list it is |
+| `saved_profile_id` | `UUID` | No | — | **FK** → `profiles.id` ON DELETE CASCADE, Indexed | Whom they saved |
+| `created_at` | `TIMESTAMPTZ` | No | `now()` | — | When it was saved |
+
+---
+
 ## Enum Reference
 
 ### UserRole
@@ -688,6 +704,9 @@ Nightly cleanup → Prune expired rows
 | `tenants` | `staff_notes` | One-to-Many | `staff_notes.tenant_id` | CASCADE |
 | `users` | `staff_notes` | One-to-Many | `staff_notes.author_id` | SET NULL |
 | `profiles` | `staff_notes` | One-to-Many | `staff_notes.profile_id` | CASCADE |
+| `tenants` | `saved_profiles` | One-to-Many | `saved_profiles.tenant_id` | CASCADE |
+| `profiles` | `saved_profiles` | One-to-Many | `saved_profiles.profile_id` | CASCADE |
+| `profiles` | `saved_profiles` | One-to-Many | `saved_profiles.saved_profile_id` | CASCADE |
 | `profiles` | `file_records` | One-to-Many | `file_records.profile_id` | CASCADE |
 | `membership_plan_templates` | `tenant_plan_overrides` | One-to-Many | `tenant_plan_overrides.plan_template_id` | CASCADE |
 | `membership_plan_templates` | `member_subscriptions` | One-to-Many | `member_subscriptions.plan_template_id` | RESTRICT |
@@ -713,6 +732,8 @@ Nightly cleanup → Prune expired rows
 | `file_records` | `tenant_id` | B-tree | RLS filtering |
 | `file_records` | `profile_id` | B-tree | "Files for this profile" queries |
 | `staff_notes` | `profile_id` | B-tree | "Notes about this member" queries |
+| `saved_profiles` | `(profile_id, saved_profile_id)` | Unique | A member's list, each profile once |
+| `saved_profiles` | `saved_profile_id` | B-tree | Deleting a profile |
 | `refresh_tokens` | `user_id` | B-tree | Token lookup by user |
 | `refresh_tokens` | `token_hash` | UNIQUE | Token verification |
 | `password_reset_tokens` | `user_id` | B-tree | Active reset lookup |

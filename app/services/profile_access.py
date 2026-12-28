@@ -6,12 +6,13 @@ details never leave the server.
 """
 
 import uuid
-from collections.abc import Sequence
+from collections.abc import Collection, Sequence
 
 from fastapi import HTTPException, status
 
 from app.errors import Refusal
-from app.models.profile import UNAPPROVED, Profile
+from app.models.profile import UNAPPROVED, Profile, ProfileStatus
+from app.models.shortlist import ShortlistStatus
 from app.models.user import User, UserRole
 from app.schemas.profile import ProfileRead
 from app.stores import Scope, UnitOfWork
@@ -114,6 +115,13 @@ async def read_for_viewer(
 ) -> list[ProfileRead]:
     """Return each profile with the sections this viewer may not see removed."""
     accepted = await _accepted_among(uow, viewer, [p.id for p in profiles])
+    return read_as(viewer, profiles, accepted)
+
+
+def read_as(
+    viewer: User, profiles: Sequence[Profile], accepted: Collection[uuid.UUID]
+) -> list[ProfileRead]:
+    """Like read_for_viewer, for whoever knows already which are connections."""
     return [
         full_read(p)
         if p.user_id == viewer.id or is_centre_staff_for(viewer, p.tenant_id)
@@ -156,6 +164,82 @@ async def assert_reachable(uow: UnitOfWork, viewer: User, profile: Profile) -> N
     await assert_approved(uow, viewer)
     if not await _is_reachable(uow, viewer, profile):
         raise HTTPException(status_code=404, detail="Profile not found.")
+
+
+async def is_caste_locked(uow: UnitOfWork, member: User) -> bool:
+    if not member.tenant_id:
+        return False
+    centre = await uow.centres(Scope.centre(member.tenant_id)).get(member.tenant_id)
+    return bool(centre and centre.caste_locked)
+
+
+def assert_profile_access(profile: Profile, viewer: User) -> None:
+    """
+    Raises HTTP 403 if the user has no right to access this profile.
+
+    Rules:
+    - SUPER_ADMIN: full access
+    - ADMIN: any profile within their tenant
+    - MEMBER: their own profile OR any active profile within their tenant
+    """
+    if viewer.role == UserRole.SUPER_ADMIN:
+        return
+    if viewer.role == UserRole.ADMIN:
+        if profile.tenant_id != viewer.tenant_id:
+            raise HTTPException(status_code=403, detail="Access denied.")
+        return
+    # MEMBER: own profile always accessible; others must be active and in same tenant
+    if profile.user_id == viewer.id:
+        return
+    if profile.tenant_id != viewer.tenant_id:
+        raise HTTPException(status_code=403, detail="Access denied.")
+    if profile.status != ProfileStatus.ACTIVE:
+        raise HTTPException(status_code=403, detail="Profile is not publicly visible.")
+
+
+async def read_profile(
+    uow: UnitOfWork, viewer: User, profile_id: uuid.UUID
+) -> ProfileRead:
+    """Return the parts that the viewer may see, or refuse as they may not."""
+    everyone = uow.profiles(Scope.all_centres())
+    profile = await everyone.get(profile_id)
+    if not profile:
+        raise HTTPException(status_code=404, detail="Profile not found.")
+
+    await assert_reachable(uow, viewer, profile)
+
+    # An accepted connection bypasses the profile-status restriction (e.g. DRAFT
+    # profiles created by an admin are still reachable by the connected member).
+    is_accepted = (
+        viewer.role == UserRole.MEMBER
+        and profile.user_id != viewer.id
+        and await is_accepted_connection(uow, viewer, profile)
+    )
+
+    if is_accepted:
+        # Accepted connections bypass the profile-status restriction, but
+        # tenant isolation is still enforced.
+        if profile.tenant_id != viewer.tenant_id:
+            raise HTTPException(status_code=403, detail="Access denied.")
+    else:
+        assert_profile_access(profile, viewer)
+
+    # ── Caste-lock guard (members only; admins bypass) ───────────────────────
+    if (
+        viewer.role == UserRole.MEMBER
+        and profile.user_id != viewer.id
+        and await is_caste_locked(uow, viewer)
+    ):
+        own = await everyone.find_by_account(viewer.id)
+        if not own or not own.caste or own.caste != profile.caste:
+            raise HTTPException(
+                status_code=403,
+                detail="Access restricted. You can only view profiles of your own caste.",
+            )
+
+    [read] = await read_for_viewer(uow, viewer, [profile])
+    connection_status = ShortlistStatus.ACCEPTED.value if is_accepted else None
+    return read.model_copy(update={"connection_status": connection_status})
 
 
 def assert_can_edit(viewer: User, profile: Profile) -> None:

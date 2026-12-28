@@ -28,6 +28,7 @@ import app.models.password_reset
 import app.models.profile
 import app.models.refresh_token
 import app.models.safety
+import app.models.saved_profile
 import app.models.shortlist
 import app.models.staff_note
 import app.models.tenant
@@ -108,6 +109,7 @@ KEYS: dict[str, Key] = {
         "browse_key", False, _joined("tenant_id", "status", "gender", "account_state")
     ),
     "shortlists": _key("pair_key", True, _joined("from_profile_id", "to_profile_id")),
+    "saved_profiles": _key("pair_key", True, _joined("profile_id", "saved_profile_id")),
     "tenant_plan_overrides": _key(
         "centre_plan_key", True, _joined("tenant_id", "plan_template_id")
     ),

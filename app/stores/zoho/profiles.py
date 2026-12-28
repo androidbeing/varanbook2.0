@@ -190,6 +190,23 @@ class ZohoProfileStore:
             )
         return await self._with_accounts(profiles), total
 
+    async def list_open(
+        self, viewer: User, *, gender: Gender | None, caste: str | None
+    ) -> list[Profile]:
+        genders = [gender.value] if gender else [*(g.value for g in Gender), ""]
+        centre, active = self._scope.one_centre(), ProfileStatus.ACTIVE.value
+        wanted: dict[str, Any] = {
+            "browse_key": [f"{centre}|{active}|{g}|open" for g in genders]
+        }
+        if caste:
+            wanted["caste"] = caste
+        blocked, found = await asyncio.gather(
+            self._blocked_with(viewer.id), self._profiles.select_all(wanted)
+        )
+        hidden = {viewer.id, *blocked}
+        seen = [p for p in reversed(found) if p.user_id not in hidden]
+        return await self._with_accounts(seen)
+
     async def _blocked_with(self, account_id: uuid.UUID) -> list[uuid.UUID]:
         """Everyone this member has blocked or is blocked by."""
         by_me, of_me = await asyncio.gather(

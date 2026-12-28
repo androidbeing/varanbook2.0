@@ -563,6 +563,47 @@
     "title": "CentreSetup",
     "type": "object"
    },
+   "ChoiceFit": {
+    "description": "`fits` is null when the profile does not show the detail.",
+    "properties": {
+     "choice": {
+      "enum": [
+       "age",
+       "height",
+       "weight",
+       "marital",
+       "education",
+       "income",
+       "lives_in",
+       "native_place",
+       "community",
+       "religion",
+       "dhosam",
+       "rashi",
+       "star"
+      ],
+      "title": "Choice",
+      "type": "string"
+     },
+     "fits": {
+      "anyOf": [
+       {
+        "type": "boolean"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Fits"
+     }
+    },
+    "required": [
+     "choice",
+     "fits"
+    ],
+    "title": "ChoiceFit",
+    "type": "object"
+   },
    "DeviceRead": {
     "properties": {
      "app_version": {
@@ -816,6 +857,32 @@
     "title": "IncomeRange",
     "type": "string"
    },
+   "InterestAllowance": {
+    "description": "What the member's plan still allows. `left` is null if it has no limit.",
+    "properties": {
+     "has_plan": {
+      "title": "Has Plan",
+      "type": "boolean"
+     },
+     "left": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Left"
+     }
+    },
+    "required": [
+     "has_plan",
+     "left"
+    ],
+    "title": "InterestAllowance",
+    "type": "object"
+   },
    "InterestList": {
     "properties": {
      "items": {
@@ -993,6 +1060,147 @@
     ],
     "title": "MaritalStatus",
     "type": "string"
+   },
+   "MatchInterest": {
+    "description": "The interest between the two. `sent` is false if the other family sent it.",
+    "properties": {
+     "created_at": {
+      "format": "date-time",
+      "title": "Created At",
+      "type": "string"
+     },
+     "id": {
+      "format": "uuid",
+      "title": "Id",
+      "type": "string"
+     },
+     "note": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Note"
+     },
+     "sent": {
+      "title": "Sent",
+      "type": "boolean"
+     },
+     "status": {
+      "$ref": "#/components/schemas/ShortlistStatus"
+     }
+    },
+    "required": [
+     "id",
+     "sent",
+     "status",
+     "note",
+     "created_at"
+    ],
+    "title": "MatchInterest",
+    "type": "object"
+   },
+   "MatchPage": {
+    "properties": {
+     "caste_missing": {
+      "default": false,
+      "title": "Caste Missing",
+      "type": "boolean"
+     },
+     "items": {
+      "items": {
+       "$ref": "#/components/schemas/MatchRead"
+      },
+      "title": "Items",
+      "type": "array"
+     },
+     "page": {
+      "title": "Page",
+      "type": "integer"
+     },
+     "pages": {
+      "title": "Pages",
+      "type": "integer"
+     },
+     "size": {
+      "title": "Size",
+      "type": "integer"
+     },
+     "total": {
+      "title": "Total",
+      "type": "integer"
+     },
+     "wider_ages": {
+      "anyOf": [
+       {
+        "$ref": "#/components/schemas/WiderAges"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     }
+    },
+    "required": [
+     "items",
+     "total",
+     "page",
+     "size",
+     "pages"
+    ],
+    "title": "MatchPage",
+    "type": "object"
+   },
+   "MatchRead": {
+    "properties": {
+     "fit": {
+      "items": {
+       "$ref": "#/components/schemas/ChoiceFit"
+      },
+      "title": "Fit",
+      "type": "array"
+     },
+     "interest": {
+      "anyOf": [
+       {
+        "$ref": "#/components/schemas/MatchInterest"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "photo_url": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Photo Url"
+     },
+     "profile": {
+      "$ref": "#/components/schemas/ProfileRead"
+     },
+     "saved": {
+      "title": "Saved",
+      "type": "boolean"
+     }
+    },
+    "required": [
+     "profile",
+     "photo_url",
+     "fit",
+     "interest",
+     "saved"
+    ],
+    "title": "MatchRead",
+    "type": "object"
    },
    "MemberCounts": {
     "properties": {
@@ -4279,6 +4487,60 @@
     "title": "ReportResolve",
     "type": "object"
    },
+   "SavedRead": {
+    "properties": {
+     "fit": {
+      "items": {
+       "$ref": "#/components/schemas/ChoiceFit"
+      },
+      "title": "Fit",
+      "type": "array"
+     },
+     "interest": {
+      "anyOf": [
+       {
+        "$ref": "#/components/schemas/MatchInterest"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "photo_url": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Photo Url"
+     },
+     "profile": {
+      "$ref": "#/components/schemas/ProfileRead"
+     },
+     "saved": {
+      "title": "Saved",
+      "type": "boolean"
+     },
+     "saved_at": {
+      "format": "date-time",
+      "title": "Saved At",
+      "type": "string"
+     }
+    },
+    "required": [
+     "profile",
+     "photo_url",
+     "fit",
+     "interest",
+     "saved",
+     "saved_at"
+    ],
+    "title": "SavedRead",
+    "type": "object"
+   },
    "SelfRegisterRequest": {
     "description": "Payload for public member self-registration via /join/<slug>.\n\nEither email or phone (or both) must be supplied.\nWhen FIREBASE_OTP_ENABLED=True, phone must be accompanied by\nphone_firebase_token so the backend can verify OTP ownership.\nWhen FIREBASE_OTP_ENABLED=False (dev mode) the token field is ignored.",
     "properties": {
@@ -6307,6 +6569,44 @@
     ],
     "title": "WaitingWork",
     "type": "object"
+   },
+   "WiderAges": {
+    "description": "An age range that would find `more` people.",
+    "properties": {
+     "age_max": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Age Max"
+     },
+     "age_min": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Age Min"
+     },
+     "more": {
+      "title": "More",
+      "type": "integer"
+     }
+    },
+    "required": [
+     "age_min",
+     "age_max",
+     "more"
+    ],
+    "title": "WiderAges",
+    "type": "object"
    }
   },
   "securitySchemes": {
@@ -7997,6 +8297,329 @@
     ]
    }
   },
+  "/matches": {
+   "get": {
+    "operationId": "list_matches_matches_get",
+    "parameters": [
+     {
+      "in": "query",
+      "name": "sort",
+      "required": false,
+      "schema": {
+       "default": "fit",
+       "enum": [
+        "fit",
+        "newest"
+       ],
+       "title": "Sort",
+       "type": "string"
+      }
+     },
+     {
+      "in": "query",
+      "name": "page",
+      "required": false,
+      "schema": {
+       "default": 1,
+       "minimum": 1,
+       "title": "Page",
+       "type": "integer"
+      }
+     },
+     {
+      "in": "query",
+      "name": "size",
+      "required": false,
+      "schema": {
+       "default": 20,
+       "maximum": 100,
+       "minimum": 1,
+       "title": "Size",
+       "type": "integer"
+      }
+     },
+     {
+      "in": "query",
+      "name": "marital",
+      "required": false,
+      "schema": {
+       "items": {
+        "$ref": "#/components/schemas/MaritalStatus"
+       },
+       "title": "Marital",
+       "type": "array"
+      }
+     },
+     {
+      "in": "query",
+      "name": "education",
+      "required": false,
+      "schema": {
+       "items": {
+        "$ref": "#/components/schemas/Qualification"
+       },
+       "title": "Education",
+       "type": "array"
+      }
+     },
+     {
+      "in": "query",
+      "name": "lives_in",
+      "required": false,
+      "schema": {
+       "items": {
+        "maxLength": 100,
+        "minLength": 1,
+        "type": "string"
+       },
+       "maxItems": 20,
+       "title": "Lives In",
+       "type": "array"
+      }
+     },
+     {
+      "in": "query",
+      "name": "dhosam",
+      "required": false,
+      "schema": {
+       "items": {
+        "$ref": "#/components/schemas/Dhosam"
+       },
+       "title": "Dhosam",
+       "type": "array"
+      }
+     },
+     {
+      "in": "query",
+      "name": "age_min",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "maximum": 80,
+         "minimum": 18,
+         "type": "integer"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Age Min"
+      }
+     },
+     {
+      "in": "query",
+      "name": "age_max",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "maximum": 80,
+         "minimum": 18,
+         "type": "integer"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Age Max"
+      }
+     },
+     {
+      "in": "query",
+      "name": "height_min",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "maximum": 250,
+         "minimum": 60,
+         "type": "integer"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Height Min"
+      }
+     },
+     {
+      "in": "query",
+      "name": "height_max",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "maximum": 250,
+         "minimum": 60,
+         "type": "integer"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Height Max"
+      }
+     },
+     {
+      "in": "query",
+      "name": "same_community",
+      "required": false,
+      "schema": {
+       "default": false,
+       "title": "Same Community",
+       "type": "boolean"
+      }
+     },
+     {
+      "in": "query",
+      "name": "with_photo",
+      "required": false,
+      "schema": {
+       "default": false,
+       "title": "With Photo",
+       "type": "boolean"
+      }
+     },
+     {
+      "in": "query",
+      "name": "with_horoscope",
+      "required": false,
+      "schema": {
+       "default": false,
+       "title": "With Horoscope",
+       "type": "boolean"
+      }
+     },
+     {
+      "in": "query",
+      "name": "joined_this_month",
+      "required": false,
+      "schema": {
+       "default": false,
+       "title": "Joined This Month",
+       "type": "boolean"
+      }
+     },
+     {
+      "in": "query",
+      "name": "search",
+      "required": false,
+      "schema": {
+       "default": "",
+       "maxLength": 100,
+       "title": "Search",
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/MatchPage"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "security": [
+     {
+      "HTTPBearer": []
+     }
+    ],
+    "summary": "List Matches",
+    "tags": [
+     "Matches"
+    ]
+   }
+  },
+  "/matches/allowance": {
+   "get": {
+    "operationId": "get_allowance_matches_allowance_get",
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/InterestAllowance"
+        }
+       }
+      },
+      "description": "Successful Response"
+     }
+    },
+    "security": [
+     {
+      "HTTPBearer": []
+     }
+    ],
+    "summary": "Get Allowance",
+    "tags": [
+     "Matches"
+    ]
+   }
+  },
+  "/matches/{profile_id}": {
+   "get": {
+    "operationId": "get_match_matches__profile_id__get",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "profile_id",
+      "required": true,
+      "schema": {
+       "format": "uuid",
+       "title": "Profile Id",
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/MatchRead"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "security": [
+     {
+      "HTTPBearer": []
+     }
+    ],
+    "summary": "Get Match",
+    "tags": [
+     "Matches"
+    ]
+   }
+  },
   "/notifications/announcements": {
    "get": {
     "operationId": "list_announcements_notifications_announcements_get",
@@ -9651,6 +10274,118 @@
     "summary": "Resolve Report",
     "tags": [
      "Member Safety"
+    ]
+   }
+  },
+  "/saved": {
+   "get": {
+    "description": "The last saved first. Whoever cannot be seen any more is left out.",
+    "operationId": "list_saved_saved_get",
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "items": {
+          "$ref": "#/components/schemas/SavedRead"
+         },
+         "title": "Response List Saved Saved Get",
+         "type": "array"
+        }
+       }
+      },
+      "description": "Successful Response"
+     }
+    },
+    "security": [
+     {
+      "HTTPBearer": []
+     }
+    ],
+    "summary": "List Saved",
+    "tags": [
+     "Matches"
+    ]
+   }
+  },
+  "/saved/{profile_id}": {
+   "delete": {
+    "operationId": "remove_saved_saved__profile_id__delete",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "profile_id",
+      "required": true,
+      "schema": {
+       "format": "uuid",
+       "title": "Profile Id",
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "204": {
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "security": [
+     {
+      "HTTPBearer": []
+     }
+    ],
+    "summary": "Remove Saved",
+    "tags": [
+     "Matches"
+    ]
+   },
+   "put": {
+    "description": "Keep a profile for later. The other family is not told. Twice is harmless.",
+    "operationId": "save_profile_saved__profile_id__put",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "profile_id",
+      "required": true,
+      "schema": {
+       "format": "uuid",
+       "title": "Profile Id",
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "204": {
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "security": [
+     {
+      "HTTPBearer": []
+     }
+    ],
+    "summary": "Save Profile",
+    "tags": [
+     "Matches"
     ]
    }
   },

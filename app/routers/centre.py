@@ -1,7 +1,7 @@
 """routers/centre.py – For a centre's staff: the day's work, and their members."""
 
 import uuid
-from datetime import UTC, datetime, timedelta, timezone
+from datetime import UTC, datetime
 from typing import Annotated, Literal
 
 from fastapi import APIRouter, Depends, HTTPException, Query, status
@@ -27,11 +27,11 @@ from app.schemas.centre import (
     WaitingItem,
     WaitingWork,
 )
+from app.services.clock import month_of
 from app.stores import Scope, UnitOfWork, get_uow
 
 router = APIRouter(prefix="/centre", tags=["Centre"])
 
-INDIA = timezone(timedelta(hours=5, minutes=30))
 LONGEST = 5
 RECENT = 20
 
@@ -49,14 +49,6 @@ Staff = Annotated[User, Depends(centre_staff)]
 # ── Today ─────────────────────────────────────────────────────────────────────
 
 
-def _month(now: datetime) -> tuple[datetime, datetime]:
-    """The start of this month and of the next, by the clock in India."""
-    start = now.astimezone(INDIA).replace(
-        day=1, hour=0, minute=0, second=0, microsecond=0
-    )
-    return start, (start + timedelta(days=32)).replace(day=1)
-
-
 async def _setup(uow: UnitOfWork, scope: Scope, centre: Tenant) -> CentreSetup:
     return CentreSetup(
         logo=bool(centre.logo_key),
@@ -72,7 +64,7 @@ async def _setup(uow: UnitOfWork, scope: Scope, centre: Tenant) -> CentreSetup:
 async def today(uow: Uow, staff: Staff) -> TodayRead:
     scope = Scope.centre(staff.tenant_id)
     now = datetime.now(UTC)
-    month, next_month = _month(now)
+    month, next_month = month_of(now)
     profiles, safety = uow.profiles(scope), uow.safety(scope)
 
     people, approvals = await profiles.browse(

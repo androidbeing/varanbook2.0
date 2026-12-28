@@ -20,7 +20,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import joinedload
 
 from app.models.partner_preference import PartnerPreference
-from app.models.profile import UNAPPROVED, Profile, ProfileStatus
+from app.models.profile import UNAPPROVED, Gender, Profile, ProfileStatus
 from app.models.safety import MemberBlock
 from app.models.shortlist import Shortlist
 from app.models.user import User, UserRole
@@ -135,6 +135,24 @@ class PostgresProfileStore:
             .limit(page_size)
         )
         return list(profiles), total.scalar_one()
+
+    async def list_open(
+        self, viewer: User, *, gender: Gender | None, caste: str | None
+    ) -> list[Profile]:
+        query = select(Profile).where(
+            Profile.tenant_id == self._scope.one_centre(),
+            Profile.status == ProfileStatus.ACTIVE,
+            Profile.user_id != viewer.id,
+            reachable_by(viewer),
+        )
+        if gender:
+            query = query.where(Profile.gender == gender)
+        if caste:
+            query = query.where(Profile.caste == caste)
+        found = await self._session.scalars(
+            query.options(joinedload(Profile.user)).order_by(Profile.created_at.desc())
+        )
+        return list(found)
 
     async def ids_by_account(
         self, account_ids: Collection[uuid.UUID]
