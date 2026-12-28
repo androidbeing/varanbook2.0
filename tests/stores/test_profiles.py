@@ -262,7 +262,7 @@ async def test_unapproved_people_are_reachable_only_by_staff(
     assert await profiles.is_reachable(waiting, staff)
     interests, part = uow.interests(Scope.centre(centre.id)), {"page": 1}
     part["page_size"] = 9
-    assert await interests.page_sent(me.user, me.id, **part) == ([], 0)
+    assert await interests.page_sent(me.user, me.id, status=None, **part) == ([], 0)
     assert await interests.page_recipients(me.user, me.id, **part) == ([], 0)
     assert await interests.page_received(me.user, me.id, status=None, **part) == ([], 0)
 

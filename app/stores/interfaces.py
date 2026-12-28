@@ -300,7 +300,13 @@ class InterestStore(Protocol):
         ...
 
     async def page_sent(
-        self, viewer: User, profile_id: uuid.UUID, *, page: int, page_size: int
+        self,
+        viewer: User,
+        profile_id: uuid.UUID,
+        *,
+        status: str | None,
+        page: int,
+        page_size: int,
     ) -> tuple[list[Shortlist], int]:
         """
         Return one page, newest first and counted from 1, and the total.

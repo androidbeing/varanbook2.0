@@ -245,3 +245,22 @@ async def test_centre_sees_its_own_pairs(client: AsyncClient, db):
     assert await pairs("?status=accepted") == {("Ravi", "Anu")}
     member_view = await client.get("/shortlists/admin/pairs", headers=ravi.headers)
     assert member_view.status_code == 403
+
+
+async def test_sent_interests_by_status(client: AsyncClient, db):
+    centre = await make_tenant(db)
+    ravi = await make_member(db, centre, "male")
+    anu, banu = [await make_member(db, centre, "female") for _ in range(2)]
+    await connect(db, ravi, anu)
+    await connect(db, ravi, banu, ShortlistStatus.REJECTED)
+
+    async def sent(status):
+        answer = await client.get(
+            "/shortlists/sent-interests", params=status, headers=ravi.headers
+        )
+        return answer.status_code, answer.json().get("total")
+
+    assert await sent({}) == (200, 2)
+    assert await sent({"status": "accepted"}) == (200, 1)
+    assert await sent({"status": "shortlisted"}) == (200, 0)
+    assert (await sent({"status": "unknown"}))[0] == 422

@@ -621,6 +621,24 @@
     "title": "HTTPValidationError",
     "type": "object"
    },
+   "HoroscopeRequest": {
+    "properties": {
+     "consent": {
+      "const": true,
+      "description": "The member agreed that their name, their parents' names, and their date, time and place of birth are sent to outside services.",
+      "enum": [
+       true
+      ],
+      "title": "Consent",
+      "type": "boolean"
+     }
+    },
+    "required": [
+     "consent"
+    ],
+    "title": "HoroscopeRequest",
+    "type": "object"
+   },
    "IncomeRange": {
     "enum": [
      "below_2l",
@@ -7542,6 +7560,53 @@
     ]
    }
   },
+  "/profiles/me/horoscope": {
+   "post": {
+    "description": "Uses the birth details saved on the profile, and replaces the horoscope there.\nWho may see it does not change.",
+    "operationId": "create_my_horoscope_profiles_me_horoscope_post",
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/HoroscopeRequest"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ProfileRead"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "security": [
+     {
+      "HTTPBearer": []
+     }
+    ],
+    "summary": "Create my horoscope",
+    "tags": [
+     "Horoscope"
+    ]
+   }
+  },
   "/profiles/me/request-approval": {
    "post": {
     "operationId": "request_approval_profiles_me_request_approval_post",
@@ -8896,6 +8961,22 @@
    "get": {
     "operationId": "list_sent_interests_shortlists_sent_interests_get",
     "parameters": [
+     {
+      "in": "query",
+      "name": "status",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "$ref": "#/components/schemas/ShortlistStatus"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Status"
+      }
+     },
      {
       "in": "query",
       "name": "page",
