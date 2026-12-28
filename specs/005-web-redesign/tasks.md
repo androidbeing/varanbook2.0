@@ -62,8 +62,8 @@
 
 **Goal**: Start and support centres. **Independent test**: `frontend/e2e/admin.spec.ts`.
 
-- [ ] T022 [US5] Add staff invitations, and end the admin's access to profiles, in `app/routers/tenant.py` and `app/services/profile_access.py`
-- [ ] T023 [US5] Build A01 to A09 in `frontend/src/flows/admin/`
+- [X] T022 [US5] Add staff invitations, and end the admin's access to profiles, in `app/routers/tenant.py` and `app/services/profile_access.py`
+- [X] T023 [US5] Build A01 to A09 in `frontend/src/flows/admin/`
 
 ## Phase 8: Polish
 

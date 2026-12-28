@@ -11,6 +11,7 @@ export const icons = {
   settings:
     'M4 7h9M17 7h3M4 17h3M11 17h9M15 4.5a2.5 2.5 0 1 0 0 5 2.5 2.5 0 0 0 0-5zM9 14.5a2.5 2.5 0 1 0 0 5 2.5 2.5 0 0 0 0-5z',
   building: 'M5 21V4h14v17zM9 8h2M13 8h2M9 12h2M13 12h2M10 21v-5h4v5',
+  plan: 'M4 5h16v14H4zM7.500 9.500h9M7.500 14h5',
   plus: 'M12 5v14M5 12h14',
   back: 'M15 5l-7 7 7 7',
   next: 'M9 5l7 7-7 7',

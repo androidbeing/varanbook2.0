@@ -4,7 +4,7 @@
     <legend :class="{ 'd-sr-only': hideLabel }">{{ label }}</legend>
     <label v-for="option in options" :key="option.value" :class="{ on: value === option.value }">
       <input v-model="value" type="radio" :name="name" :value="option.value" />
-      <span>{{ option.title }}</span>
+      <span>{{ option.title }}<small v-if="option.text">{{ option.text }}</small></span>
     </label>
   </fieldset>
 </template>
@@ -12,7 +12,7 @@
 <script lang="ts" setup generic="T extends string">
 import { useId } from 'vue'
 
-defineProps<{ label: string; options: { value: T; title: string }[]; hideLabel?: boolean }>()
+defineProps<{ label: string; options: { value: T; title: string; text?: string }[]; hideLabel?: boolean }>()
 
 const value = defineModel<T>({ required: true })
 const name = useId()
@@ -55,6 +55,13 @@ label.on {
   border-color: var(--vb-blue);
   background: var(--vb-pale);
   font-weight: 600;
+}
+
+small {
+  display: block;
+  color: var(--vb-quiet);
+  font-size: 15px;
+  font-weight: 400;
 }
 
 input {

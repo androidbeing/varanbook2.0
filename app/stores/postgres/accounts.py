@@ -118,6 +118,16 @@ class PostgresAccountStore:
             accounts = accounts.where(User.role == role)
         return list(await self._session.scalars(accounts))
 
+    async def list_staff(self, centre_ids: Collection[uuid.UUID]) -> list[User]:
+        allowed = [i for i in centre_ids if self._scope.allows(i)]
+        return list(
+            await self._session.scalars(
+                select(User)
+                .where(User.tenant_id.in_(allowed), User.role == UserRole.ADMIN)
+                .order_by(User.created_at, User.id)
+            )
+        )
+
     async def create(self, **fields: Any) -> User:
         self._scope.require(fields.get("tenant_id"))
         account = User(**fields)

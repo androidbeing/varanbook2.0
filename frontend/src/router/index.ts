@@ -10,6 +10,7 @@ async function role(): Promise<UserRole | undefined> {
 }
 const HOMES: Partial<Record<UserRole, string>> = { admin: '/today', member: '/home' }
 const forStaff = async () => (await role()) === 'admin' || { name: 'dashboard' }
+const forPlatform = async () => (await role()) === 'super_admin' || { name: 'dashboard' }
 /** For a page of members. Staff have their own for the same purpose. */
 const forMembers = (staffPage: (to: RouteLocationNormalized) => string) => async (to: RouteLocationNormalized) => {
   const who = await role()
@@ -47,6 +48,12 @@ const router = createRouter({
       path: '/reset-password',
       name: 'reset-password',
       component: () => import('@/views/ResetPasswordView.vue'),
+      meta: { public: true },
+    },
+    {
+      path: '/invitation',
+      name: 'invitation',
+      component: () => import('@/flows/staff/InvitationPage.vue'),
       meta: { public: true },
     },
     {
@@ -105,8 +112,9 @@ const router = createRouter({
         {
           path: 'dashboard',
           name: 'dashboard',
-          component: () => import('@/views/DashboardView.vue'),
+          component: () => import('@/flows/admin/OverviewPage.vue'),
           beforeEnter: async () => HOMES[(await role()) ?? 'super_admin'] ?? true,
+          meta: { redesigned: true },
         },
         {
           path: 'home',
@@ -214,13 +222,79 @@ const router = createRouter({
         },
         {
           path: 'admin/tenants',
-          name: 'tenants',
-          component: () => import('@/views/TenantsView.vue'),
+          name: 'centres',
+          component: () => import('@/flows/admin/CentresPage.vue'),
+          beforeEnter: forPlatform,
+          meta: { redesigned: true },
         },
         {
           path: 'admin/tenants/new',
-          name: 'create-tenant',
-          component: () => import('@/views/CreateTenantView.vue'),
+          name: 'new-centre',
+          component: () => import('@/flows/admin/NewCentre.vue'),
+          beforeEnter: forPlatform,
+          meta: { redesigned: true },
+        },
+        {
+          path: 'admin/tenants/:id',
+          name: 'centre',
+          component: () => import('@/flows/admin/CentrePage.vue'),
+          props: true,
+          beforeEnter: forPlatform,
+          meta: { redesigned: true },
+        },
+        {
+          path: 'admin/tenants/:id/details',
+          name: 'centre-details',
+          component: () => import('@/flows/admin/ChangeDetails.vue'),
+          props: true,
+          beforeEnter: forPlatform,
+          meta: { redesigned: true },
+        },
+        {
+          path: 'admin/tenants/:id/package',
+          name: 'centre-package',
+          component: () => import('@/flows/admin/ChangePackage.vue'),
+          props: true,
+          beforeEnter: forPlatform,
+          meta: { redesigned: true },
+        },
+        {
+          path: 'admin/tenants/:id/staff',
+          name: 'centre-staff',
+          component: () => import('@/flows/admin/InviteStaff.vue'),
+          props: true,
+          beforeEnter: forPlatform,
+          meta: { redesigned: true },
+        },
+        {
+          path: 'admin/tenants/:id/turn-off',
+          name: 'turn-off-centre',
+          component: () => import('@/flows/admin/TurnOffCentre.vue'),
+          props: true,
+          beforeEnter: forPlatform,
+          meta: { redesigned: true },
+        },
+        {
+          path: 'admin/plans',
+          name: 'plans',
+          component: () => import('@/flows/admin/PlansPage.vue'),
+          beforeEnter: forPlatform,
+          meta: { redesigned: true },
+        },
+        {
+          path: 'admin/plans/:id',
+          name: 'plan',
+          component: () => import('@/flows/admin/PlanPage.vue'),
+          props: true,
+          beforeEnter: forPlatform,
+          meta: { redesigned: true },
+        },
+        {
+          path: 'admin/activity',
+          name: 'activity',
+          component: () => import('@/flows/admin/ActivityPage.vue'),
+          beforeEnter: forPlatform,
+          meta: { redesigned: true },
         },
         {
           path: 'admin/onboard-members',

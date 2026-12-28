@@ -41,6 +41,9 @@ from app.routers.public import router as public_router
 from app.routers.public import self_reg_router
 from app.routers.safety import router as safety_router
 from app.routers.shortlist import router as shortlist_router
+from app.routers.staff import activity_router
+from app.routers.staff import admin_router as centre_staff_router
+from app.routers.staff import own_router as own_staff_router
 from app.routers.users import auth_router, users_router
 from app.stores import NotStorable, Unavailable, connect, disconnect
 
@@ -196,6 +199,8 @@ def create_app() -> FastAPI:
     app.include_router(auth_router)
     app.include_router(users_router)
     app.include_router(tenant.router)
+    app.include_router(centre_staff_router)
+    app.include_router(activity_router)
     app.include_router(horoscope_router)
     app.include_router(profiles.router)
     app.include_router(files.router)
@@ -208,6 +213,7 @@ def create_app() -> FastAPI:
     app.include_router(public_router)
     app.include_router(safety_router)
     app.include_router(centre_router)
+    app.include_router(own_staff_router)
     app.include_router(matches_router)
     app.include_router(messages_router)
     app.include_router(payments_router)

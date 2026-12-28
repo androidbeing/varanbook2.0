@@ -265,3 +265,37 @@ test('every page fits in Tamil', async ({ page }) => {
     await expectSound(page)
   }
 })
+
+test('staff invite a colleague', async ({ page }) => {
+  const items: object[] = [
+    { id: 'user-1', full_name: 'Priya S', phone: '+919840011111', email: null, state: 'active', seen_at: ago(1) },
+  ]
+  await open(page, '/settings/staff', {
+    'GET /centre/staff': { items, most: 3 },
+    'POST /centre/staff': (body) => {
+      if (body.phone === '+919840011111') return { status: 409, body: { detail: 'x', code: 'known' } }
+      const staff = { id: 's2', state: 'invited', seen_at: null, email: null, ...body }
+      items.push(staff)
+      return { status: 201, body: { staff, token: 'abc' } }
+    },
+  })
+  await expect(page.getByText('You', { exact: true })).toBeVisible()
+  await expect(page.getByRole('button', { name: /Turn off/ })).toHaveCount(0)
+  await press(page, 'Invite staff')
+  await page.getByLabel('Full name').fill('Mani K')
+  await page.getByLabel('Mobile number').fill('9840011111')
+  await press(page, 'Make the invitation')
+  await expect(page.getByRole('alert')).toHaveText('This mobile number or email has an account already.')
+  await page.getByLabel('Mobile number').fill('9840033333')
+  await expectSound(page)
+  await press(page, 'Make the invitation')
+  await expect(heading(page, 'The invitation for Mani K is ready', 2)).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Turn off: Mani K' })).toBeVisible()
+  await expectSound(page)
+})
+
+test('an older server has no list of staff', async ({ page }) => {
+  await open(page, '/settings/staff', { 'GET /centre/staff': gone })
+  await expect(page.getByText('Inviting colleagues works here after the next server release')).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Invite staff' })).toHaveCount(0)
+})

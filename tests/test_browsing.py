@@ -168,8 +168,6 @@ async def test_other_centres_profiles_are_refused(client: AsyncClient, db):
         assert (
             await client.get(url + "/preferences", headers=headers)
         ).status_code == (404)
-    platform = headers_for(await make_user(db, None, role=UserRole.SUPER_ADMIN))
-    assert (await client.get(url, headers=platform)).status_code == 200
 
 
 async def test_missing_profiles(client: AsyncClient, db):

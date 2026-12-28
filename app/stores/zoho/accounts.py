@@ -110,6 +110,12 @@ class ZohoAccountStore:
             | ({"role": role} if role else {})
         )
 
+    async def list_staff(self, centre_ids: Collection[uuid.UUID]) -> list[User]:
+        allowed = [i for i in centre_ids if self._scope.allows(i)]
+        return await self._accounts.select_any(
+            "tenant_id", allowed, role=UserRole.ADMIN
+        )
+
     async def create(self, **fields: Any) -> User:
         self._scope.require(fields.get("tenant_id"))
         return await self._accounts.insert(fields)

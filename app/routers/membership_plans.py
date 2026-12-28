@@ -38,6 +38,7 @@ from app.schemas.membership_plan import (
     TenantPlanRead,
 )
 from app.schemas.tenant import TenantPaymentInfoRead, TenantUpdate
+from app.services.activity import note
 from app.services.clock import month_of
 from app.services.membership import price_of, start_membership
 from app.stores import NotUnique, Scope, UnitOfWork, get_uow
@@ -133,7 +134,7 @@ async def list_plan_templates(
 async def create_plan_template(
     payload: PlanTemplateCreate,
     uow: Annotated[UnitOfWork, Depends(get_uow)],
-    _: Annotated[User, Depends(require_super_admin)],
+    current_user: Annotated[User, Depends(require_super_admin)],
 ) -> PlanTemplateRead:
     # Enforce unique duration to avoid accidental duplicates at the same tier
     plans = uow.plans(Scope.all_centres())
@@ -147,6 +148,7 @@ async def create_plan_template(
         plan = await plans.create_plan(**payload.model_dump())
     except NotUnique:
         raise _name_in_use()
+    await note(uow, current_user, "plan.created", None, name=plan.name)
     return PlanTemplateRead.model_validate(plan)
 
 
@@ -159,7 +161,7 @@ async def update_plan_template(
     template_id: uuid.UUID,
     payload: PlanTemplateUpdate,
     uow: Annotated[UnitOfWork, Depends(get_uow)],
-    _: Annotated[User, Depends(require_super_admin)],
+    current_user: Annotated[User, Depends(require_super_admin)],
 ) -> PlanTemplateRead:
     plans = uow.plans(Scope.all_centres())
     plan = await plans.get_plan(template_id)
@@ -169,6 +171,7 @@ async def update_plan_template(
         plan = await plans.update_plan(plan, **payload.model_dump(exclude_unset=True))
     except NotUnique:
         raise _name_in_use()
+    await note(uow, current_user, "plan.changed", None, name=plan.name)
     return PlanTemplateRead.model_validate(plan)
 
 
@@ -248,6 +251,7 @@ async def override_plan_price(
     await plans.save_price(
         plan, price=payload.custom_price_inr, is_active=payload.is_active
     )
+    await note(uow, current_user, "centre.price", scope.centre_id, name=plan.name)
     return _plan_read(plan, payload.custom_price_inr)
 
 
@@ -312,7 +316,11 @@ async def update_tenant_payment_info(
     changes = payload.model_dump(
         exclude_unset=True, include={"upi_id", "upi_name", "payment_whatsapp"}
     )
-    return _payment_info(await centres.update(tenant, **changes))
+    changes = {k: v for k, v in changes.items() if v != getattr(tenant, k)}
+    if changes:
+        tenant = await centres.update(tenant, **changes)
+        await note(uow, current_user, "centre.payment_details", tenant.id)
+    return _payment_info(tenant)
 
 
 # ── Subscriptions ─────────────────────────────────────────────────────────────

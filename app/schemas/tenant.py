@@ -108,6 +108,12 @@ class TenantUpdate(BaseModel):
     max_users: int | None = Field(None, ge=10, le=100_000)
     max_admins: int | None = Field(None, ge=1, le=500)
     is_active: bool | None = None
+    turned_off_reason: str | None = Field(
+        None,
+        max_length=300,
+        description="For the centre's staff, with `is_active` false. Turning the "
+        "centre on again clears it.",
+    )
     can_override_plan_prices: bool | None = Field(
         None,
         description="Toggle tenant admin ability to set custom plan prices (SuperAdmin only)",
@@ -144,9 +150,11 @@ class TenantRead(BaseModel):
     max_users: int
     max_admins: int
     is_active: bool
+    turned_off_reason: str | None = None
     contact_person: str | None
     contact_number: str | None
     whatsapp_number: str | None
+    address: str | None = None
     pin: str | None
     upi_id: str | None
     upi_name: str | None = None
@@ -158,6 +166,11 @@ class TenantRead(BaseModel):
     can_override_plan_prices: bool = False
     self_registration_enabled: bool = False
     active_members_count: int = 0
+    # Accounts that are not turned off, with those who were only invited.
+    staff_count: int = 0
+    staff_seen_at: datetime | None = Field(
+        None, description="When one of the staff last used Varanbook, to the day."
+    )
     created_at: datetime
     updated_at: datetime
     # Populated only on tenant creation when admin_email was supplied

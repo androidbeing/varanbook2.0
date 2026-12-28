@@ -78,10 +78,12 @@ const busy = ref(false)
 /** The number that a code was sent to. */
 const asked = ref<string>()
 const refused = ref<string>()
+/** Why the platform turned a centre off, for its staff. */
+const reason = ref('')
 let proof: string | undefined
 
 const problem = computed(() => {
-  if (refused.value) return t(`signIn.${refused.value}`)
+  if (refused.value) return t(`signIn.${refused.value}`, { reason: reason.value })
   return codeProblem.value && t(`code.${codeProblem.value}`)
 })
 const required = (v: string) => !!v || t('required')
@@ -128,7 +130,11 @@ async function enter(work: () => Promise<boolean | void>) {
   try {
     if ((await work()) !== false) await router.replace({ name: 'start' })
   } catch (error: any) {
-    refused.value = REFUSALS[error?.response?.status] ?? 'failed'
+    const { status, data } = error?.response ?? {}
+    reason.value = data?.reason || ''
+    if (data?.code === 'centre_off') {
+      refused.value = !data.is_staff ? 'centreOff' : data.reason ? 'centreOffWhy' : 'centreOffStaff'
+    } else refused.value = REFUSALS[status] ?? 'failed'
   } finally {
     busy.value = false
   }

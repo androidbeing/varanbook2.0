@@ -404,10 +404,14 @@ class CheckRun:
             return await self.table(model).select_all(equals)
 
         slugs = [f"{self.name}-1", f"{self.name}-2"]
+        # Important actions are logged by who did them.
+        doers = [self.email(who) for who in ("admin", "staff-1", "staff-2")]
+        doer_ids = [account.id for account in await own(User, email=doers)]
 
         async def left() -> list[Sequence[Base]]:
             return [
                 await own(AuditLog, user_agent=self.name),
+                await own(AuditLog, user_id=doer_ids) if doer_ids else [],
                 await own(Tenant, slug=slugs),
                 await own(MembershipPlanTemplate, name=self.name),
                 await own(User, email=self.email("admin")),
