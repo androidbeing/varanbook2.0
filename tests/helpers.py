@@ -7,6 +7,7 @@ from decimal import Decimal
 
 from app.auth.jwt import create_access_token
 from app.models.membership_plan import MembershipPlanTemplate, MemberSubscription
+from app.models.payment import PaymentClaim
 from app.models.profile import Profile, ProfileStatus
 from app.models.shortlist import Shortlist, ShortlistStatus
 from app.models.user import User, UserRole
@@ -92,3 +93,24 @@ async def join_plan(
         )
     )
     await db.flush()
+
+
+async def report_payment(db, user: User, **fields) -> PaymentClaim:
+    """What a member says they paid, waiting for the centre."""
+    plan = MembershipPlanTemplate(
+        name=f"Plan {uuid.uuid4().hex[:6]}",
+        duration_months=6,
+        base_price_inr=Decimal(3000),
+    )
+    db.add(plan)
+    await db.flush()
+    claim = PaymentClaim(
+        user_id=user.id,
+        tenant_id=user.tenant_id,
+        plan_template_id=plan.id,
+        price_inr=Decimal(3000),
+        **fields,
+    )
+    db.add(claim)
+    await db.flush()
+    return claim

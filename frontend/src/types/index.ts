@@ -187,6 +187,9 @@ export interface TenantPlan {
   features: string[] | null
   is_active: boolean
   sort_order: number
+  /** Null is no limit. Older servers do not say, and neither for the next. */
+  max_interests?: number | null
+  may_set_price?: boolean
 }
 
 export type SubscriptionStatus = 'active' | 'expired' | 'cancelled'
@@ -207,6 +210,43 @@ export interface Subscription {
   created_by_id: string | null
   created_at: string
   updated_at: string
+  /** Null is no limit. Older servers do not say, and none of the next. */
+  interests_allowed?: number | null
+  /** Only for the member's own plan. */
+  interests_used?: number | null
+  /** Only in the staff's list. */
+  member_name?: string | null
+  profile_id?: string | null
+}
+
+// ── Payments ─────────────────────────────────────────────────────────────────
+export interface Payment {
+  id: string
+  plan_name: string
+  duration_months: number
+  /** A decimal number as text. */
+  price_inr: string
+  reference: string | null
+  has_proof: boolean
+  status: 'waiting' | 'confirmed' | 'refused'
+  created_at: string
+  decided_at: string | null
+}
+
+export interface PaymentRow extends Payment {
+  member_name: string | null
+  profile_id: string | null
+}
+
+export interface PaymentDetail extends PaymentRow {
+  proof_url: string | null
+  note: string | null
+  /** What confirming would do now. Null once it is decided. */
+  starts_at: string | null
+  ends_at: string | null
+  /** Left of the present plan, and included in `ends_at`. */
+  days_added: number
+  same_reference: { member_name: string | null; status: Payment['status']; created_at: string }[]
 }
 
 // ── Tenant ───────────────────────────────────────────────────────────────────
@@ -344,7 +384,14 @@ export interface InterestAllowance {
 }
 
 export interface Message {
-  kind: 'interest_received' | 'interest_accepted' | 'announcement' | 'plan_ending' | 'plan_ended'
+  kind:
+    | 'interest_received'
+    | 'interest_accepted'
+    | 'announcement'
+    | 'plan_started'
+    | 'payment_not_found'
+    | 'plan_ending'
+    | 'plan_ended'
   at: string
   profile_id: string | null
   name: string | null
@@ -354,12 +401,12 @@ export interface Message {
 }
 
 // ── The centre's day ─────────────────────────────────────────────────────────
-export type WaitingKind = 'approval' | 'report'
+export type WaitingKind = 'approval' | 'payment' | 'report'
 
 export interface Today {
   waiting: { kind: WaitingKind; count: number; oldest_at: string | null }[]
   plans_ending: number
-  /** `id` is the profile to approve, or the report. */
+  /** `id` is the profile to approve, the payment to confirm, or the report. */
   longest: { kind: WaitingKind; id: string; name: string | null; since: string }[]
   members: { visible: number; hidden: number; married: number; new_this_month: number }
   setup: Record<SetupStep, boolean>

@@ -10,6 +10,7 @@ from app.stores.zoho.announcements import ZohoAnnouncementStore
 from app.stores.zoho.centres import ZohoCentreStore
 from app.stores.zoho.client import Catalyst, RememberedReads
 from app.stores.zoho.interests import ZohoInterestStore
+from app.stores.zoho.payments import ZohoPaymentStore
 from app.stores.zoho.plans import ZohoPlanStore
 from app.stores.zoho.profiles import ZohoProfileStore
 from app.stores.zoho.safety import ZohoDeviceStore, ZohoSafetyStore
@@ -39,6 +40,9 @@ class ZohoUnitOfWork:
 
     def plans(self, scope: Scope) -> ZohoPlanStore:
         return ZohoPlanStore(self._client, scope, self._undo)
+
+    def payments(self, scope: Scope) -> ZohoPaymentStore:
+        return ZohoPaymentStore(self._client, scope, self._undo)
 
     def safety(self, scope: Scope) -> ZohoSafetyStore:
         return ZohoSafetyStore(self._client, scope, self._undo)

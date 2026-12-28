@@ -6,13 +6,20 @@ import pytest
 from sqlalchemy import func, select
 
 from app.models.membership_plan import MembershipPlanTemplate, MemberSubscription
+from app.models.payment import PaymentClaim
 from app.models.profile import Profile
 from app.models.user import User, UserRole
 from app.routers import notifications
 from app.services import notification
 from app.stores.postgres.unit_of_work import PostgresUnitOfWork
 from tests.conftest import make_tenant, make_user
-from tests.helpers import connect, headers_for, make_admin, make_member
+from tests.helpers import (
+    connect,
+    headers_for,
+    make_admin,
+    make_member,
+    report_payment,
+)
 
 pytestmark = pytest.mark.asyncio
 
@@ -307,6 +314,7 @@ async def test_erase_waits_thirty_days_then_removes_everything(client, db):
     a.profile.photo_keys = ["p1"]
     a.profile.horoscope_key = "h1"
     a.user.avatar_key = "v1"
+    await report_payment(db, a.user, proof_key="r1")
     await _requested(db, a, 29)
     s3 = FakeS3()
     assert await erase_due_accounts(PostgresUnitOfWork(db), s3) == 0
@@ -314,12 +322,13 @@ async def test_erase_waits_thirty_days_then_removes_everything(client, db):
     await _requested(db, a, 31)
     assert await erase_due_accounts(PostgresUnitOfWork(db), s3) == 1
 
-    assert sorted(s3.deleted) == ["h1", "p1", "v1"]
+    assert sorted(s3.deleted) == ["h1", "p1", "r1", "v1"]
     remaining = await db.scalar(
         select(func.count()).select_from(User).where(User.id == a.user.id)
     )
     assert remaining == 0
     assert await db.scalar(select(func.count()).select_from(Profile)) == 1
+    assert await db.scalar(select(func.count()).select_from(PaymentClaim)) == 0
 
 
 async def test_erase_keeps_payment_records_without_personal_details(client, db):
@@ -341,6 +350,7 @@ async def test_erase_keeps_payment_records_without_personal_details(client, db):
             notes="Paid by Test User, 98765",
         )
     )
+    await report_payment(db, a.user, status="confirmed", note="Paid by Test User")
     a.user.phone = "+919876533333"
     await _requested(db, a, 31)
 
@@ -352,6 +362,7 @@ async def test_erase_keeps_payment_records_without_personal_details(client, db):
     sub = (await db.execute(select(MemberSubscription))).scalar_one()
     user = await db.get(User, a.user.id)
     assert float(sub.price_paid_inr) == 999 and sub.notes is None
+    assert await db.scalar(select(func.count()).select_from(PaymentClaim)) == 0
     assert (user.email, user.phone, user.full_name) == (None, None, "Deleted member")
     assert (
         await db.scalar(

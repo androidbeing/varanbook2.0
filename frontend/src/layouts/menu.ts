@@ -25,7 +25,7 @@ export const menus: Record<UserRole, MenuItem[]> = {
     { label: 'today', icon: 'today', to: '/today' },
     { label: 'members', icon: 'people', to: '/members' },
     { label: 'interests', icon: 'heart', to: '/admin/shortlists' },
-    { label: 'payments', icon: 'pay', to: '/admin/membership' },
+    { label: 'payments', icon: 'pay', to: '/payments' },
     { label: 'reports', icon: 'flag', to: '/reports' },
     { label: 'settings', icon: 'settings', to: '/admin/profile' },
   ],

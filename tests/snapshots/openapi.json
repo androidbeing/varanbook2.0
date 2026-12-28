@@ -122,6 +122,7 @@
      "approval",
      "new_member",
      "report",
+     "payment",
      "announcement"
     ],
     "title": "AlertKind",
@@ -737,7 +738,7 @@
       "examples": [
        "profile_photo"
       ],
-      "pattern": "^(profile_photo|horoscope)$",
+      "pattern": "^(profile_photo|horoscope|payment_proof)$",
       "title": "Upload Purpose",
       "type": "string"
      }
@@ -1626,6 +1627,8 @@
        "interest_received",
        "interest_accepted",
        "announcement",
+       "plan_started",
+       "payment_not_found",
        "plan_ending",
        "plan_ended"
       ],
@@ -2122,6 +2125,432 @@
     ],
     "title": "PasswordResetRequest",
     "type": "object"
+   },
+   "PaymentCreate": {
+    "properties": {
+     "plan_template_id": {
+      "format": "uuid",
+      "title": "Plan Template Id",
+      "type": "string"
+     },
+     "proof_key": {
+      "anyOf": [
+       {
+        "maxLength": 255,
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "description": "A file uploaded as `payment_proof`",
+      "title": "Proof Key"
+     },
+     "reference": {
+      "anyOf": [
+       {
+        "pattern": "^[A-Z0-9]{6,35}$",
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "description": "From the payment app: 12 digits for UPI",
+      "title": "Reference"
+     }
+    },
+    "required": [
+     "plan_template_id"
+    ],
+    "title": "PaymentCreate",
+    "type": "object"
+   },
+   "PaymentDecision": {
+    "properties": {
+     "note": {
+      "anyOf": [
+       {
+        "maxLength": 500,
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "description": "Only staff can see it",
+      "title": "Note"
+     }
+    },
+    "title": "PaymentDecision",
+    "type": "object"
+   },
+   "PaymentDetail": {
+    "properties": {
+     "created_at": {
+      "format": "date-time",
+      "title": "Created At",
+      "type": "string"
+     },
+     "days_added": {
+      "title": "Days Added",
+      "type": "integer"
+     },
+     "decided_at": {
+      "anyOf": [
+       {
+        "format": "date-time",
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Decided At"
+     },
+     "duration_months": {
+      "title": "Duration Months",
+      "type": "integer"
+     },
+     "ends_at": {
+      "anyOf": [
+       {
+        "format": "date-time",
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Ends At"
+     },
+     "has_proof": {
+      "title": "Has Proof",
+      "type": "boolean"
+     },
+     "id": {
+      "format": "uuid",
+      "title": "Id",
+      "type": "string"
+     },
+     "member_name": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Member Name"
+     },
+     "note": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Note"
+     },
+     "plan_name": {
+      "title": "Plan Name",
+      "type": "string"
+     },
+     "price_inr": {
+      "title": "Price Inr",
+      "type": "string"
+     },
+     "profile_id": {
+      "anyOf": [
+       {
+        "format": "uuid",
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Profile Id"
+     },
+     "proof_url": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Proof Url"
+     },
+     "reference": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Reference"
+     },
+     "same_reference": {
+      "items": {
+       "$ref": "#/components/schemas/SameReference"
+      },
+      "title": "Same Reference",
+      "type": "array"
+     },
+     "starts_at": {
+      "anyOf": [
+       {
+        "format": "date-time",
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Starts At"
+     },
+     "status": {
+      "$ref": "#/components/schemas/PaymentStatus"
+     }
+    },
+    "required": [
+     "id",
+     "plan_name",
+     "duration_months",
+     "price_inr",
+     "reference",
+     "has_proof",
+     "status",
+     "created_at",
+     "decided_at",
+     "member_name",
+     "profile_id",
+     "proof_url",
+     "note",
+     "starts_at",
+     "ends_at",
+     "days_added",
+     "same_reference"
+    ],
+    "title": "PaymentDetail",
+    "type": "object"
+   },
+   "PaymentPage": {
+    "properties": {
+     "items": {
+      "items": {
+       "$ref": "#/components/schemas/PaymentRow"
+      },
+      "title": "Items",
+      "type": "array"
+     },
+     "page": {
+      "title": "Page",
+      "type": "integer"
+     },
+     "pages": {
+      "title": "Pages",
+      "type": "integer"
+     },
+     "size": {
+      "title": "Size",
+      "type": "integer"
+     },
+     "total": {
+      "title": "Total",
+      "type": "integer"
+     }
+    },
+    "required": [
+     "items",
+     "total",
+     "page",
+     "size",
+     "pages"
+    ],
+    "title": "PaymentPage",
+    "type": "object"
+   },
+   "PaymentRead": {
+    "description": "What the member sees of a payment.",
+    "properties": {
+     "created_at": {
+      "format": "date-time",
+      "title": "Created At",
+      "type": "string"
+     },
+     "decided_at": {
+      "anyOf": [
+       {
+        "format": "date-time",
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Decided At"
+     },
+     "duration_months": {
+      "title": "Duration Months",
+      "type": "integer"
+     },
+     "has_proof": {
+      "title": "Has Proof",
+      "type": "boolean"
+     },
+     "id": {
+      "format": "uuid",
+      "title": "Id",
+      "type": "string"
+     },
+     "plan_name": {
+      "title": "Plan Name",
+      "type": "string"
+     },
+     "price_inr": {
+      "title": "Price Inr",
+      "type": "string"
+     },
+     "reference": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Reference"
+     },
+     "status": {
+      "$ref": "#/components/schemas/PaymentStatus"
+     }
+    },
+    "required": [
+     "id",
+     "plan_name",
+     "duration_months",
+     "price_inr",
+     "reference",
+     "has_proof",
+     "status",
+     "created_at",
+     "decided_at"
+    ],
+    "title": "PaymentRead",
+    "type": "object"
+   },
+   "PaymentRow": {
+    "description": "The same for staff. The names are blank if the account is gone.",
+    "properties": {
+     "created_at": {
+      "format": "date-time",
+      "title": "Created At",
+      "type": "string"
+     },
+     "decided_at": {
+      "anyOf": [
+       {
+        "format": "date-time",
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Decided At"
+     },
+     "duration_months": {
+      "title": "Duration Months",
+      "type": "integer"
+     },
+     "has_proof": {
+      "title": "Has Proof",
+      "type": "boolean"
+     },
+     "id": {
+      "format": "uuid",
+      "title": "Id",
+      "type": "string"
+     },
+     "member_name": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Member Name"
+     },
+     "plan_name": {
+      "title": "Plan Name",
+      "type": "string"
+     },
+     "price_inr": {
+      "title": "Price Inr",
+      "type": "string"
+     },
+     "profile_id": {
+      "anyOf": [
+       {
+        "format": "uuid",
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Profile Id"
+     },
+     "reference": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Reference"
+     },
+     "status": {
+      "$ref": "#/components/schemas/PaymentStatus"
+     }
+    },
+    "required": [
+     "id",
+     "plan_name",
+     "duration_months",
+     "price_inr",
+     "reference",
+     "has_proof",
+     "status",
+     "created_at",
+     "decided_at",
+     "member_name",
+     "profile_id"
+    ],
+    "title": "PaymentRow",
+    "type": "object"
+   },
+   "PaymentStatus": {
+    "enum": [
+     "waiting",
+     "confirmed",
+     "refused"
+    ],
+    "title": "PaymentStatus",
+    "type": "string"
    },
    "PlanTemplateCreate": {
     "description": "Payload for POST /admin/plan-templates (SuperAdmin only).",
@@ -4589,6 +5018,36 @@
     "title": "ReportResolve",
     "type": "object"
    },
+   "SameReference": {
+    "properties": {
+     "created_at": {
+      "format": "date-time",
+      "title": "Created At",
+      "type": "string"
+     },
+     "member_name": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Member Name"
+     },
+     "status": {
+      "$ref": "#/components/schemas/PaymentStatus"
+     }
+    },
+    "required": [
+     "member_name",
+     "status",
+     "created_at"
+    ],
+    "title": "SameReference",
+    "type": "object"
+   },
    "SavedRead": {
     "properties": {
      "fit": {
@@ -5075,6 +5534,12 @@
       "title": "Plan Template Id",
       "type": "string"
      },
+     "replace_active": {
+      "default": false,
+      "description": "End the member's present plan now, and add its days that are left to this one. Otherwise a member with a plan is refused.",
+      "title": "Replace Active",
+      "type": "boolean"
+     },
      "starts_at": {
       "anyOf": [
        {
@@ -5136,6 +5601,39 @@
       "title": "Id",
       "type": "string"
      },
+     "interests_allowed": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Interests Allowed"
+     },
+     "interests_used": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Interests Used"
+     },
+     "member_name": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Member Name"
+     },
      "notes": {
       "anyOf": [
        {
@@ -5170,6 +5668,18 @@
      "price_paid_inr": {
       "title": "Price Paid Inr",
       "type": "string"
+     },
+     "profile_id": {
+      "anyOf": [
+       {
+        "format": "uuid",
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Profile Id"
      },
      "starts_at": {
       "format": "date-time",
@@ -5211,7 +5721,8 @@
      "notes",
      "created_by_id",
      "created_at",
-     "updated_at"
+     "updated_at",
+     "interests_allowed"
     ],
     "title": "SubscriptionRead",
     "type": "object"
@@ -5664,6 +6175,22 @@
       "title": "Is Active",
       "type": "boolean"
      },
+     "max_interests": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Max Interests"
+     },
+     "may_set_price": {
+      "default": false,
+      "title": "May Set Price",
+      "type": "boolean"
+     },
      "name": {
       "title": "Name",
       "type": "string"
@@ -5695,7 +6222,8 @@
      "description",
      "features",
      "is_active",
-     "sort_order"
+     "sort_order",
+     "max_interests"
     ],
     "title": "TenantPlanRead",
     "type": "object"
@@ -6569,6 +7097,7 @@
      "kind": {
       "enum": [
        "approval",
+       "payment",
        "report"
       ],
       "title": "Kind",
@@ -6646,6 +7175,7 @@
      "kind": {
       "enum": [
        "approval",
+       "payment",
        "report"
       ],
       "title": "Kind",
@@ -9091,6 +9621,309 @@
     ]
    }
   },
+  "/payments": {
+   "get": {
+    "description": "The one that waited longest is first.",
+    "operationId": "waiting_payments_payments_get",
+    "parameters": [
+     {
+      "in": "query",
+      "name": "page",
+      "required": false,
+      "schema": {
+       "default": 1,
+       "minimum": 1,
+       "title": "Page",
+       "type": "integer"
+      }
+     },
+     {
+      "in": "query",
+      "name": "size",
+      "required": false,
+      "schema": {
+       "default": 20,
+       "maximum": 100,
+       "minimum": 1,
+       "title": "Size",
+       "type": "integer"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/PaymentPage"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "security": [
+     {
+      "HTTPBearer": []
+     }
+    ],
+    "summary": "Payments to confirm",
+    "tags": [
+     "Payments"
+    ]
+   },
+   "post": {
+    "description": "Refused while another one waits (409), or before the centre's approval.",
+    "operationId": "report_payment_payments_post",
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/PaymentCreate"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "201": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/PaymentRead"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "security": [
+     {
+      "HTTPBearer": []
+     }
+    ],
+    "summary": "Report a payment for a plan",
+    "tags": [
+     "Payments"
+    ]
+   }
+  },
+  "/payments/mine": {
+   "get": {
+    "operationId": "my_payments_payments_mine_get",
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "items": {
+          "$ref": "#/components/schemas/PaymentRead"
+         },
+         "title": "Response My Payments Payments Mine Get",
+         "type": "array"
+        }
+       }
+      },
+      "description": "Successful Response"
+     }
+    },
+    "security": [
+     {
+      "HTTPBearer": []
+     }
+    ],
+    "summary": "My payments, newest first",
+    "tags": [
+     "Payments"
+    ]
+   }
+  },
+  "/payments/{claim_id}": {
+   "get": {
+    "operationId": "payment_payments__claim_id__get",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "claim_id",
+      "required": true,
+      "schema": {
+       "format": "uuid",
+       "title": "Claim Id",
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/PaymentDetail"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "security": [
+     {
+      "HTTPBearer": []
+     }
+    ],
+    "summary": "One payment with its proof",
+    "tags": [
+     "Payments"
+    ]
+   }
+  },
+  "/payments/{claim_id}/confirm": {
+   "post": {
+    "description": "A present plan ends now, and its days that are left are added.",
+    "operationId": "confirm_payment_payments__claim_id__confirm_post",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "claim_id",
+      "required": true,
+      "schema": {
+       "format": "uuid",
+       "title": "Claim Id",
+       "type": "string"
+      }
+     }
+    ],
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/PaymentDecision"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/PaymentRead"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "security": [
+     {
+      "HTTPBearer": []
+     }
+    ],
+    "summary": "The payment arrived: start the plan",
+    "tags": [
+     "Payments"
+    ]
+   }
+  },
+  "/payments/{claim_id}/refuse": {
+   "post": {
+    "description": "The member is told, and may send the payment again.",
+    "operationId": "refuse_payment_payments__claim_id__refuse_post",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "claim_id",
+      "required": true,
+      "schema": {
+       "format": "uuid",
+       "title": "Claim Id",
+       "type": "string"
+      }
+     }
+    ],
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/PaymentDecision"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/PaymentRead"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "security": [
+     {
+      "HTTPBearer": []
+     }
+    ],
+    "summary": "The payment cannot be found",
+    "tags": [
+     "Payments"
+    ]
+   }
+  },
   "/plans": {
    "get": {
     "description": "Returns all active platform plan templates, with the tenant's custom price\napplied wherever an override exists.\n\nAvailable to any authenticated user so members can see plan options.",
@@ -11232,18 +12065,27 @@
     "operationId": "list_subscriptions_subscriptions_get",
     "parameters": [
      {
+      "description": "`ended` is expired or cancelled. `ending` is active until a day of this month, and cannot be searched.",
       "in": "query",
       "name": "status",
       "required": false,
       "schema": {
        "anyOf": [
         {
+         "enum": [
+          "active",
+          "expired",
+          "cancelled",
+          "ended",
+          "ending"
+         ],
          "type": "string"
         },
         {
          "type": "null"
         }
        ],
+       "description": "`ended` is expired or cancelled. `ending` is active until a day of this month, and cannot be searched.",
        "title": "Status"
       }
      },
@@ -11338,7 +12180,7 @@
     ]
    },
    "post": {
-    "description": "Assigns a plan to a member. Automatically computes expires_at from\nstarts_at + plan.duration_months. Captures the effective price as a\nbilling-history snapshot.",
+    "description": "Assigns a plan to a member. Automatically computes expires_at from\nstarts_at + plan.duration_months. Captures the effective price as a\nbilling-history snapshot.\n\nWith `replace_active`, the plan that the member has ends now, and its days\nthat were left are added to the new one.",
     "operationId": "create_subscription_subscriptions_post",
     "requestBody": {
      "content": {

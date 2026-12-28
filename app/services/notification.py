@@ -60,6 +60,18 @@ PLAN_ENDED = Alert(
     "Your plan has ended",
     "உங்கள் திட்டம் முடிவடைந்தது",
 )
+PLAN_STARTED = Alert(
+    AlertKind.PLAN,
+    "plan_started",
+    "Your plan has started",
+    "உங்கள் திட்டம் தொடங்கியது",
+)
+PAYMENT_NOT_FOUND = Alert(
+    AlertKind.PLAN,
+    "payment_not_found",
+    "Your centre could not find your payment",
+    "உங்கள் மையத்தால் உங்கள் கட்டணத்தைக் கண்டறிய முடியவில்லை",
+)
 PROFILE_APPROVED = Alert(
     AlertKind.APPROVAL,
     "profile_approved",
@@ -83,6 +95,12 @@ REPORT_RECEIVED = Alert(
     "report_received",
     "A member sent a report",
     "ஒரு உறுப்பினர் புகார் அனுப்பியுள்ளார்",
+)
+PAYMENT_WAITING = Alert(
+    AlertKind.PAYMENT,
+    "payment_waiting",
+    "A member sent a payment to check",
+    "சரிபார்க்க ஒரு உறுப்பினர் கட்டண விவரம் அனுப்பியுள்ளார்",
 )
 
 

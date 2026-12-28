@@ -21,6 +21,7 @@ class AlertKind(str, enum.Enum):
     APPROVAL = "approval"
     NEW_MEMBER = "new_member"
     REPORT = "report"
+    PAYMENT = "payment"
     ANNOUNCEMENT = "announcement"
 
 
@@ -35,6 +36,7 @@ KINDS_BY_ROLE: dict[UserRole, tuple[AlertKind, ...]] = {
     UserRole.ADMIN: (
         AlertKind.NEW_MEMBER,
         AlertKind.REPORT,
+        AlertKind.PAYMENT,
         AlertKind.ANNOUNCEMENT,
     ),
     UserRole.SUPER_ADMIN: (AlertKind.ANNOUNCEMENT,),

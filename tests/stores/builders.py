@@ -8,6 +8,7 @@ from sqlalchemy import func, select
 
 from app.database import Base
 from app.models.membership_plan import MembershipPlanTemplate, MemberSubscription
+from app.models.payment import PaymentClaim
 from app.models.profile import Gender, Profile, ProfileStatus
 from app.models.shortlist import Shortlist, ShortlistStatus
 from app.models.tenant import Tenant
@@ -74,6 +75,14 @@ async def count_rows(uow: UnitOfWork, model: type[Base]) -> int:
     if isinstance(uow, ZohoUnitOfWork):
         return await ZohoTable(uow._client, model, uow._undo).count({})
     return await uow._session.scalar(select(func.count()).select_from(model))
+
+
+async def add_claim(
+    uow: UnitOfWork, member: User, plan: MembershipPlanTemplate, **fields
+) -> PaymentClaim:
+    return await uow.payments(Scope.centre(member.tenant_id)).add(
+        member, plan_template_id=plan.id, price_inr=plan.base_price_inr, **fields
+    )
 
 
 async def add_block(uow: UnitOfWork, blocker: Profile, blocked: Profile) -> None:

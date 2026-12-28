@@ -16,7 +16,7 @@ export interface ProfilesQuery {
 export interface PresignRequest {
   file_name: string
   content_type: string
-  upload_purpose: 'profile_photo' | 'horoscope'
+  upload_purpose: 'profile_photo' | 'horoscope' | 'payment_proof'
 }
 
 export interface PresignResponse {

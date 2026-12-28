@@ -295,7 +295,7 @@ class FileUploadRequest(BaseModel):
     )
     upload_purpose: str = Field(
         ...,
-        pattern=r"^(profile_photo|horoscope)$",
+        pattern=r"^(profile_photo|horoscope|payment_proof)$",
         examples=["profile_photo"],
     )
 

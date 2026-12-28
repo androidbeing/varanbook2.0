@@ -77,8 +77,10 @@ async def today(uow: Uow, staff: Staff) -> TodayRead:
     reports, unread = await safety.page_reports(
         page=1, page_size=LONGEST, status="open", oldest_first=True
     )
+    claims, payments = await uow.payments(scope).page_waiting(page=1, page_size=LONGEST)
     names = await uow.accounts(scope).get_names(
         {r.reported_user_id for r in reports if r.reported_user_id}
+        | {c.user_id for c in claims}
     )
     longest = [
         WaitingItem(kind="approval", id=p.id, name=p.user.full_name, since=p.created_at)
@@ -92,6 +94,12 @@ async def today(uow: Uow, staff: Staff) -> TodayRead:
         )
         for r in reports
     ]
+    longest += [
+        WaitingItem(
+            kind="payment", id=c.id, name=names.get(c.user_id), since=c.created_at
+        )
+        for c in claims
+    ]
     states = await profiles.count_by_status()
     centre = await uow.centres(scope).get(staff.tenant_id)
     return TodayRead(
@@ -100,6 +108,11 @@ async def today(uow: Uow, staff: Staff) -> TodayRead:
                 kind="approval",
                 count=approvals,
                 oldest_at=people[0].created_at if people else None,
+            ),
+            WaitingWork(
+                kind="payment",
+                count=payments,
+                oldest_at=claims[0].created_at if claims else None,
             ),
             WaitingWork(
                 kind="report",

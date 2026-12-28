@@ -55,7 +55,9 @@ async def erase_due_accounts(uow: UnitOfWork, files: FileStore) -> int:
         try:
             async with uow.savepoint():
                 profile = await uow.profiles(everyone).find_by_account(user.id)
-                for key in _file_keys(user, profile):
+                claims = await uow.payments(everyone).list_of(user.id)
+                proofs = [claim.proof_key for claim in claims if claim.proof_key]
+                for key in _file_keys(user, profile) + proofs:
                     files.delete_object(key)
                 await _erase(uow, user, profile)
         except Exception as exc:
@@ -80,6 +82,7 @@ async def _erase(uow: UnitOfWork, user: User, profile: Profile | None) -> None:
     if profile:
         await uow.profiles(everyone).delete(profile)
     await uow.safety(everyone).remove_blocks_with(user.id)
+    await uow.payments(everyone).remove_all_of(user.id)
     await uow.devices(everyone).forget_all(user.id)
     await accounts.delete_sign_ins(user.id)
 

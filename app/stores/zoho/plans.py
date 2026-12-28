@@ -110,14 +110,14 @@ class ZohoPlanStore:
         *,
         page: int,
         page_size: int,
-        status: SubscriptionStatus | None = None,
+        statuses: Collection[SubscriptionStatus] = (),
         account_id: uuid.UUID | None = None,
         search: str | None = None,
     ) -> tuple[list[MemberSubscription], int]:
         centre_id = self._scope.one_centre()
         wanted: dict[str, Any] = {"tenant_id": centre_id}
-        if status:
-            wanted["status"] = status
+        if statuses:
+            wanted["status"] = list(statuses)
         if account_id:
             wanted["user_id"] = account_id
         start = (page - 1) * page_size
@@ -183,23 +183,34 @@ class ZohoPlanStore:
         return latest
 
     async def list_members_with_plan(self) -> set[uuid.UUID]:
-        rows = await self._memberships.scan(
-            ["user_id"],
-            {
-                "tenant_id": self._scope.one_centre(),
-                "status": SubscriptionStatus.ACTIVE,
-            },
-        )
+        rows = await self._memberships.scan(["user_id"], self._active_here())
         return {uuid.UUID(row["user_id"]) for row in rows}
+
+    def _active_here(self) -> dict[str, Any]:
+        return {
+            "tenant_id": self._scope.one_centre(),
+            "status": SubscriptionStatus.ACTIVE,
+        }
 
     async def count_ending(self, start: datetime, end: datetime) -> int:
         return await self._memberships.count(
-            {
-                "tenant_id": self._scope.one_centre(),
-                "status": SubscriptionStatus.ACTIVE,
-            },
+            self._active_here(),
             at_least={"expires_at": start},
             before={"expires_at": end},
+        )
+
+    async def list_ending(
+        self, start: datetime, end: datetime, *, page: int, page_size: int
+    ) -> list[MemberSubscription]:
+        return await self._with_plans(
+            await self._memberships.select(
+                self._active_here(),
+                at_least={"expires_at": start},
+                before={"expires_at": end},
+                order_by="expires_at",
+                offset=(page - 1) * page_size,
+                limit=page_size,
+            )
         )
 
     async def end_overdue(self, now: datetime) -> list[tuple[MemberSubscription, User]]:

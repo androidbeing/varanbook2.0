@@ -32,7 +32,7 @@ received interests. They pass 56 app tests against a stand-in server, not yet th
 - [ ] T010 [US1] Open the right screen in all three app states in `mobile:lib/services/push_service.dart`
 - [ ] T011 [US1] Ask after the first interest, and add the switches, in `mobile:lib/screens/`
 - [ ] T011a [US1] Let a declined member ask the centre again from My Profile in `mobile:lib/screens/`
-- [ ] T008a [US1] Add the new columns (`users.muted_alerts`, and `filled_for`, `join_step`, `photos_centre_only` and `decline_final` on `profiles`) and the `announcements`, `staff_notes` and `saved_profiles` tables to the Zoho test project with `setup --tables-only --apply`, and send one real alert, when T002 is done and the free allowance renews
+- [ ] T008a [US1] Add the new columns (`users.muted_alerts`, and `filled_for`, `join_step`, `photos_centre_only` and `decline_final` on `profiles`) and the `announcements`, `staff_notes`, `saved_profiles` and `payment_claims` tables to the Zoho test project with `setup --tables-only --apply`, and send one real alert, when T002 is done and the free allowance renews
 - [ ] T008b [US1] Owner: have the Tamil alerts in `app/services/notification.py` checked by a Tamil speaker
 - [X] T012 [P] [US1] Add centre announcements in `app/routers/notifications.py`
 

@@ -160,10 +160,18 @@ async def test_a_centre_sets_its_own_price(client, db, centre):
     tenant, member, plan = centre
     staff = headers_for(await make_user(db, tenant, role=UserRole.ADMIN))
     url, body = f"/plans/{plan.id}/price", {"custom_price_inr": "450"}
+
+    async def may_set_price(headers) -> bool:
+        [seen] = (await client.get("/plans", headers=headers)).json()
+        return seen["may_set_price"]
+
     assert (await client.put(url, json=body, headers=staff)).status_code == 403
+    assert not await may_set_price(staff)
 
     tenant.can_override_plan_prices = True
     await db.flush()
+    assert await may_set_price(staff)
+    assert not await may_set_price(headers_for(member))
 
     async def prices(headers) -> tuple:
         [seen] = (await client.get("/plans", headers=headers)).json()

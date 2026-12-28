@@ -13,6 +13,7 @@ from tests.stores.builders import (
     add_account,
     add_block,
     add_centre,
+    add_claim,
     add_interest,
     add_membership,
     add_plan,
@@ -173,6 +174,27 @@ async def test_staff_notes(uow: UnitOfWork):
         uow.staff_notes(Scope.all_centres())
 
 
+async def test_payments(uow: UnitOfWork):
+    mine, other = await add_centre(uow), await add_centre(uow)
+    member, plan = await add_account(uow, other), await add_plan(uow)
+    theirs = await add_claim(uow, member, plan, reference="432100001234", proof_key="p")
+    payments = uow.payments(Scope.centre(mine.id))
+    assert await payments.get(theirs.id) is None
+    assert await payments.list_of(member.id) == []
+    assert await payments.list_like(theirs) == []
+    assert await payments.page_waiting(page=1, page_size=9) == ([], 0)
+    assert not await payments.is_proof("p")
+    await payments.remove_all_of(member.id)
+    assert await uow.payments(Scope.centre(other.id)).get(theirs.id)
+    for attempt in (
+        payments.add(member, plan_template_id=plan.id, price_inr=1),
+        payments.decide(theirs, note="Taken over"),
+        uow.payments(Scope.all_centres()).page_waiting(page=1, page_size=9),
+    ):
+        with pytest.raises(OutsideScope):
+            await attempt
+
+
 async def test_finding_and_saving(uow: UnitOfWork):
     mine, other = await add_centre(uow), await add_centre(uow)
     me, them = await add_profile(uow, mine), await add_profile(uow, other)
@@ -244,7 +266,9 @@ async def test_plans_and_memberships(uow: UnitOfWork):
     assert await plans.get_membership(theirs.id) is None
     assert await plans.latest_memberships([member.id]) == {}
     assert await plans.list_members_with_plan() == set()
-    assert await plans.count_ending(now - timedelta(1), now + timedelta(1)) == 0
+    dates = now - timedelta(1), now + timedelta(1)
+    assert await plans.count_ending(*dates) == 0
+    assert await plans.list_ending(*dates, page=1, page_size=9) == []
     for search in (None, member.full_name):
         page = await plans.page_memberships(page=1, page_size=9, search=search)
         assert page == ([], 0)

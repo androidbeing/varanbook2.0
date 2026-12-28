@@ -15,7 +15,7 @@ Catchy plan names (seeded in migration 008):
 import uuid
 from datetime import UTC, datetime
 from decimal import Decimal
-from typing import Annotated
+from typing import Annotated, Any, Literal
 
 from fastapi import APIRouter, Depends, HTTPException, Query, status
 
@@ -38,6 +38,8 @@ from app.schemas.membership_plan import (
     TenantPlanRead,
 )
 from app.schemas.tenant import TenantPaymentInfoRead, TenantUpdate
+from app.services.clock import month_of
+from app.services.membership import price_of, start_membership
 from app.stores import NotUnique, Scope, UnitOfWork, get_uow
 from app.stores.interfaces import CentreStore
 
@@ -53,7 +55,7 @@ router = APIRouter(tags=["Membership Plans"])
 # ── Helpers ───────────────────────────────────────────────────────────────────
 
 
-def _subscription_read(sub: MemberSubscription) -> SubscriptionRead:
+def _subscription_read(sub: MemberSubscription, **more: Any) -> SubscriptionRead:
     """Build SubscriptionRead, merging plan template fields."""
     plan = sub.plan_template
     return SubscriptionRead(
@@ -72,32 +74,9 @@ def _subscription_read(sub: MemberSubscription) -> SubscriptionRead:
         created_by_id=sub.created_by_id,
         created_at=sub.created_at,
         updated_at=sub.updated_at,
+        interests_allowed=plan.max_interests if plan else None,
+        **more,
     )
-
-
-def _add_months(dt: datetime, months: int) -> datetime:
-    """Add calendar months to a datetime, clamping day on short months."""
-    month = dt.month - 1 + months
-    year = dt.year + month // 12
-    month = month % 12 + 1
-    day = min(
-        dt.day,
-        [
-            31,
-            29 if year % 4 == 0 and (year % 100 != 0 or year % 400 == 0) else 28,
-            31,
-            30,
-            31,
-            30,
-            31,
-            31,
-            30,
-            31,
-            30,
-            31,
-        ][month - 1],
-    )
-    return dt.replace(year=year, month=month, day=day)
 
 
 def _plan_read(
@@ -116,6 +95,7 @@ def _plan_read(
         features=plan.features,
         is_active=plan.is_active,
         sort_order=plan.sort_order,
+        max_interests=plan.max_interests,
     )
 
 
@@ -211,10 +191,20 @@ async def list_effective_plans(
     Available to any authenticated user so members can see plan options.
     """
     own_prices: dict[uuid.UUID, Decimal] = {}
+    may_set_price = False
     if current_user.tenant_id:
-        own_prices = await uow.plans(Scope.centre(current_user.tenant_id)).list_prices()
+        centre = Scope.centre(current_user.tenant_id)
+        own_prices = await uow.plans(centre).list_prices()
+        if current_user.role == UserRole.ADMIN:
+            tenant = await uow.centres(centre).get(current_user.tenant_id)
+            may_set_price = tenant.can_override_plan_prices
     plans = await uow.plans(Scope.all_centres()).list_plans()
-    return [_plan_read(plan, own_prices.get(plan.id)) for plan in plans]
+    return [
+        _plan_read(plan, own_prices.get(plan.id)).model_copy(
+            update={"may_set_price": may_set_price}
+        )
+        for plan in plans
+    ]
 
 
 @router.put(
@@ -340,7 +330,8 @@ async def get_my_subscription(
     """Returns the most recent active subscription for the authenticated member."""
     if not current_user.tenant_id:
         return None
-    plans = uow.plans(Scope.centre(current_user.tenant_id))
+    centre = Scope.centre(current_user.tenant_id)
+    plans = uow.plans(centre)
     sub = await plans.find_active_membership(current_user)
     if sub is None:
         return None
@@ -354,7 +345,22 @@ async def get_my_subscription(
     if expires < now:
         await plans.update_membership(sub, status=SubscriptionStatus.EXPIRED)
         return None
-    return _subscription_read(sub)
+    own = await uow.profiles(centre).find_by_account(current_user.id)
+    used = 0
+    if own:
+        used = await uow.interests(centre).count_sent_since(own.id, sub.starts_at)
+    # Staff write the notes for each other.
+    return _subscription_read(sub, interests_used=used).model_copy(
+        update={"notes": None}
+    )
+
+
+def _statuses(wanted: str | None) -> tuple[SubscriptionStatus, ...]:
+    if wanted is None:
+        return ()
+    if wanted == "ended":
+        return (SubscriptionStatus.EXPIRED, SubscriptionStatus.CANCELLED)
+    return (SubscriptionStatus(wanted),)
 
 
 @router.get(
@@ -365,43 +371,48 @@ async def get_my_subscription(
 async def list_subscriptions(
     uow: Annotated[UnitOfWork, Depends(get_uow)],
     current_user: Annotated[User, Depends(require_admin)],
-    status_filter: str | None = Query(None, alias="status"),
+    status_filter: Literal["active", "expired", "cancelled", "ended", "ending"]
+    | None = Query(
+        None,
+        alias="status",
+        description="`ended` is expired or cancelled. `ending` is active until a "
+        "day of this month, and cannot be searched.",
+    ),
     user_id: uuid.UUID | None = Query(None),
     search: str | None = Query(None),
     page: int = Query(1, ge=1),
     size: int = Query(20, ge=1, le=100),
 ) -> dict:
-    try:
-        wanted = SubscriptionStatus(status_filter) if status_filter else None
-    except ValueError:
-        raise HTTPException(
-            status_code=422,
-            detail=f"Invalid status value. Use one of: {[s.value for s in SubscriptionStatus]}",
-        )
-    found, total = [], 0
+    found, total, items = [], 0, []
     if current_user.tenant_id:
-        found, total = await uow.plans(
-            Scope.centre(current_user.tenant_id)
-        ).page_memberships(
-            page=page,
-            page_size=size,
-            status=wanted,
-            account_id=user_id,
-            search=(search or "").strip() or None,
-        )
-    items = [_subscription_read(sub) for sub in found]
+        centre = Scope.centre(current_user.tenant_id)
+        plans = uow.plans(centre)
+        if status_filter == "ending":
+            now = datetime.now(UTC)
+            _, next_month = month_of(now)
+            found = await plans.list_ending(now, next_month, page=page, page_size=size)
+            total = await plans.count_ending(now, next_month)
+        else:
+            found, total = await plans.page_memberships(
+                page=page,
+                page_size=size,
+                statuses=_statuses(status_filter),
+                account_id=user_id,
+                search=(search or "").strip() or None,
+            )
+        members = {sub.user_id for sub in found}
+        names = await uow.accounts(centre).get_names(members)
+        profiles = await uow.profiles(centre).ids_by_account(members)
+        items = [
+            _subscription_read(
+                sub,
+                member_name=names.get(sub.user_id),
+                profile_id=profiles.get(sub.user_id),
+            )
+            for sub in found
+        ]
     pages = max(1, -(-total // size))
     return {"items": items, "total": total, "page": page, "size": size, "pages": pages}
-
-
-def _already_subscribed() -> HTTPException:
-    return HTTPException(
-        status_code=409,
-        detail=(
-            "This member already has an active subscription. "
-            "Cancel it before assigning a new plan."
-        ),
-    )
 
 
 @router.post(
@@ -419,6 +430,9 @@ async def create_subscription(
     Assigns a plan to a member. Automatically computes expires_at from
     starts_at + plan.duration_months. Captures the effective price as a
     billing-history snapshot.
+
+    With `replace_active`, the plan that the member has ends now, and its days
+    that were left are added to the new one.
     """
     target_user = None
     if current_user.tenant_id:
@@ -428,30 +442,20 @@ async def create_subscription(
         raise HTTPException(status_code=404, detail="Member not found in this tenant.")
 
     plans = uow.plans(scope)
-    if await plans.find_active_membership(target_user):
-        raise _already_subscribed()
-
     plan = await plans.get_plan(payload.plan_template_id)
     if not plan or not plan.is_active:
         raise HTTPException(status_code=404, detail="Plan template not found.")
 
-    own_price = (await plans.list_prices()).get(plan.id)
-    starts_at = payload.starts_at or datetime.now(UTC)
-    try:
-        sub = await plans.create_membership(
-            user_id=target_user.id,
-            tenant_id=current_user.tenant_id,
-            plan_template_id=plan.id,
-            price_paid_inr=plan.base_price_inr if own_price is None else own_price,
-            starts_at=starts_at,
-            expires_at=_add_months(starts_at, plan.duration_months),
-            status=SubscriptionStatus.ACTIVE,
-            notes=payload.notes,
-            created_by_id=current_user.id,
-        )
-    except NotUnique:
-        # Another staff member assigned a plan between the check above and now.
-        raise _already_subscribed()
+    sub = await start_membership(
+        uow,
+        target_user,
+        plan,
+        price=await price_of(uow, scope, plan),
+        by=current_user,
+        starts_at=payload.starts_at,
+        notes=payload.notes,
+        replace=payload.replace_active,
+    )
     return _subscription_read(sub)
 
 

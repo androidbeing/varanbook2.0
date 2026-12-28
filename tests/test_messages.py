@@ -59,7 +59,7 @@ async def test_messages_come_newest_first(client, db):
 @pytest.mark.parametrize(
     "status, days, kinds",
     [
-        ("active", 30, []),
+        ("active", 30, ["plan_started"]),
         ("active", 1, ["plan_ending"]),
         ("active", -1, ["plan_ended"]),  # the hourly job has not come yet
         ("expired", -1, ["plan_ended"]),

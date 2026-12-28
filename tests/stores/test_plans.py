@@ -117,10 +117,11 @@ async def test_page_of_memberships(uow: UnitOfWork):
         return sorted(names[row.user_id] for row in rows), total
 
     assert await found() == (["Anu", "Banu", "Ravi", "Ravi"], 4)
-    assert await found(status=ACTIVE) == (["Anu", "Banu", "Ravi"], 3)
+    assert await found(statuses=[ACTIVE]) == (["Anu", "Banu", "Ravi"], 3)
     assert await found(account_id=ids["Anu"]) == (["Anu"], 1)
     assert await found(search="NU") == (["Anu", "Banu"], 2)
-    assert await found(search="ravi@ex", status=EXPIRED) == (["Ravi"], 1)
+    assert await found(search="ravi@ex", statuses=[EXPIRED]) == (["Ravi"], 1)
+    assert (await found(statuses=[ACTIVE, EXPIRED]))[1] == 4
     assert await found(search="nobody") == ([], 0)
     for filters, total in (({}, 4), ({"search": "example"}, 4)):
         sizes = [await found(page, 3, **filters) for page in (1, 2, 3)]

@@ -1,6 +1,7 @@
 <!--
   A row of StaffTable, with a <th scope="row"> first. In the list, a cell with
-  class "line" gets its own line, and one with "end" stands at the right.
+  class "line" gets its own line, and one with "end" stands at the right. A
+  "data-head" is shown there before what a cell says.
 -->
 <template>
   <tr role="row" :class="{ stacked }"><slot /></tr>
@@ -37,6 +38,10 @@ tr > :slotted(th) {
 
 .stacked > :slotted(*) {
   padding: 0;
+}
+
+.stacked > :slotted([data-head])::before {
+  content: attr(data-head) ': ';
 }
 
 .stacked > :slotted(.line) {

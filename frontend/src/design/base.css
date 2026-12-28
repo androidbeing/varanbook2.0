@@ -88,6 +88,7 @@ body {
 
 .vb-pair .v-btn {
   flex: 1 1 130px;
+  text-align: center;
 }
 
 .vb-list {

@@ -2,7 +2,7 @@
 routers/messages.py – GET /messages, what happened lately for a member.
 
 Nothing is stored for this: it is read from the interests, the centre's
-announcements and the plan. A message is gone when its cause is.
+announcements, the plan and the last payment. A message is gone when its cause is.
 """
 
 from datetime import UTC, datetime
@@ -12,6 +12,7 @@ from fastapi import APIRouter, Depends
 
 from app.auth.dependencies import get_current_user
 from app.models.membership_plan import MemberSubscription, SubscriptionStatus
+from app.models.payment import PaymentStatus
 from app.models.shortlist import Shortlist, ShortlistStatus
 from app.models.user import User, UserRole
 from app.schemas.message import MessageRead
@@ -29,13 +30,15 @@ def _about_plan(membership: MemberSubscription, now: datetime) -> MessageRead | 
     ends_at = as_utc(membership.expires_at)
     if membership.status == SubscriptionStatus.CANCELLED:
         return None
-    if ends_at <= now:
+    if membership.status == SubscriptionStatus.EXPIRED or ends_at <= now:
         return MessageRead(kind="plan_ended", at=ends_at, ends_at=ends_at)
     if ends_at - WARNING_TIME <= now:
         return MessageRead(
             kind="plan_ending", at=ends_at - WARNING_TIME, ends_at=ends_at
         )
-    return None
+    return MessageRead(
+        kind="plan_started", at=as_utc(membership.created_at), ends_at=ends_at
+    )
 
 
 async def _about_interests(
@@ -94,4 +97,9 @@ async def list_messages(
     membership = (await uow.plans(centre).latest_memberships([user.id])).get(user.id)
     if membership and (message := _about_plan(membership, datetime.now(UTC))):
         messages.append(message)
+    claims = await uow.payments(centre).list_of(user.id)
+    if claims and claims[0].status == PaymentStatus.REFUSED:
+        messages.append(
+            MessageRead(kind="payment_not_found", at=as_utc(claims[0].decided_at))
+        )
     return sorted(messages, key=lambda m: m.at, reverse=True)[:MOST]
