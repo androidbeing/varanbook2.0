@@ -1,0 +1,52 @@
+/* The look approved in specs/005-web-redesign/design.md. */
+:root {
+  --vb-blue: #1565c0;
+  --vb-deep: #0b3d7a;
+  --vb-pale: #eaf2fc;
+  --vb-rose: #b0154f;
+  --vb-rose-pale: #fde9f0;
+  --vb-green: #1b6b3a;
+  --vb-text: #14233a;
+  --vb-quiet: #50607a;
+  --vb-line: #d9e3f0;
+  --vb-font: 'Anek Tamil', system-ui, sans-serif;
+}
+
+body {
+  margin: 0;
+  font-family: var(--vb-font);
+  color: var(--vb-text);
+}
+
+.v-application,
+.v-overlay-container {
+  font-family: var(--vb-font);
+}
+
+/* Vuetify sets letter spacing for Latin text. It breaks up Tamil words. */
+.v-application [class*='text-'],
+.v-btn,
+.v-overlay-container [class*='text-'] {
+  font-family: var(--vb-font) !important;
+  letter-spacing: normal !important;
+}
+
+.v-btn {
+  text-transform: none;
+}
+
+:where(a, button, [tabindex]):focus-visible {
+  outline: 3px solid var(--vb-rose);
+  outline-offset: 2px;
+}
+
+/* The space around the content of a redesigned page. */
+.vb-page {
+  padding: 24px 36px 40px;
+}
+
+@media (max-width: 840px) {
+  .vb-page {
+    padding: 20px 16px 32px;
+  }
+}

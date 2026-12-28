@@ -17,10 +17,10 @@
 
 ## Phase 2: Foundational
 
-- [ ] T005 Add colours, type and shared parts in `frontend/src/design/` and `frontend/src/plugins/vuetify.ts`, and remove the undefined dark mode button
-- [ ] T006 [P] Add English and Tamil with a remembered choice in `frontend/src/locales/`
-- [ ] T007 [P] Add flow tests at three sizes, with accessibility checks, in `frontend/e2e/` and `.github/workflows/ci.yml`
-- [ ] T008 Build the bottom menu, side menu and side-by-side layout in `frontend/src/layouts/AppLayout.vue`
+- [X] T005 Add colours, type and shared parts in `frontend/src/design/` and `frontend/src/plugins/vuetify.ts`, and remove the undefined dark mode button
+- [X] T006 [P] Add English and Tamil with a remembered choice in `frontend/src/locales/`
+- [X] T007 [P] Add flow tests at three sizes, with accessibility checks, in `frontend/e2e/` and `.github/workflows/ci.yml`
+- [X] T008 Build the bottom menu and side menu in `frontend/src/layouts/AppLayout.vue`. The side-by-side layout comes with the first screens that use it (T013, T017)
 
 ## Phase 3: User Story 1 - Join and create a profile (P1)
 

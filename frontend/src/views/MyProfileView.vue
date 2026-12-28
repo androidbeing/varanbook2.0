@@ -149,7 +149,8 @@
                     Height: {{ form.height_cm ?? 165 }} cm
                   </div>
                   <v-slider
-                    v-model="form.height_cm"
+                    :model-value="form.height_cm ?? undefined"
+                    @update:model-value="form.height_cm = $event"
                     :min="60"
                     :max="200"
                     :step="1"
@@ -163,7 +164,8 @@
                     Weight: {{ form.weight_kg ?? 60 }} kg
                   </div>
                   <v-slider
-                    v-model="form.weight_kg"
+                    :model-value="form.weight_kg ?? undefined"
+                    @update:model-value="form.weight_kg = $event"
                     :min="35"
                     :max="120"
                     :step="1"
