@@ -26,7 +26,7 @@
     </div>
     <p v-if="saveFailed" class="failed" role="alert">{{ t('member.failed') }}</p>
 
-    <InterestPanel :profile="match.profile" :name="name" :interest="match.interest" @answered="changed" />
+    <InterestPanel :profile="match.profile" :name="name" :interest="match.interest" />
     <InfoPanel v-if="match.fit.length">
       <FitBars strong :fit="match.fit" />
       <p v-for="line in words.misses(match)" :key="line">{{ line }}</p>
@@ -47,7 +47,7 @@
     <div v-if="maySend" class="foot">
       <v-btn color="primary" size="large" block @click="sending = true">{{ t('interest.send') }}</v-btn>
     </div>
-    <SendInterest v-model="sending" :profile-id="id" :name="name" @sent="changed" />
+    <SendInterest v-model="sending" :profile-id="id" :name="name" @sent="refresh" />
   </article>
 </template>
 
@@ -64,12 +64,12 @@ import { nameAndAge } from '@/design/useDates'
 import HoroscopeLink from '@/flows/today/HoroscopeLink.vue'
 import MemberPhotos from '@/flows/today/MemberPhotos.vue'
 import { useFacts } from '@/flows/today/useFacts'
-import { useShortlistStore } from '@/stores/shortlist'
 import FitBars from './FitBars.vue'
 import InterestPanel from './InterestPanel.vue'
 import SafetyActions from './SafetyActions.vue'
 import SendInterest from './SendInterest.vue'
 import TheirWishes from './TheirWishes.vue'
+import { useRefresh } from './useRefresh'
 import { useWords } from './useWords'
 
 const props = defineProps<{ id: string }>()
@@ -78,7 +78,7 @@ const { t } = useI18n()
 const words = useWords()
 const facts = useFacts()
 const queries = useQueryClient()
-const shortlist = useShortlistStore()
+const refresh = useRefresh()
 
 const { data: match, isError, error, refetch } = useQuery({
   queryKey: computed(() => ['match', props.id]),
@@ -103,14 +103,6 @@ const sending = ref(false)
 const saving = ref(false)
 const saveFailed = ref(false)
 
-/** Reads again what this page changed, here and in the lists. */
-async function changed() {
-  shortlist.reset()
-  await Promise.all([refetch(), refreshLists()])
-}
-const refreshLists = () =>
-  Promise.all(['matches', 'saved', 'waiting'].map((key) => queries.invalidateQueries({ queryKey: [key] })))
-
 async function toggleSaved() {
   const [id, saved] = [props.id, !match.value!.saved]
   saving.value = true
@@ -128,7 +120,7 @@ async function toggleSaved() {
 
 async function blocked() {
   emit('blocked')
-  await refreshLists()
+  await refresh()
 }
 </script>
 

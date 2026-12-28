@@ -2,7 +2,7 @@
 <template>
   <PageHeader v-if="alone" :title="t('person.title')" :back="{ title: t('nav.matches'), to: list }" />
   <PageHeader v-else :title="t('nav.matches')">
-    <v-btn v-if="page && !page.basic" to="/profiles/saved"><AppIcon name="save" :size="20" class="mr-2" />{{ t('matches.saved') }}</v-btn>
+    <v-btn v-if="page && !page.basic" to="/my-interests?tab=saved"><AppIcon name="save" :size="20" class="mr-2" />{{ t('matches.saved') }}</v-btn>
   </PageHeader>
   <div class="vb-page">
     <InfoPanel v-if="!online" class="offline" :title="t('matches.offline')" role="status">

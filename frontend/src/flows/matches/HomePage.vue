@@ -1,6 +1,8 @@
 <!-- M12, and W01 on a computer. -->
 <template>
-  <PageHeader :title="greeting" :subtitle="centre?.tenant_name ?? undefined" />
+  <PageHeader :title="greeting" :subtitle="centre?.tenant_name ?? undefined">
+    <v-btn v-if="page && !page.basic" to="/messages"><AppIcon name="bell" :size="20" class="mr-2" />{{ t('messages.title') }}</v-btn>
+  </PageHeader>
   <div class="vb-page page">
     <InfoPanel v-if="hasNone" :title="t('home.noProfile')">
       <p>{{ t('home.noProfileText') }}</p>
@@ -8,7 +10,7 @@
     </InfoPanel>
     <ApprovalNotice v-if="me && isUnapproved" :profile="me" @asked="refetchMe()" />
 
-    <router-link v-if="waiting?.total" class="answer" to="/my-interests?tab=received">
+    <router-link v-if="waiting?.total" class="answer" to="/my-interests">
       <AppIcon name="heart" :size="28" />
       <span class="words">
         <strong>{{ t('home.waiting', { n: waiting.total }, waiting.total) }}</strong>
@@ -47,8 +49,6 @@ import { computed } from 'vue'
 import { useQuery } from '@tanstack/vue-query'
 import { useI18n } from 'vue-i18n'
 import { matchesApi } from '@/api/matches'
-import { membershipApi } from '@/api/membership_plans'
-import { shortlistApi } from '@/api/shortlist'
 import ApprovalNotice from '@/components/profiles/ApprovalNotice.vue'
 import AppIcon from '@/design/AppIcon.vue'
 import InfoPanel from '@/design/InfoPanel.vue'
@@ -58,7 +58,9 @@ import { useDates } from '@/design/useDates'
 import { completion, nextStep } from '@/flows/join/progress'
 import { useAuthStore } from '@/stores/auth'
 import PersonRow from './PersonRow.vue'
+import { useCentre } from './useCentre'
 import { useMe } from './useMe'
+import { useWaiting } from './useWaiting'
 
 const { t } = useI18n()
 const { since } = useDates()
@@ -74,14 +76,8 @@ const done = computed(() => (me.value ? completion(me.value) : 100))
 const step = computed(() => (me.value ? nextStep(me.value) : null))
 const looking = computed(() => mayLook.value && !hasNone.value)
 
-// The page does without the name.
-const { data: centre } = useQuery({ queryKey: ['payment-info'], queryFn: membershipApi.getPaymentInfo })
-const { data: waiting } = useQuery({
-  queryKey: ['waiting'],
-  queryFn: () => shortlistApi.receivedInterests(1, 100, 'shortlisted'),
-  enabled: looking,
-  staleTime: 0,
-})
+const centre = useCentre()
+const { data: waiting } = useWaiting(looking)
 // The newest come first, so the oldest is known only if all of them are here.
 const oldest = computed(() => {
   const { items = [], total } = waiting.value ?? {}

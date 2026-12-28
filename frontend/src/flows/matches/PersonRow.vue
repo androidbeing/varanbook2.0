@@ -1,8 +1,8 @@
-<!-- Someone in a list of matches. As a tile, the photo is above the words on a wide page. -->
+<!-- Someone in a list of matches. As a tile, the photo is above the words on a wide page.
+     Plain, the list draws the lines. -->
 <template>
-  <router-link :to="to" :class="['person', { tile, on }]" :aria-current="on || undefined">
-    <img v-if="photo" :src="photo" alt="" />
-    <span v-else class="none"><AppIcon name="user" :size="38" /></span>
+  <router-link :to="to" :class="['person', { tile, on, plain }]" :aria-current="on || undefined">
+    <PersonPhoto class="photo" :url="match.photo_url" :file="match.profile.photo_keys?.[0]" />
     <span class="words">
       <strong>{{ nameAndAge(match.profile.full_name || '—', match.profile.date_of_birth) }}</strong>
       <span v-if="about" class="about">{{ about }}</span>
@@ -16,27 +16,18 @@
 <script lang="ts" setup>
 import { computed } from 'vue'
 import type { RouteLocationRaw } from 'vue-router'
-import { useQuery } from '@tanstack/vue-query'
-import { filesApi } from '@/api/profiles'
 import AppIcon from '@/design/AppIcon.vue'
 import { nameAndAge } from '@/design/useDates'
 import type { Match } from '@/types'
 import FitBars from './FitBars.vue'
+import PersonPhoto from './PersonPhoto.vue'
 import { useWords } from './useWords'
 
-const props = defineProps<{ match: Match; to: RouteLocationRaw; tile?: boolean; on?: boolean; remark?: string }>()
+const props = defineProps<{ match: Match; to: RouteLocationRaw; tile?: boolean; on?: boolean; plain?: boolean; remark?: string }>()
 const words = useWords()
 
 const about = computed(() => words.summary(props.match.profile))
 const note = computed(() => props.remark ?? words.interest(props.match.interest))
-
-const key = computed(() => props.match.profile.photo_keys?.[0])
-const { data: asked } = useQuery({
-  queryKey: computed(() => ['file', key.value]),
-  queryFn: async () => (await filesApi.presignGet(key.value!)).url,
-  enabled: computed(() => props.match.photo_url === undefined && !!key.value),
-})
-const photo = computed(() => props.match.photo_url ?? asked.value)
 </script>
 
 <style scoped>
@@ -56,28 +47,14 @@ const photo = computed(() => props.match.photo_url ?? asked.value)
   background: var(--vb-pale);
 }
 
-img,
-.none {
-  flex: none;
+.plain {
+  padding: 0;
+  border: 0;
+}
+
+.photo {
   width: 88px;
   height: 108px;
-  border-radius: 12px;
-  background: var(--vb-pale);
-}
-
-img {
-  object-fit: cover;
-  object-position: top;
-}
-
-.none {
-  display: grid;
-  place-items: center;
-  color: var(--vb-quiet);
-}
-
-.on .none {
-  background: #ffffff;
 }
 
 .words {
@@ -119,8 +96,7 @@ strong {
     border: 0;
   }
 
-  .tile img,
-  .tile .none {
+  .tile .photo {
     width: 100%;
     height: 220px;
     border-radius: 16px;

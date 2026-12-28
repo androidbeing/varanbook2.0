@@ -59,6 +59,7 @@ AIMED = [
     ("DELETE", "/notifications/announcements/{announcement}", {}, None),
     ("POST", "/shortlists/", {}, {"to_profile_id": "{profile}"}),
     ("DELETE", "/shortlists/by-profile/{profile}", {}, None),
+    ("POST", "/shortlists/connections/{profile}/end", {}, None),
     ("PATCH", "/shortlists/{interest}", {}, {"status": "accepted"}),
     ("DELETE", "/shortlists/{interest}", {}, None),
     (
@@ -115,6 +116,7 @@ LISTS = [
     "/matches",
     "/matches/allowance",
     "/saved",
+    "/messages",
     "/self-registration/status",
 ]
 

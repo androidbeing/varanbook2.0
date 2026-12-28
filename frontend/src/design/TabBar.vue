@@ -60,6 +60,11 @@ button[aria-selected='true'] {
   font-weight: 600;
 }
 
+/* A longer word takes more of the row than a short one. */
+.many button {
+  flex-basis: auto;
+}
+
 /* Two rows where four long Tamil words do not fit. */
 @media (max-width: 1100px) {
   :lang(ta) .many {

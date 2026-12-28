@@ -78,3 +78,20 @@ body {
   font-weight: 600;
   text-underline-offset: 3px;
 }
+
+/* Two buttons side by side, or below each other where they do not fit. */
+.vb-pair {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+.vb-pair .v-btn {
+  flex: 1 1 130px;
+}
+
+.vb-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}

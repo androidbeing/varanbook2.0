@@ -17,25 +17,15 @@ export const shortlistApi = {
     return client.delete(`/shortlists/${id}`).then(() => undefined)
   },
 
-  /** Remove a shortlist entry by the target profile's ID */
-  deleteByProfile(toProfileId: string): Promise<void> {
-    return client.delete(`/shortlists/by-profile/${toProfileId}`).then(() => undefined)
-  },
-
-  /** Browse shortlisted profiles – same paginated response shape as GET /profiles/ */
-  shortlistedProfiles(page = 1, size = 12): Promise<PaginatedResponse<Profile>> {
-    return client
-      .get('/shortlists/shortlisted-profiles', { params: { page, size } })
-      .then((r) => r.data)
-  },
-
   /**
    * Sent interests with full recipient profile + status.
    * Used in "My Interests → Sent" tab.
    */
-  sentInterests(page = 1, size = 20): Promise<InterestList> {
+  sentInterests(page = 1, size = 20, status?: string): Promise<InterestList> {
     return client
-      .get('/shortlists/sent-interests', { params: { page, size } })
+      .get('/shortlists/sent-interests', {
+        params: { page, size, ...(status ? { status } : {}) },
+      })
       .then((r) => r.data)
   },
 
@@ -49,6 +39,11 @@ export const shortlistApi = {
         params: { page, size, ...(status ? { status } : {}) },
       })
       .then((r) => r.data)
+  },
+
+  /** Stop sharing phone numbers. Either family can. */
+  endConnection(profileId: string): Promise<void> {
+    return client.post(`/shortlists/connections/${profileId}/end`).then(() => undefined)
   },
 
   /**

@@ -938,6 +938,17 @@
       ],
       "title": "Note"
      },
+     "photo_url": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Photo Url"
+     },
      "profile": {
       "$ref": "#/components/schemas/ProfileRead"
      },
@@ -948,6 +959,11 @@
      },
      "status": {
       "$ref": "#/components/schemas/ShortlistStatus"
+     },
+     "updated_at": {
+      "format": "date-time",
+      "title": "Updated At",
+      "type": "string"
      }
     },
     "required": [
@@ -955,7 +971,9 @@
      "status",
      "note",
      "created_at",
-     "profile"
+     "updated_at",
+     "profile",
+     "photo_url"
     ],
     "title": "InterestRead",
     "type": "object"
@@ -1570,6 +1588,90 @@
      "plan"
     ],
     "title": "MemberRow",
+    "type": "object"
+   },
+   "MessageRead": {
+    "description": "One message. Kinds are added over time, so skip unknown ones.",
+    "properties": {
+     "at": {
+      "format": "date-time",
+      "title": "At",
+      "type": "string"
+     },
+     "body": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Body"
+     },
+     "ends_at": {
+      "anyOf": [
+       {
+        "format": "date-time",
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Ends At"
+     },
+     "kind": {
+      "enum": [
+       "interest_received",
+       "interest_accepted",
+       "announcement",
+       "plan_ending",
+       "plan_ended"
+      ],
+      "title": "Kind",
+      "type": "string"
+     },
+     "name": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Name"
+     },
+     "profile_id": {
+      "anyOf": [
+       {
+        "format": "uuid",
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Profile Id"
+     },
+     "title": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Title"
+     }
+    },
+    "required": [
+     "kind",
+     "at"
+    ],
+    "title": "MessageRead",
     "type": "object"
    },
    "NotificationEnqueue": {
@@ -8620,6 +8722,37 @@
     ]
    }
   },
+  "/messages": {
+   "get": {
+    "description": "The newest first. Staff have their own page for what waits.",
+    "operationId": "list_messages_messages_get",
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "items": {
+          "$ref": "#/components/schemas/MessageRead"
+         },
+         "title": "Response List Messages Messages Get",
+         "type": "array"
+        }
+       }
+      },
+      "description": "Successful Response"
+     }
+    },
+    "security": [
+     {
+      "HTTPBearer": []
+     }
+    ],
+    "summary": "List Messages",
+    "tags": [
+     "Messages"
+    ]
+   }
+  },
   "/notifications/announcements": {
    "get": {
     "operationId": "list_announcements_notifications_announcements_get",
@@ -10618,6 +10751,48 @@
      }
     ],
     "summary": "Unshortlist a profile by its ID (sender only)",
+    "tags": [
+     "Shortlist / Accept"
+    ]
+   }
+  },
+  "/shortlists/connections/{profile_id}/end": {
+   "post": {
+    "description": "Either family can. Both stop seeing what was shown because they accepted.\nNobody is alerted. The interest stays, as \"not going ahead\".",
+    "operationId": "end_connection_shortlists_connections__profile_id__end_post",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "profile_id",
+      "required": true,
+      "schema": {
+       "format": "uuid",
+       "title": "Profile Id",
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "204": {
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "security": [
+     {
+      "HTTPBearer": []
+     }
+    ],
+    "summary": "End a connection",
     "tags": [
      "Shortlist / Accept"
     ]

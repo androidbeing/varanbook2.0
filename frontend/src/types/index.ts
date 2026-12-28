@@ -343,6 +343,16 @@ export interface InterestAllowance {
   left: number | null
 }
 
+export interface Message {
+  kind: 'interest_received' | 'interest_accepted' | 'announcement' | 'plan_ending' | 'plan_ended'
+  at: string
+  profile_id: string | null
+  name: string | null
+  title: string | null
+  body: string | null
+  ends_at: string | null
+}
+
 // ── The centre's day ─────────────────────────────────────────────────────────
 export type WaitingKind = 'approval' | 'report'
 
@@ -479,6 +489,8 @@ export interface InterestEntry {
   note: string | null
   created_at: string
   profile: Profile
+  /** Undefined on older servers, which have to be asked for each picture. */
+  photo_url?: string | null
 }
 
 export interface InterestList {
