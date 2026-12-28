@@ -8,8 +8,8 @@
 
 ## Phase 1: Design (waits for the owner)
 
-- [ ] T001 Owner: approve the wireframes or say what to change
-- [ ] T002 Design one finished screen for each role, in English and Tamil, for approval, linked in `specs/005-web-redesign/design.md`
+- [X] T001 Owner: approve the wireframes or say what to change
+- [X] T002 Design one finished screen for each role, in English and Tamil, for approval, linked in `specs/005-web-redesign/design.md`
 - [ ] T003 Design the full set, with landing, privacy and password reset, linked in `specs/005-web-redesign/design.md`
 - [ ] T004 Owner: try the designs with three families and two staff members
 
