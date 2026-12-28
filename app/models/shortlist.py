@@ -9,7 +9,15 @@ import enum
 import uuid
 from datetime import datetime
 
-from sqlalchemy import DateTime, Enum, ForeignKey, Text, UniqueConstraint, func
+from sqlalchemy import (
+    DateTime,
+    Enum,
+    ForeignKey,
+    String,
+    Text,
+    UniqueConstraint,
+    func,
+)
 from sqlalchemy.dialects.postgresql import UUID
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
@@ -20,6 +28,13 @@ class ShortlistStatus(str, enum.Enum):
     SHORTLISTED = "shortlisted"  # sender expressed interest
     ACCEPTED = "accepted"  # recipient accepted
     REJECTED = "rejected"  # recipient declined
+
+
+class PairStage(str, enum.Enum):
+    """How far two families are after accepting. Only the centre's staff say it."""
+
+    MEETING = "meeting"
+    FIXED = "fixed"
 
 
 class Shortlist(Base):
@@ -76,6 +91,9 @@ class Shortlist(Base):
         default=ShortlistStatus.SHORTLISTED,
     )
     note: Mapped[str | None] = mapped_column(Text, nullable=True)
+    # A PairStage, and what the staff wrote about it. Members see neither.
+    stage: Mapped[str | None] = mapped_column(String(10), nullable=True)
+    stage_note: Mapped[str | None] = mapped_column(String(200), nullable=True)
 
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), server_default=func.now()

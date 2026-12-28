@@ -312,3 +312,45 @@ async def test_a_report_leads_to_the_profile(client, db):
     assert sent.status_code == 201, sent.text
     [report] = (await _get(client, "/safety/reports", staff))["items"]
     assert report["reported_profile_id"] == str(one.profile.id)
+
+
+# ── Pairs of families ─────────────────────────────────────────────────────────
+async def test_staff_follow_two_families(client, db):
+    centre = await make_tenant(db)
+    staff = await make_admin(db, centre)
+    priya = await make_member(db, centre, "female", {"full_name": "Priya"})
+    arun = await make_member(db, centre, "male", {"full_name": "Arun"})
+    ravi = await make_member(db, centre, "male", {"full_name": "Ravi"})
+    waiting = await connect(db, arun, priya, ShortlistStatus.SHORTLISTED)
+    pair = await connect(db, ravi, priya)
+
+    async def at(place: str) -> list:
+        page = await _get(client, "/centre/interests", staff, place=place)
+        assert page["total"] == len(page["items"])
+        return [(p["sender"]["name"], p["note"]) for p in page["items"]]
+
+    async def move(interest, headers=staff, **body) -> int:
+        url = f"/centre/interests/{interest.id}/place"
+        return (await client.put(url, json=body, headers=headers)).status_code
+
+    assert await at("waiting") == [("Arun", None)]
+    assert await at("accepted") == [("Ravi", None)]
+    assert await move(waiting, place="meeting") == 409
+    assert await move(pair, place="waiting") == 422
+    assert await move(pair, headers_for(priya.user), place="fixed") == 403
+    assert await move(pair, place="meeting", note=" Visit on 27 Dec ") == 204
+    assert await at("accepted") == []
+    assert await at("meeting") == [("Ravi", "Visit on 27 Dec")]
+    assert await move(pair, place="fixed") == 204
+    assert await at("fixed") == [("Ravi", None)]
+
+    # The families do not learn what the staff write.
+    seen = await _get(client, "/shortlists/received-interests", headers_for(priya.user))
+    assert "stage" not in str(seen)
+
+    ended = await client.post(
+        f"/shortlists/connections/{ravi.profile.id}/end",
+        headers=headers_for(priya.user),
+    )
+    assert ended.status_code == 204
+    assert await at("fixed") == []

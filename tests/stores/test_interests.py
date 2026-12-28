@@ -121,6 +121,7 @@ async def test_every_list_has_pages(uow: UnitOfWork):
         lambda **part: interests.page_sent(me.user, me.id, status=None, **part),
         lambda **part: interests.page_recipients(me.user, me.id, **part),
         lambda **part: interests.page_pairs(status=None, **part),
+        lambda **part: interests.page_stage("accepted", None, **part),
     ):
         pages = [await read(page=page, page_size=2) for page in (1, 2, 3)]
         assert [(len(rows), total) for rows, total in pages] == [(2, 3), (1, 3), (0, 3)]
@@ -141,3 +142,23 @@ async def test_pairs_have_both_people_even_if_closed(uow: UnitOfWork):
     names = (pair.from_profile.user.full_name, pair.to_profile.user.full_name)
     assert (names, total) == (("One", "Two"), 1)
     assert (await interests.page_pairs(status="rejected", page=1, page_size=9))[1] == 0
+
+
+async def test_pairs_by_stage_are_the_oldest_first(uow: UnitOfWork):
+    centre = await add_centre(uow)
+    me = await add_profile(uow, centre)
+    interests = uow.interests(Scope.centre(centre.id))
+    first, second, third = [
+        await add_interest(uow, me, await add_profile(uow, centre)) for _ in range(3)
+    ]
+    await interests.update(second, stage="meeting", stage_note="Sunday")
+
+    async def at(stage: str | None) -> list:
+        rows, total = await interests.page_stage("accepted", stage, page=1, page_size=9)
+        assert total == len(rows)
+        assert all(row.to_profile.user and row.from_profile.user for row in rows)
+        return [row.id for row in rows]
+
+    assert await at(None) == [first.id, third.id]
+    assert await at("meeting") == [second.id]
+    assert await at("fixed") == []

@@ -1,5 +1,6 @@
 """schemas/centre.py – The centre's day: what waits, and its members."""
 
+import enum
 import uuid
 from datetime import date, datetime
 from decimal import Decimal
@@ -92,6 +93,49 @@ class MemberInterest(BaseModel):
     sent: bool
     status: str
     created_at: datetime
+
+
+# ── Pairs of families ─────────────────────────────────────────────────────────
+class PairPlace(str, enum.Enum):
+    """Where two families stand, from the first interest to the marriage."""
+
+    WAITING = "waiting"  # for an answer
+    ACCEPTED = "accepted"
+    MEETING = "meeting"
+    FIXED = "fixed"
+
+
+class PairPerson(BaseModel):
+    profile_id: uuid.UUID
+    name: str
+
+
+class PairRead(BaseModel):
+    id: uuid.UUID
+    # Who sent the interest, and to whom.
+    sender: PairPerson
+    recipient: PairPerson
+    place: PairPlace
+    # From the staff. Members never see it.
+    note: str | None
+    # When the interest was sent, and when anything last changed.
+    created_at: datetime
+    updated_at: datetime
+
+
+class PairPage(BaseModel):
+    items: list[PairRead]
+    total: int
+    page: int
+    size: int
+    pages: int
+
+
+class PairMove(BaseModel):
+    place: Literal[PairPlace.ACCEPTED, PairPlace.MEETING, PairPlace.FIXED]
+    note: Annotated[
+        str | None, StringConstraints(strip_whitespace=True, max_length=200)
+    ] = None
 
 
 class StaffNoteCreate(BaseModel):

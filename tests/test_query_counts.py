@@ -71,7 +71,12 @@ async def test_queries_do_not_grow(
 @pytest.mark.asyncio
 @pytest.mark.parametrize(
     "path, most",
-    [("/centre/today", 13), ("/centre/members", 5), ("/centre/members/{one}", 11)],
+    [
+        ("/centre/today", 13),
+        ("/centre/members", 5),
+        ("/centre/members/{one}", 11),
+        ("/centre/interests", 3),
+    ],
 )
 async def test_queries_of_staff_do_not_grow(
     client: AsyncClient, db: AsyncSession, path: str, most: int

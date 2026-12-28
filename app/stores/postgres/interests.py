@@ -144,6 +144,18 @@ class PostgresInterestStore:
             query = query.where(Shortlist.status == status)
         return await self._page(query, Shortlist.created_at.desc(), page, page_size)
 
+    async def page_stage(
+        self, status: str, stage: str | None, *, page: int, page_size: int
+    ) -> tuple[list[Shortlist], int]:
+        self._scope.one_centre()
+        query = self._select(
+            Shortlist.status == status, Shortlist.stage == stage
+        ).options(
+            joinedload(Shortlist.from_profile).joinedload(Profile.user),
+            joinedload(Shortlist.to_profile).joinedload(Profile.user),
+        )
+        return await self._page(query, Shortlist.created_at, page, page_size)
+
     async def create(self, **fields: Any) -> Shortlist:
         self._scope.require(fields.get("tenant_id"))
         interest = Shortlist(**fields)

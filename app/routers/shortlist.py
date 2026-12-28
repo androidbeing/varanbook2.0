@@ -414,4 +414,6 @@ async def end_connection(
     if not accepted:
         raise HTTPException(status_code=404, detail="You are not connected.")
     for interest in accepted:
-        await interests.update(interest, status=ShortlistStatus.REJECTED)
+        await interests.update(
+            interest, status=ShortlistStatus.REJECTED, stage=None, stage_note=None
+        )

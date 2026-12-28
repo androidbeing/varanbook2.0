@@ -9,7 +9,7 @@ from fastapi import APIRouter, Depends, HTTPException, Query, status
 from app.auth.dependencies import require_admin
 from app.models.membership_plan import MemberSubscription, SubscriptionStatus
 from app.models.profile import Profile, ProfileStatus
-from app.models.shortlist import Shortlist
+from app.models.shortlist import Shortlist, ShortlistStatus
 from app.models.tenant import Tenant
 from app.models.user import User
 from app.schemas.centre import (
@@ -21,6 +21,11 @@ from app.schemas.centre import (
     MemberPage,
     MemberPlan,
     MemberRow,
+    PairMove,
+    PairPage,
+    PairPerson,
+    PairPlace,
+    PairRead,
     StaffNoteCreate,
     StaffNoteRead,
     TodayRead,
@@ -254,6 +259,76 @@ async def member_overview(
             )
             for p in await uow.profiles(scope).find_alike(profile)
         ],
+    )
+
+
+# ── Pairs of families ─────────────────────────────────────────────────────────
+
+
+def _pair(interest: Shortlist, place: PairPlace) -> PairRead:
+    def person(profile: Profile) -> PairPerson:
+        return PairPerson(profile_id=profile.id, name=profile.user.full_name)
+
+    return PairRead(
+        id=interest.id,
+        sender=person(interest.from_profile),
+        recipient=person(interest.to_profile),
+        place=place,
+        note=interest.stage_note,
+        created_at=interest.created_at,
+        updated_at=interest.updated_at,
+    )
+
+
+def _stage(place: PairPlace) -> str | None:
+    """What is stored for it. The first two places are told by the status."""
+    return place.value if place in (PairPlace.MEETING, PairPlace.FIXED) else None
+
+
+@router.get(
+    "/interests", response_model=PairPage, summary="Pairs of families in one place"
+)
+async def list_pairs(
+    uow: Uow,
+    staff: Staff,
+    place: PairPlace = Query(PairPlace.WAITING),
+    page: int = Query(1, ge=1),
+    size: int = Query(20, ge=1, le=100),
+) -> PairPage:
+    """The oldest interest comes first, as it has waited longest."""
+    is_waiting = place is PairPlace.WAITING
+    status = ShortlistStatus.SHORTLISTED if is_waiting else ShortlistStatus.ACCEPTED
+    interests, total = await uow.interests(Scope.centre(staff.tenant_id)).page_stage(
+        status.value, _stage(place), page=page, page_size=size
+    )
+    return PairPage(
+        items=[_pair(interest, place) for interest in interests],
+        total=total,
+        page=page,
+        size=size,
+        pages=max(1, -(-total // size)),
+    )
+
+
+@router.put(
+    "/interests/{interest_id}/place",
+    status_code=204,
+    summary="Say how far two families are",
+)
+async def move_pair(
+    interest_id: uuid.UUID, body: PairMove, uow: Uow, staff: Staff
+) -> None:
+    """Only after both accepted. The families are not told."""
+    interests = uow.interests(Scope.centre(staff.tenant_id))
+    interest = await interests.get(interest_id)
+    if interest is None:
+        raise HTTPException(status_code=404, detail="Interest not found.")
+    if interest.status != ShortlistStatus.ACCEPTED:
+        raise HTTPException(
+            status_code=409, detail="Both families have to accept first."
+        )
+    await interests.update(
+        interest, stage=_stage(body.place), stage_note=body.note or None
     )
 
 
