@@ -8,6 +8,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.stores.base import Scope
 from app.stores.postgres.accounts import PostgresAccountStore
 from app.stores.postgres.activity import PostgresActivityStore
+from app.stores.postgres.announcements import PostgresAnnouncementStore
 from app.stores.postgres.centres import PostgresCentreStore
 from app.stores.postgres.interests import PostgresInterestStore
 from app.stores.postgres.plans import PostgresPlanStore
@@ -41,6 +42,9 @@ class PostgresUnitOfWork:
 
     def devices(self, scope: Scope) -> PostgresDeviceStore:
         return PostgresDeviceStore(self._session, scope)
+
+    def announcements(self, scope: Scope) -> PostgresAnnouncementStore:
+        return PostgresAnnouncementStore(self._session, scope)
 
     def activity(self, scope: Scope) -> PostgresActivityStore:
         return PostgresActivityStore(self._session, scope)

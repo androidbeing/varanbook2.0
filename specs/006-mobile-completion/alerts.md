@@ -19,3 +19,10 @@ the device was registered with a `locale` that starts with `ta`, and in English 
 - `PATCH /notifications/choices` changes the ones it names.
 - Register a device with `POST /users/me/devices` after each sign-in, and send its `device_token` to
   `POST /auth/logout`. A password reset signs out every device, so it stops alerts to all of them.
+
+## Announcements
+
+- `GET /notifications/announcements` lists the centre's announcements, newest first, with `page` and `size`.
+  A person whom the centre has not approved gets 403 `not_approved`, and no alert either.
+- Staff add one with `POST /notifications/announcements` (`title` up to 100 characters, `body` up to 1,000),
+  and remove one with `DELETE /notifications/announcements/{id}`. Alerts that already arrived stay.

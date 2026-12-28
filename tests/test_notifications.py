@@ -11,6 +11,7 @@ from app.models.profile import ProfileStatus
 from app.models.shortlist import ShortlistStatus
 from app.models.tenant import Tenant
 from app.models.user import UserRole
+from app.routers import notifications
 from app.services import notification
 from app.stores import Scope
 from app.stores.postgres.unit_of_work import PostgresUnitOfWork
@@ -29,7 +30,8 @@ def sent(monkeypatch):
         messages.extend(batch)
         return []
 
-    monkeypatch.setattr(notification, "is_set_up", lambda: True)
+    for module in (notification, notifications):
+        monkeypatch.setattr(module, "is_set_up", lambda: True)
     monkeypatch.setattr(notification, "_send", send)
     return messages
 
@@ -207,6 +209,63 @@ async def test_staff_have_their_own_kinds(client, staff):
             "/notifications/choices", json=wrong, headers=headers
         )
         assert answer.status_code == 422
+
+
+# ── Announcements ─────────────────────────────────────────────────────────────
+WORDS = {"title": "Meeting on Sunday", "body": "At 10 in the hall."}
+
+
+async def test_an_announcement_reaches_approved_members(
+    client, db, centre, staff, couple, sent
+):
+    ravi, anu = couple
+    waiting = await make_member(db, centre, status=ProfileStatus.PENDING)
+    for user, token in (
+        (ravi.user, "his"),
+        (anu.user, "hers"),
+        (waiting.user, "waiting"),
+        (staff, "desk"),
+    ):
+        await _add_device(db, user, token)
+    anu.user.muted_alerts = ["announcement"]
+    await db.flush()
+    url = "/notifications/announcements"
+
+    added = await client.post(url, json=WORDS, headers=headers_for(staff))
+    assert added.status_code == 201, added.text
+    assert [(m.token, m.type, m.title, m.body) for m in sent] == [
+        ("his", "announcement", WORDS["title"], WORDS["body"])
+    ]
+    # It can still be read without the alert.
+    page = (await client.get(url, headers=anu.headers)).json()
+    assert (page["items"], page["total"]) == ([added.json()], 1)
+    refused = await client.get(url, headers=waiting.headers)
+    assert (refused.status_code, refused.json()["code"]) == (403, "not_approved")
+
+    one = f"{url}/{added.json()['id']}"
+    assert (await client.delete(one, headers=ravi.headers)).status_code == 403
+    assert (await client.delete(one, headers=headers_for(staff))).status_code == 204
+    assert (await client.get(url, headers=ravi.headers)).json()["total"] == 0
+
+
+async def test_announcements_are_kept_without_firebase(client, staff, couple):
+    url = "/notifications/announcements"
+    added = await client.post(url, json=WORDS, headers=headers_for(staff))
+    assert added.status_code == 201
+    assert (await client.get(url, headers=couple[0].headers)).json()["total"] == 1
+
+
+async def test_who_can_announce_what(client, db, staff, couple):
+    url = "/notifications/announcements"
+    platform = headers_for(await make_user(db, None, role=UserRole.SUPER_ADMIN))
+    for headers, words, expected in (
+        (couple[0].headers, WORDS, 403),
+        (platform, WORDS, 403),
+        (headers_for(staff), {**WORDS, "title": "  "}, 422),
+        (headers_for(staff), {**WORDS, "body": "x" * 1001}, 422),
+    ):
+        answer = await client.post(url, json=words, headers=headers)
+        assert answer.status_code == expected, answer.text
 
 
 # ── Signing out ───────────────────────────────────────────────────────────────

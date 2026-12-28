@@ -114,6 +114,7 @@
     "type": "object"
    },
    "AlertKind": {
+    "description": "What a person can switch off.",
     "enum": [
      "interest_received",
      "interest_accepted",
@@ -125,6 +126,89 @@
     ],
     "title": "AlertKind",
     "type": "string"
+   },
+   "AnnouncementCreate": {
+    "properties": {
+     "body": {
+      "maxLength": 1000,
+      "minLength": 1,
+      "title": "Body",
+      "type": "string"
+     },
+     "title": {
+      "maxLength": 100,
+      "minLength": 1,
+      "title": "Title",
+      "type": "string"
+     }
+    },
+    "required": [
+     "title",
+     "body"
+    ],
+    "title": "AnnouncementCreate",
+    "type": "object"
+   },
+   "AnnouncementList": {
+    "properties": {
+     "items": {
+      "items": {
+       "$ref": "#/components/schemas/AnnouncementRead"
+      },
+      "title": "Items",
+      "type": "array"
+     },
+     "page": {
+      "title": "Page",
+      "type": "integer"
+     },
+     "size": {
+      "title": "Size",
+      "type": "integer"
+     },
+     "total": {
+      "title": "Total",
+      "type": "integer"
+     }
+    },
+    "required": [
+     "items",
+     "total",
+     "page",
+     "size"
+    ],
+    "title": "AnnouncementList",
+    "type": "object"
+   },
+   "AnnouncementRead": {
+    "properties": {
+     "body": {
+      "title": "Body",
+      "type": "string"
+     },
+     "created_at": {
+      "format": "date-time",
+      "title": "Created At",
+      "type": "string"
+     },
+     "id": {
+      "format": "uuid",
+      "title": "Id",
+      "type": "string"
+     },
+     "title": {
+      "title": "Title",
+      "type": "string"
+     }
+    },
+    "required": [
+     "id",
+     "title",
+     "body",
+     "created_at"
+    ],
+    "title": "AnnouncementRead",
+    "type": "object"
    },
    "AppConfig": {
     "properties": {
@@ -6771,8 +6855,157 @@
     ]
    }
   },
+  "/notifications/announcements": {
+   "get": {
+    "operationId": "list_announcements_notifications_announcements_get",
+    "parameters": [
+     {
+      "in": "query",
+      "name": "page",
+      "required": false,
+      "schema": {
+       "default": 1,
+       "minimum": 1,
+       "title": "Page",
+       "type": "integer"
+      }
+     },
+     {
+      "in": "query",
+      "name": "size",
+      "required": false,
+      "schema": {
+       "default": 20,
+       "maximum": 100,
+       "minimum": 1,
+       "title": "Size",
+       "type": "integer"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/AnnouncementList"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "security": [
+     {
+      "HTTPBearer": []
+     }
+    ],
+    "summary": "My centre's announcements, newest first",
+    "tags": [
+     "Push Notifications"
+    ]
+   },
+   "post": {
+    "description": "Kept for reading in the app, and sent to the phones of those who want it.",
+    "operationId": "add_announcement_notifications_announcements_post",
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/AnnouncementCreate"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "201": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/AnnouncementRead"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "security": [
+     {
+      "HTTPBearer": []
+     }
+    ],
+    "summary": "Tell everyone in the centre something",
+    "tags": [
+     "Push Notifications"
+    ]
+   }
+  },
+  "/notifications/announcements/{announcement_id}": {
+   "delete": {
+    "description": "Alerts that already arrived stay on the phones.",
+    "operationId": "delete_announcement_notifications_announcements__announcement_id__delete",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "announcement_id",
+      "required": true,
+      "schema": {
+       "format": "uuid",
+       "title": "Announcement Id",
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "204": {
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "security": [
+     {
+      "HTTPBearer": []
+     }
+    ],
+    "summary": "Remove an announcement",
+    "tags": [
+     "Push Notifications"
+    ]
+   }
+  },
   "/notifications/broadcast": {
    "post": {
+    "deprecated": true,
     "description": "Sent after the answer, to every device of each active person who wants it.",
     "operationId": "broadcast_notification_notifications_broadcast_post",
     "parameters": [
@@ -6823,7 +7056,7 @@
       "HTTPBearer": []
      }
     ],
-    "summary": "Send a message to everyone in the centre",
+    "summary": "Send a message to everyone in the centre, without keeping it",
     "tags": [
      "Push Notifications"
     ]

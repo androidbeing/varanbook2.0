@@ -6,6 +6,7 @@ from contextlib import AbstractAsyncContextManager, asynccontextmanager
 from app.stores.base import Scope
 from app.stores.zoho.accounts import ZohoAccountStore
 from app.stores.zoho.activity import ZohoActivityStore
+from app.stores.zoho.announcements import ZohoAnnouncementStore
 from app.stores.zoho.centres import ZohoCentreStore
 from app.stores.zoho.client import Catalyst, RememberedReads
 from app.stores.zoho.interests import ZohoInterestStore
@@ -42,6 +43,9 @@ class ZohoUnitOfWork:
 
     def devices(self, scope: Scope) -> ZohoDeviceStore:
         return ZohoDeviceStore(self._client, scope, self._undo)
+
+    def announcements(self, scope: Scope) -> ZohoAnnouncementStore:
+        return ZohoAnnouncementStore(self._client, scope, self._undo)
 
     def activity(self, scope: Scope) -> ZohoActivityStore:
         return ZohoActivityStore(self._client, scope, self._undo)
