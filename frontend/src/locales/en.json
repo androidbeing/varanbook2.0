@@ -91,6 +91,18 @@
     "title": "Enter the 6-digit code",
     "tooMany": "Too many tries. Please wait a while and try again."
   },
+  "connection": {
+    "ask": "Ask my centre",
+    "end": "End this connection",
+    "endText": "You will not see each other’s phone number any more. They are not sent a message.",
+    "endTitle": "End the connection with {name}?",
+    "help": "Would you like the centre to help?",
+    "helpText": "The centre can speak with both families and arrange the first meeting.",
+    "message": "Hello, this is {me}. {name} and I have both accepted on Varanbook. Could you help our families meet?",
+    "none": "You and {name} are not connected",
+    "open": "Open the profile",
+    "title": "You are connected"
+  },
   "continue": "Continue",
   "email": "Email",
   "emailWrong": "Please check the email address",
@@ -156,6 +168,31 @@
     "send": "Send interest",
     "title": "Send interest to {name}?"
   },
+  "interests": {
+    "came": "Received {time}",
+    "connected": "Connected",
+    "look": "See the matches",
+    "noneConnected": "No connected families yet",
+    "noneConnectedText": "When both sides accept, you see each other’s phone number here.",
+    "noneReceived": "Nothing is waiting for you",
+    "noneReceivedText": "When a family would like to talk with you, it shows here.",
+    "noneSent": "You have not sent an interest yet",
+    "noneSentText": "Open a profile you like and choose “Send interest”.",
+    "received": "Received",
+    "receivedCount": "Received {n}",
+    "saved": "Saved",
+    "seeContact": "See contact",
+    "sent": "Sent",
+    "status": {
+      "accepted": "Accepted",
+      "rejected": "Not going ahead",
+      "shortlisted": "Waiting for answer"
+    },
+    "takeBack": "Take back",
+    "takeBackText": "They will not see it any more. You can send a new one later.",
+    "takeBackTitle": "Take back your interest in {name}?",
+    "went": "Sent {time}"
+  },
   "join": {
     "agree": "I agree that the centre may keep this profile and show it to its members.",
     "agreeFirst": "Please tick this to join",
@@ -201,7 +238,6 @@
     "savedNoneText": "Open a profile and choose Save to find it here again.",
     "savedOn": "Saved {time}",
     "savedPrivate": "Only you can see this list.",
-    "savedTitle": "Saved profiles",
     "search": "Search",
     "sort": {
       "fit": "Best fit first",
@@ -349,6 +385,17 @@
       "suspended": "Hidden"
     },
     "title": "Members"
+  },
+  "messages": {
+    "accepted": "{name} accepted your interest",
+    "earlier": "Earlier",
+    "none": "No messages yet",
+    "noneText": "Interests, answers and news from your centre show here.",
+    "planEnded": "Your plan ended on {date}",
+    "planEnding": "Your plan ends on {date}",
+    "received": "{name}’s family sent you an interest",
+    "title": "Messages",
+    "today": "Today"
   },
   "nav": {
     "centres": "Centres",

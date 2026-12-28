@@ -119,7 +119,7 @@ test('home shows who waits, the best matches and what is missing', async ({ page
   await expectSound(page)
 
   await page.getByRole('link', { name: /2 families are waiting/ }).click()
-  await expect(page).toHaveURL('/my-interests?tab=received')
+  await expect(page).toHaveURL('/my-interests')
   await expect(page.getByRole('tab', { name: /Received/ })).toHaveAttribute('aria-selected', 'true')
 })
 
@@ -338,12 +338,12 @@ test('older servers still show and connect people', async ({ page }) => {
 
 test('these pages are only for members', async ({ page }) => {
   await signIn(page, 'admin')
-  for (const [path, own] of [['/home', '/today'], ['/profiles', '/members'], ['/profiles/p1', '/members/p1'], ['/profiles/saved', '/members']]) {
+  for (const [path, own] of [['/home', '/today'], ['/profiles', '/members'], ['/profiles/p1', '/members/p1'], ['/my-interests', '/admin/shortlists'], ['/my-interests/p1', '/members/p1'], ['/messages', '/today']]) {
     await page.goto(path)
     await expect(page).toHaveURL(own)
   }
   await signIn(page, 'super_admin')
-  for (const path of ['/home', '/profiles', '/profiles/p1', '/profiles/saved']) {
+  for (const path of ['/home', '/profiles', '/profiles/p1', '/my-interests', '/messages']) {
     await page.goto(path)
     await expect(page).toHaveURL('/dashboard')
   }
@@ -351,7 +351,7 @@ test('these pages are only for members', async ({ page }) => {
 
 test('every page fits in Tamil', async ({ page }) => {
   await page.addInitScript(() => localStorage.setItem('language', 'ta'))
-  for (const path of ['/home', '/profiles?age_min=27&marital=divorced', '/profiles/p1', '/profiles/p2', '/profiles/p3', '/profiles/saved']) {
+  for (const path of ['/home', '/profiles?age_min=27&marital=divorced', '/profiles/p1', '/profiles/p2', '/profiles/p3']) {
     await open(page, path)
     await expect(page.getByRole('heading', { level: 1 })).toBeVisible()
     await expect(page.getByRole('progressbar')).toHaveCount(0)

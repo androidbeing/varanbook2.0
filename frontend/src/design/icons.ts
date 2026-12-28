@@ -22,6 +22,8 @@ export const icons = {
     'M4 8h4l1.500-3h5L16 8h4v11H4zM12 10.500a3 3 0 1 0 0 6 3 3 0 0 0 0-6z',
   save: 'M7 4h10v16l-5-4-5 4z',
   filter: 'M4 6h16M7 12h10M10 18h4',
+  bell: 'M6 17V11a6 6 0 0 1 12 0v6l1.500 2h-15zM10 21h4',
+  clock: 'M12 4a8 8 0 1 0 0 16 8 8 0 0 0 0-16zM12 8v4l3 2',
   check: 'M5 12.5l4.5 4.5L19 7',
 } as const
 

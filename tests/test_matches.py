@@ -6,20 +6,11 @@ import pytest
 
 from app.models.partner_preference import PartnerPreference
 from app.models.shortlist import ShortlistStatus
-from app.routers import matches
 from app.services.clock import month_of
 from tests.conftest import make_tenant
 from tests.helpers import connect, join_plan, make_admin, make_member
 
 pytestmark = pytest.mark.asyncio
-
-
-@pytest.fixture(autouse=True)
-def _photo_links(monkeypatch):
-    """No test may need the keys of the file store."""
-    monkeypatch.setattr(
-        matches._s3, "generate_presigned_get", lambda key: f"https://files/{key}"
-    )
 
 
 SHOWN = {

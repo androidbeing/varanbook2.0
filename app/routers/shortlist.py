@@ -8,6 +8,7 @@ Endpoints:
   GET    /shortlists/shortlisted-profiles        – paginated Profile objects for shortlisted profiles
   PATCH  /shortlists/{id}                        – accept or reject
   DELETE /shortlists/{id}                        – withdraw (sender only)
+  POST   /shortlists/connections/{profile_id}/end – stop sharing phone numbers
   DELETE /shortlists/by-profile/{to_profile_id} – unshortlist by profile ID
 """
 
@@ -28,6 +29,7 @@ from app.auth.dependencies import require_admin, require_member
 from app.models.profile import Profile
 from app.models.shortlist import Shortlist, ShortlistStatus
 from app.models.user import User
+from app.schemas.profile import ProfileRead
 from app.schemas.shortlist import (
     InterestList,
     InterestRead,
@@ -46,10 +48,12 @@ from app.services.notification import (
     alert_people,
 )
 from app.services.profile_access import assert_reachable, read_for_viewer
+from app.services.s3 import S3Service
 from app.stores import NotUnique, Scope, UnitOfWork, get_uow
 from app.stores.interfaces import InterestStore
 
 router = APIRouter(prefix="/shortlists", tags=["Shortlist / Accept"])
+_s3 = S3Service()
 
 
 async def _get_caller_profile(current_user: User, uow: UnitOfWork) -> Profile:
@@ -75,6 +79,19 @@ async def _get_interest(
     if not entry:
         raise HTTPException(status_code=404, detail="Shortlist entry not found.")
     return entry
+
+
+def _interest_read(interest: Shortlist, profile: ProfileRead) -> InterestRead:
+    keys = profile.photo_keys
+    return InterestRead(
+        shortlist_id=interest.id,
+        status=interest.status,
+        note=interest.note,
+        created_at=interest.created_at,
+        updated_at=interest.updated_at,
+        profile=profile,
+        photo_url=_s3.generate_presigned_get(keys[0]) if keys else None,
+    )
 
 
 @router.post(
@@ -279,16 +296,7 @@ async def list_sent_interests(
         current_user, caller.id, status=status_filter, page=page, page_size=size
     )
     profiles = await read_for_viewer(uow, current_user, [r.to_profile for r in rows])
-    items = [
-        InterestRead(
-            shortlist_id=r.id,
-            status=r.status,
-            note=r.note,
-            created_at=r.created_at,
-            profile=profile,
-        )
-        for r, profile in zip(rows, profiles)
-    ]
+    items = [_interest_read(r, profile) for r, profile in zip(rows, profiles)]
     pages = max(1, -(-total // size))
     return InterestList(items=items, total=total, page=page, size=size, pages=pages)
 
@@ -311,16 +319,7 @@ async def list_received_interests(
         current_user, caller.id, status=status_filter, page=page, page_size=size
     )
     profiles = await read_for_viewer(uow, current_user, [r.from_profile for r in rows])
-    items = [
-        InterestRead(
-            shortlist_id=r.id,
-            status=r.status,
-            note=r.note,
-            created_at=r.created_at,
-            profile=profile,
-        )
-        for r, profile in zip(rows, profiles)
-    ]
+    items = [_interest_read(r, profile) for r, profile in zip(rows, profiles)]
     pages = max(1, -(-total // size))
     return InterestList(items=items, total=total, page=page, size=size, pages=pages)
 
@@ -386,3 +385,33 @@ async def delete_shortlist(
         raise HTTPException(status_code=403, detail="Only the sender can withdraw.")
 
     await _interests(caller, uow).delete(entry)
+
+
+@router.post(
+    "/connections/{profile_id}/end",
+    status_code=status.HTTP_204_NO_CONTENT,
+    summary="End a connection",
+)
+async def end_connection(
+    profile_id: uuid.UUID,
+    uow: Annotated[UnitOfWork, Depends(get_uow)],
+    current_user: Annotated[User, Depends(require_member)],
+) -> None:
+    """
+    Either family can. Both stop seeing what was shown because they accepted.
+    Nobody is alerted. The interest stays, as "not going ahead".
+    """
+    caller = await _get_caller_profile(current_user, uow)
+    interests = _interests(caller, uow)
+    accepted = [
+        interest
+        for interest in (
+            await interests.find(caller.id, profile_id),
+            await interests.find(profile_id, caller.id),
+        )
+        if interest and interest.status == ShortlistStatus.ACCEPTED
+    ]
+    if not accepted:
+        raise HTTPException(status_code=404, detail="You are not connected.")
+    for interest in accepted:
+        await interests.update(interest, status=ShortlistStatus.REJECTED)

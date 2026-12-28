@@ -3,6 +3,7 @@ import type {
   Match,
   MatchInterest,
   MatchPage,
+  Message,
   SavedMatch,
   ShortlistEntry,
 } from '@/types'
@@ -72,6 +73,11 @@ export const matchesApi = {
   /** Null from an older server, which says so only when an interest is sent. */
   allowance(): Promise<InterestAllowance | null> {
     return ifKnown(client.get('/matches/allowance').then((r) => r.data))
+  },
+
+  /** What happened lately, the newest first. Null from an older server. */
+  messages(): Promise<Message[] | null> {
+    return ifKnown(client.get('/messages').then((r) => r.data))
   },
 
   /** Null from an older server. */

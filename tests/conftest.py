@@ -27,6 +27,10 @@ from sqlalchemy.ext.asyncio import (
 )
 from sqlalchemy.pool import NullPool
 
+# Links to files are signed on this computer, so any keys do.
+os.environ.setdefault("AWS_ACCESS_KEY_ID", "test")
+os.environ.setdefault("AWS_SECRET_ACCESS_KEY", "test")
+
 from app.database import Base, get_db
 from app.main import create_app
 from app.middleware.audit import AuditMiddleware

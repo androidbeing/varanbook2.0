@@ -7,6 +7,7 @@ from httpx import AsyncClient
 
 from app.models.shortlist import ShortlistStatus
 from app.models.tenant import Tenant
+from app.routers import shortlist
 from app.services.email import EmailService
 from tests.conftest import make_tenant, make_user
 from tests.helpers import (
@@ -264,3 +265,58 @@ async def test_sent_interests_by_status(client: AsyncClient, db):
     assert await sent({"status": "accepted"}) == (200, 1)
     assert await sent({"status": "shortlisted"}) == (200, 0)
     assert (await sent({"status": "unknown"}))[0] == 422
+
+
+# ── Ending a connection ───────────────────────────────────────────────────────
+@pytest.mark.parametrize("ends", ["sender", "recipient"])
+async def test_either_family_can_end_a_connection(client: AsyncClient, db, ends):
+    centre = await make_tenant(db)
+    ravi = await make_member(db, centre, "male", mobile="+919800000001")
+    anu = await make_member(db, centre, "female", mobile="+919800000002")
+    await connect(db, ravi, anu)
+    await connect(db, anu, ravi)
+    me, other = (ravi, anu) if ends == "sender" else (anu, ravi)
+
+    async def phones():
+        return [
+            (await client.get(f"/profiles/{b.profile.id}", headers=a.headers)).json()[
+                "mobile"
+            ]
+            for a, b in ((ravi, anu), (anu, ravi))
+        ]
+
+    assert await phones() == ["+919800000002", "+919800000001"]
+    url = f"/shortlists/connections/{other.profile.id}/end"
+    assert (await client.post(url, headers=me.headers)).status_code == 204
+    assert await phones() == [None, None]
+    assert (await client.post(url, headers=me.headers)).status_code == 404
+
+
+async def test_an_unanswered_interest_is_no_connection(client: AsyncClient, db):
+    centre = await make_tenant(db)
+    ravi, anu = await make_member(db, centre), await make_member(db, centre, "female")
+    await connect(db, ravi, anu, SENT)
+    url = f"/shortlists/connections/{anu.profile.id}/end"
+    assert (await client.post(url, headers=ravi.headers)).status_code == 404
+
+
+async def test_interests_come_with_a_photo_link(client: AsyncClient, db, monkeypatch):
+    monkeypatch.setattr(
+        shortlist._s3, "generate_presigned_get", lambda key: f"https://files/{key}"
+    )
+    centre = await make_tenant(db)
+    ravi = await make_member(db, centre)
+    anu = await make_member(
+        db, centre, "female", photo_keys=["a.jpg"], photo_visible=True
+    )
+    shy = await make_member(
+        db, centre, "female", photo_keys=["b.jpg"], photo_visible=False
+    )
+    for one in (anu, shy):
+        await connect(db, ravi, one, SENT)
+    answer = await client.get("/shortlists/sent-interests", headers=ravi.headers)
+    links = {i["profile"]["id"]: i["photo_url"] for i in answer.json()["items"]}
+    assert links == {
+        str(anu.profile.id): "https://files/a.jpg",
+        str(shy.profile.id): None,
+    }

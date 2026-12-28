@@ -165,13 +165,7 @@ const router = createRouter({
           beforeEnter: forStaff,
           meta: { redesigned: true },
         },
-        {
-          path: 'profiles/saved',
-          name: 'saved',
-          component: () => import('@/flows/matches/SavedPage.vue'),
-          beforeEnter: forMembers(() => '/members'),
-          meta: { redesigned: true },
-        },
+        { path: 'profiles/saved', redirect: '/my-interests?tab=saved' },
         {
           // With somebody's id, that person is open too.
           path: 'profiles/:id?',
@@ -185,7 +179,24 @@ const router = createRouter({
         {
           path: 'my-interests',
           name: 'my-interests',
-          component: () => import('@/views/MyInterestsView.vue'),
+          component: () => import('@/flows/matches/InterestsPage.vue'),
+          beforeEnter: forMembers(() => '/admin/shortlists'),
+          meta: { redesigned: true },
+        },
+        {
+          path: 'my-interests/:id',
+          name: 'connection',
+          component: () => import('@/flows/matches/ConnectionPage.vue'),
+          props: true,
+          beforeEnter: forMembers(({ params }) => `/members/${params.id}`),
+          meta: { redesigned: true },
+        },
+        {
+          path: 'messages',
+          name: 'messages',
+          component: () => import('@/flows/matches/MessagesPage.vue'),
+          beforeEnter: forMembers(() => '/today'),
+          meta: { redesigned: true },
         },
         {
           path: 'my-profile',

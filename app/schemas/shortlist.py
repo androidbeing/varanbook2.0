@@ -92,7 +92,11 @@ class InterestRead(BaseModel):
     status: ShortlistStatus
     note: str | None
     created_at: datetime
+    # When it was answered, if it was.
+    updated_at: datetime
     profile: ProfileRead
+    # Opens the first photo for 15 minutes, if the viewer may see it.
+    photo_url: str | None
 
 
 class InterestList(BaseModel):
