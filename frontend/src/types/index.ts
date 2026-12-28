@@ -32,6 +32,7 @@ export interface User {
 export type Gender = 'male' | 'female' | 'other'
 export type MaritalStatus = 'never_married' | 'divorced' | 'widowed' | 'awaiting_divorce'
 export type ProfileStatus = 'draft' | 'active' | 'suspended' | 'matched' | 'pending' | 'declined'
+export type ProfileFor = 'self' | 'daughter' | 'son' | 'relative'
 export type Rashi = 'mesha' | 'vrishabha' | 'mithuna' | 'karka' | 'simha' | 'kanya' | 'tula' | 'vrishchika' | 'dhanu' | 'makara' | 'kumbha' | 'meena'
 export type Star = 'ashwini' | 'bharani' | 'krittika' | 'rohini' | 'mrigashira' | 'ardra' | 'punarvasu' | 'pushya' | 'ashlesha' | 'magha' | 'purva_phalguni' | 'uttara_phalguni' | 'hasta' | 'chitra' | 'swati' | 'vishakha' | 'anuradha' | 'jyeshtha' | 'moola' | 'purva_ashadha' | 'uttara_ashadha' | 'shravana' | 'dhanishtha' | 'shatabhisha' | 'purva_bhadrapada' | 'uttara_bhadrapada' | 'revati'
 export type Dhosam = 'none' | 'chevvai' | 'rahu' | 'kethu' | 'shani' | 'multiple'
@@ -105,6 +106,13 @@ export interface Profile {
   family_visible: boolean
   contact_visible: boolean
   horoscope_visible: boolean
+  /** Not even accepted people see the photos. Missing on older servers. */
+  photos_centre_only?: boolean | null
+
+  // Joining. Sent only to the person and to staff, and missing on older servers.
+  filled_for?: ProfileFor | null
+  /** The last finished step of five. Blank for whoever did not join in steps. */
+  join_step?: number | null
 
   // Status & audit
   status: ProfileStatus
@@ -277,6 +285,7 @@ export interface TenantPaymentInfo {
   upi_qr_key: string | null
   payment_whatsapp: string | null
   tenant_name: string | null
+  contact_number?: string | null
 }
 
 // ── API Error ────────────────────────────────────────────────────────────────
@@ -287,15 +296,20 @@ export interface TenantPublicInfo {
   logo_key: string | null
   self_registration_enabled: boolean
   phone_otp_enabled: boolean
+  /** A verified phone is enough. Older servers do not say, and want a password. */
+  code_only_joining?: boolean
 }
 
 export interface SelfRegisterPayload {
   full_name: string
-  email: string
+  email?: string
   /** E.164 phone number — required for OTP verification */
   phone: string
-  gender: 'male' | 'female'
-  password: string
+  /** These two are needed unless `code_only_joining` is true. */
+  gender?: Gender
+  password?: string
+  /** 0: the person goes on to the profile steps. */
+  join_step?: 0
   /** Firebase ID token from phone OTP confirmation — sent to backend for verification */
   phone_firebase_token?: string
 }

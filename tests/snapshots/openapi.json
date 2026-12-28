@@ -1826,6 +1826,16 @@
       ],
       "title": "Father Occupation"
      },
+     "filled_for": {
+      "anyOf": [
+       {
+        "$ref": "#/components/schemas/ProfileFor"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
      "gender": {
       "anyOf": [
        {
@@ -1875,6 +1885,20 @@
         "type": "null"
        }
       ]
+     },
+     "join_step": {
+      "anyOf": [
+       {
+        "maximum": 5.0,
+        "minimum": 0.0,
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "description": "The last step that the person finished. It never goes back.",
+      "title": "Join Step"
      },
      "manglik": {
       "anyOf": [
@@ -1990,6 +2014,11 @@
      "photo_visible": {
       "default": false,
       "title": "Photo Visible",
+      "type": "boolean"
+     },
+     "photos_centre_only": {
+      "default": false,
+      "title": "Photos Centre Only",
       "type": "boolean"
      },
      "profession": {
@@ -2155,6 +2184,17 @@
     },
     "title": "ProfileCreate",
     "type": "object"
+   },
+   "ProfileFor": {
+    "description": "Whose profile it is, seen from the person who fills it in.",
+    "enum": [
+     "self",
+     "daughter",
+     "son",
+     "relative"
+    ],
+    "title": "ProfileFor",
+    "type": "string"
    },
    "ProfileRead": {
     "properties": {
@@ -2322,6 +2362,16 @@
       ],
       "title": "Father Occupation"
      },
+     "filled_for": {
+      "anyOf": [
+       {
+        "$ref": "#/components/schemas/ProfileFor"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
      "full_name": {
       "anyOf": [
        {
@@ -2394,6 +2444,17 @@
         "type": "null"
        }
       ]
+     },
+     "join_step": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Join Step"
      },
      "manglik": {
       "anyOf": [
@@ -2492,6 +2553,17 @@
      "photo_visible": {
       "title": "Photo Visible",
       "type": "boolean"
+     },
+     "photos_centre_only": {
+      "anyOf": [
+       {
+        "type": "boolean"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Photos Centre Only"
      },
      "profession": {
       "anyOf": [
@@ -3003,6 +3075,16 @@
       ],
       "title": "Father Occupation"
      },
+     "filled_for": {
+      "anyOf": [
+       {
+        "$ref": "#/components/schemas/ProfileFor"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
      "gender": {
       "anyOf": [
        {
@@ -3058,6 +3140,20 @@
         "type": "null"
        }
       ]
+     },
+     "join_step": {
+      "anyOf": [
+       {
+        "maximum": 5.0,
+        "minimum": 0.0,
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "description": "The last step that the person finished. It never goes back.",
+      "title": "Join Step"
      },
      "manglik": {
       "anyOf": [
@@ -3188,6 +3284,17 @@
        }
       ],
       "title": "Photo Visible"
+     },
+     "photos_centre_only": {
+      "anyOf": [
+       {
+        "type": "boolean"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Photos Centre Only"
      },
      "profession": {
       "anyOf": [
@@ -3667,15 +3774,46 @@
       "type": "string"
      },
      "gender": {
-      "description": "male or female",
-      "title": "Gender",
-      "type": "string"
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "description": "male or female. Can be saved on the profile later.",
+      "title": "Gender"
+     },
+     "join_step": {
+      "anyOf": [
+       {
+        "const": 0,
+        "enum": [
+         0
+        ],
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "description": "0 if the person goes on to the profile steps. The centre is told when they finish the last one, and not now.",
+      "title": "Join Step"
      },
      "password": {
-      "maxLength": 128,
-      "minLength": 8,
-      "title": "Password",
-      "type": "string"
+      "anyOf": [
+       {
+        "maxLength": 128,
+        "minLength": 8,
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "description": "Needed unless code_only_joining is true for the centre.",
+      "title": "Password"
      },
      "phone": {
       "anyOf": [
@@ -3706,9 +3844,7 @@
      }
     },
     "required": [
-     "full_name",
-     "gender",
-     "password"
+     "full_name"
     ],
     "title": "SelfRegisterRequest",
     "type": "object"
@@ -4443,6 +4579,17 @@
    "TenantPaymentInfoRead": {
     "description": "Payment information shown to members for making payments.",
     "properties": {
+     "contact_number": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Contact Number"
+     },
      "payment_whatsapp": {
       "anyOf": [
        {
@@ -4625,6 +4772,11 @@
    "TenantPublicInfo": {
     "description": "Minimal tenant info returned on the public /join page (no sensitive data).",
     "properties": {
+     "code_only_joining": {
+      "default": false,
+      "title": "Code Only Joining",
+      "type": "boolean"
+     },
      "logo_key": {
       "anyOf": [
        {

@@ -36,27 +36,17 @@ import client from '@/api/client'
 import AppIcon from '@/design/AppIcon.vue'
 import PageHeader from '@/design/PageHeader.vue'
 import TextField from '@/design/TextField.vue'
+import { usePasswordRules } from '@/design/usePasswordRules'
 
 const { t } = useI18n()
+const { rules, strong } = usePasswordRules()
 const form = ref<VForm>()
 const visible = ref(false)
 const saving = ref(false)
 const result = ref<'saved' | 'wrong' | 'failed'>()
 const values = reactive({ current: '', new: '', again: '' })
 
-// The same rules as `_check_password` on the server.
-const rules = [
-  { label: 'ruleLength', test: (v: string) => v.length >= 8 },
-  { label: 'ruleCase', test: (v: string) => /[A-Z]/.test(v) && /[a-z]/.test(v) },
-  { label: 'ruleNumber', test: (v: string) => /\d/.test(v) },
-  { label: 'ruleSymbol', test: (v: string) => /[!@#$%^&*()\-_=+[\]{}|;:,.<>?]/.test(v) },
-]
-
 const required = (v: string) => !!v || t('required')
-const strong = (v: string) => {
-  const broken = rules.find((rule) => !rule.test(v))
-  return !broken || t(`password.${broken.label}`)
-}
 const same = (v: string) => v === values.new || t('password.different')
 
 const fields = [

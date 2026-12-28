@@ -183,6 +183,7 @@ class TenantPaymentInfoRead(BaseModel):
     upi_qr_key: str | None = None
     payment_whatsapp: str | None = None
     tenant_name: str | None = None
+    contact_number: str | None = None
 
     model_config = {"from_attributes": True}
 
@@ -195,6 +196,8 @@ class TenantPublicInfo(BaseModel):
     logo_key: str | None = None
     self_registration_enabled: bool = False
     phone_otp_enabled: bool = False
+    # A verified phone is enough. Otherwise a password and the gender are needed.
+    code_only_joining: bool = False
 
     model_config = {"from_attributes": True}
 
@@ -215,8 +218,20 @@ class SelfRegisterRequest(BaseModel):
         examples=["+919876543210"],
         description="E.164 phone number. Required when authenticating via OTP.",
     )
-    gender: str = Field(..., description="male or female")
-    password: str = Field(..., min_length=8, max_length=128)
+    gender: str | None = Field(
+        None, description="male or female. Can be saved on the profile later."
+    )
+    password: str | None = Field(
+        None,
+        min_length=8,
+        max_length=128,
+        description="Needed unless code_only_joining is true for the centre.",
+    )
+    join_step: Literal[0] | None = Field(
+        None,
+        description="0 if the person goes on to the profile steps. The centre is "
+        "told when they finish the last one, and not now.",
+    )
     phone_firebase_token: str | None = Field(
         None,
         description="Firebase ID token obtained after phone OTP verification. "
@@ -238,7 +253,9 @@ class SelfRegisterRequest(BaseModel):
 
     @field_validator("password")
     @classmethod
-    def password_strength(cls, v: str) -> str:
+    def password_strength(cls, v: str | None) -> str | None:
+        if v is None:
+            return None
         if not any(c.isupper() for c in v):
             raise ValueError("Password must contain at least one uppercase letter")
         if not any(c.islower() for c in v):

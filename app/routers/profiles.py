@@ -6,7 +6,7 @@ their own profile; Admins can access any profile within their tenant.
 """
 
 import uuid
-from datetime import UTC, datetime
+from datetime import UTC, date, datetime
 from typing import Annotated, Any
 
 import structlog
@@ -14,7 +14,7 @@ from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Query, s
 
 from app.auth.dependencies import get_current_user, require_admin
 from app.errors import Refusal
-from app.models.profile import UNAPPROVED, Gender, Profile, ProfileStatus
+from app.models.profile import JOIN_STEPS, UNAPPROVED, Gender, Profile, ProfileStatus
 from app.models.shortlist import ShortlistStatus
 from app.models.user import User, UserRole
 from app.schemas.profile import (
@@ -66,11 +66,56 @@ def _changes(profile: Profile, payload: ProfileUpdate, editor: User) -> dict[str
     """The submitted fields, except those the centre locked at onboarding."""
     locked: set[str] = set()
     if editor.role == UserRole.MEMBER:
-        if profile.gender is not None:
+        if profile.gender is not None and not _is_joining(profile):
             locked.add("gender")
         if editor.phone is not None:
             locked.add("mobile")
-    return payload.model_dump(exclude_unset=True, exclude=_ORPHAN_FIELDS | locked)
+    # Only registering starts the steps, and they only go forward.
+    if not _is_joining(profile) or (payload.join_step or 0) <= profile.join_step:
+        locked.add("join_step")
+    changes = payload.model_dump(exclude_unset=True, exclude=_ORPHAN_FIELDS | locked)
+    # Apps that do not know photos_centre_only show photos with photo_visible.
+    if changes.get("photo_visible"):
+        changes.setdefault("photos_centre_only", False)
+    return changes
+
+
+def _is_joining(profile: Profile) -> bool:
+    return profile.join_step is not None and profile.join_step < JOIN_STEPS
+
+
+def _assert_basics(profile: Profile, changes: dict[str, Any]) -> None:
+    """The centre is asked about adults whose gender is known, as browsing needs it."""
+    born = changes.get("date_of_birth", profile.date_of_birth)
+    today = date.today()
+    if (
+        not changes.get("gender", profile.gender)
+        or not born
+        or (
+            today.year - born.year - ((today.month, today.day) < (born.month, born.day))
+        )
+        < 18
+    ):
+        raise Refusal(
+            422,
+            "basics_missing",
+            "Add the gender and the date of birth of someone aged 18 or more.",
+        )
+
+
+async def _save(
+    background: BackgroundTasks,
+    uow: UnitOfWork,
+    profile: Profile,
+    changes: dict[str, Any],
+) -> ProfileRead:
+    finished = changes.get("join_step") == JOIN_STEPS
+    if finished:
+        _assert_basics(profile, changes)
+    saved = await _all_profiles(uow).update(profile, **changes)
+    if finished and saved.status == ProfileStatus.PENDING:
+        await alert_staff(background, uow, MEMBER_WAITING, saved.tenant_id)
+    return full_read(saved)
 
 
 def _all_profiles(uow: UnitOfWork) -> ProfileStore:
@@ -242,12 +287,12 @@ async def get_my_profile(
 )
 async def update_my_profile(
     payload: ProfileUpdate,
+    background: BackgroundTasks,
     uow: Annotated[UnitOfWork, Depends(get_uow)],
     current_user: Annotated[User, Depends(get_current_user)],
 ) -> ProfileRead:
     """Members use this to update their own profile. No profile UUID needed."""
-    profiles = _all_profiles(uow)
-    profile = await profiles.find_by_account(current_user.id)
+    profile = await _all_profiles(uow).find_by_account(current_user.id)
     if not profile:
         raise HTTPException(
             status_code=404, detail="Profile not found. Create one first."
@@ -257,7 +302,7 @@ async def update_my_profile(
     # A saved draft is ready for the centre to look at.
     if profile.status == ProfileStatus.DRAFT:
         changes["status"] = ProfileStatus.PENDING
-    return full_read(await profiles.update(profile, **changes))
+    return await _save(background, uow, profile, changes)
 
 
 # ── Approval by the centre ────────────────────────────────────────────────────
@@ -493,13 +538,14 @@ async def update_profile_status(
 async def update_profile(
     profile_id: uuid.UUID,
     payload: ProfileUpdate,
+    background: BackgroundTasks,
     uow: Annotated[UnitOfWork, Depends(get_uow)],
     current_user: Annotated[User, Depends(get_current_user)],
 ) -> ProfileRead:
     profile = await _get_profile(uow, profile_id)
     assert_can_edit(current_user, profile)
     changes = _changes(profile, payload, current_user)
-    return full_read(await _all_profiles(uow).update(profile, **changes))
+    return await _save(background, uow, profile, changes)
 
 
 @router.delete(

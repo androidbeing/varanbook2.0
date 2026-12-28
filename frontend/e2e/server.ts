@@ -29,6 +29,48 @@ export async function serve(page: Page, answers: Record<string, Answer> = {}) {
   })
 }
 
+/**
+ * Plays Firebase, which sends the SMS and checks the code. Only CODE is right.
+ * Call it after `serve`. Returns the numbers that a code was sent to.
+ */
+export async function playFirebase(page: Page) {
+  const asked: string[] = []
+  await page.route('https://www.google.com/recaptcha/**', (route) => {
+    const ready = new URL(route.request().url()).searchParams.get('onload')
+    return route.fulfill({
+      contentType: 'text/javascript',
+      body: `
+        const shown = []
+        window.grecaptcha = {
+          render: (_box, options) => shown.push(options) - 1,
+          execute: (id) => { setTimeout(() => shown[id].callback('person')); return Promise.resolve('person') },
+          getResponse: () => '', reset: () => {}, ready: (work) => work(),
+        }
+        window[${JSON.stringify(ready)}]?.()`,
+    })
+  })
+  await page.route('https://identitytoolkit.googleapis.com/**', (route) => {
+    const url = route.request().url()
+    const body = route.request().postDataJSON()
+    if (url.includes(':sendVerificationCode')) {
+      asked.push(body.phoneNumber)
+      return route.fulfill({ json: { sessionInfo: 'session' } })
+    }
+    if (url.includes(':signInWithPhoneNumber')) {
+      if (body.code === CODE) return route.fulfill({ json: { idToken: PROOF, refreshToken: 'r', expiresIn: '3600', localId: 'f1' } })
+      return route.fulfill({ status: 400, json: { error: { code: 400, message: 'INVALID_CODE' } } })
+    }
+    if (url.includes(':lookup')) return route.fulfill({ json: { users: [{ localId: 'f1' }] } })
+    return route.fulfill({ json: { recaptchaSiteKey: 'key' } })
+  })
+  return asked
+}
+
+export const CODE = '482913'
+const part = (value: object) => Buffer.from(JSON.stringify(value)).toString('base64url')
+/** A token of the kind that Firebase gives for a phone. */
+export const PROOF = `${part({ alg: 'none' })}.${part({ sub: 'f1', iat: 1, exp: 4102444800 })}.x`
+
 /** Opens the site as someone who has signed in before. */
 export async function signIn(page: Page, role: Role, answers: Record<string, Answer> = {}) {
   await serve(page, {

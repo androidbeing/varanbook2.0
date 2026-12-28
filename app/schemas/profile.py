@@ -15,10 +15,12 @@ from pydantic import (
 )
 
 from app.models.profile import (
+    JOIN_STEPS,
     Dhosam,
     Gender,
     IncomeRange,
     MaritalStatus,
+    ProfileFor,
     ProfileStatus,
     Qualification,
     Rashi,
@@ -143,6 +145,16 @@ class ProfileCreate(BaseModel):
     family_visible: bool = False
     contact_visible: bool = False
     horoscope_visible: bool = False
+    photos_centre_only: bool = False
+
+    # ── Joining
+    filled_for: ProfileFor | None = None
+    join_step: int | None = Field(
+        None,
+        ge=0,
+        le=JOIN_STEPS,
+        description="The last step that the person finished. It never goes back.",
+    )
 
     @field_validator("date_of_birth")
     @classmethod
@@ -179,6 +191,7 @@ class ProfileUpdate(ProfileCreate):
     family_visible: bool | None = None
     contact_visible: bool | None = None
     horoscope_visible: bool | None = None
+    photos_centre_only: bool | None = None
 
     @field_validator("date_of_birth", mode="after")
     @classmethod
@@ -235,6 +248,10 @@ class ProfileRead(BaseModel):
     family_visible: bool
     contact_visible: bool
     horoscope_visible: bool
+    # Only for the person and their centre.
+    photos_centre_only: bool | None = None
+    filled_for: ProfileFor | None = None
+    join_step: int | None = None
     horoscope_key: str | None
     photo_keys: list[str] | None
     status: ProfileStatus

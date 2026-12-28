@@ -47,6 +47,16 @@ cut off, because Tamil is often longer.
 - Staff tables with five or more columns become a list below 1100 px in Tamil, and below 600 px in English.
 - When the menu scrolls sideways, the open page is scrolled into view.
 
+## Changes made while building
+
+- Every page before the menu has a button for the other language, because nobody has settings there.
+- Sign in has a link to join, and M04's "Contact my centre" is text only: the site cannot know the centre yet.
+- Each parent's name and work are two fields, as the profile stores them apart.
+- Places in the wishes are typed, with commas, because the centres' towns are not known.
+- M11 says that the answer can be seen on the site. Only the phone app gets messages.
+- "Saved" stands above the button at the foot, so that it is always in view.
+- "Only the centre" for photos appears once the server that enforces it is released.
+
 ## Still open
 
 - The owner checks the privacy text (L02), which is a draft. It says Varanbook

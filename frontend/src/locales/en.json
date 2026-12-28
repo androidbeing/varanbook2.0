@@ -7,6 +7,69 @@
     "signOut": "Sign out"
   },
   "admin": "Varanbook admin",
+  "any": "Any",
+  "back": "Back",
+  "choose": "Choose",
+  "code": {
+    "again": "Send again",
+    "againIn": "Send again in {seconds} seconds",
+    "changeNumber": "Change number",
+    "codeExpired": "That code is too old. Please send a new one.",
+    "codeWrong": "That code does not match. Check the SMS and try again.",
+    "digit": "Digit {0}",
+    "noConnection": "There is no internet. Please try again when it is back.",
+    "notChecked": "The code was not checked. Please try again.",
+    "notSent": "The code was not sent. Please try again.",
+    "phoneWrong": "Please check the mobile number.",
+    "send": "Send code",
+    "sentTo": "Sent by SMS to {phone}",
+    "title": "Enter the 6-digit code",
+    "tooMany": "Too many tries. Please wait a while and try again."
+  },
+  "continue": "Continue",
+  "email": "Email",
+  "emailWrong": "Please check the email address",
+  "horoscope": {
+    "addFile": "Add file",
+    "added": "Your horoscope is added",
+    "agree": "To create it, we send the name, the parents’ names if you wrote them, and the birth date, time and place to a horoscope service. Do you agree?",
+    "agreeButton": "I agree, create it",
+    "create": "Create",
+    "incomplete": "Add the birth date, time and place first.",
+    "notCreated": "The horoscope could not be created now. Try again later, or add your own.",
+    "notUploaded": "The file was not added. Please try a photo or a PDF.",
+    "placeNotFound": "The birth place was not found. Please write the town and the state.",
+    "text": "Add a photo or PDF, or create one from the birth details.",
+    "title": "Horoscope (optional)"
+  },
+  "join": {
+    "agree": "I agree that the centre may keep this profile and show it to its members.",
+    "agreeFirst": "Please tick this to join",
+    "closed": {
+      "text": "Please ask {centre} to add you. After that you can sign in here.",
+      "title": "This centre adds its members itself"
+    },
+    "failed": {
+      "text": "Please check your connection and open the link again.",
+      "title": "We could not reach the centre"
+    },
+    "joining": "You are joining this centre",
+    "known": "This number or email already has an account. Please sign in.",
+    "name": "Full name of the bride or groom",
+    "notFound": {
+      "text": "Please check the link, or ask your centre for a new one.",
+      "title": "We do not know this centre"
+    },
+    "notJoined": "Your account was not made. Please try again.",
+    "privacy": "Read the privacy policy",
+    "start": "Start with your mobile number",
+    "title": "Join your centre"
+  },
+  "language": {
+    "later": "You can change this later.",
+    "title": "Choose your language"
+  },
+  "loading": "Loading",
   "nav": {
     "addMembers": "Add members",
     "approvals": "To approve",
@@ -23,8 +86,104 @@
     "skip": "Skip to the page",
     "today": "Today"
   },
+  "notNow": "Not now",
+  "options": {
+    "filledFor": {
+      "daughter": "My daughter",
+      "relative": "Relative",
+      "self": "Myself",
+      "son": "My son"
+    },
+    "gender": {
+      "female": "Female",
+      "male": "Male"
+    },
+    "height": "{cm} cm ({feet} ft {inches} in)",
+    "income": {
+      "10_to_20l": "₹10 to 20 lakh",
+      "20_to_50l": "₹20 to 50 lakh",
+      "2_to_5l": "₹2 to 5 lakh",
+      "5_to_10l": "₹5 to 10 lakh",
+      "above_50l": "Above ₹50 lakh",
+      "below_2l": "Below ₹2 lakh"
+    },
+    "marital": {
+      "awaiting_divorce": "Awaiting divorce",
+      "divorced": "Divorced",
+      "never_married": "Never married",
+      "widowed": "Widowed"
+    },
+    "motherTongue": {
+      "Bengali": "Bengali",
+      "English": "English",
+      "Gujarati": "Gujarati",
+      "Hindi": "Hindi",
+      "Kannada": "Kannada",
+      "Malayalam": "Malayalam",
+      "Marathi": "Marathi",
+      "Others": "Other",
+      "Punjabi": "Punjabi",
+      "Tamil": "Tamil",
+      "Telugu": "Telugu"
+    },
+    "qualification": {
+      "bachelor": "Bachelor’s degree",
+      "below_10th": "Below 10th",
+      "diploma": "Diploma",
+      "doctorate": "Doctorate (PhD)",
+      "hsc": "12th (HSC)",
+      "master": "Master’s degree",
+      "other": "Other",
+      "professional": "Professional (CA, CS, ICWA)",
+      "sslc": "10th (SSLC)"
+    },
+    "rashi": {
+      "dhanu": "Dhanusu",
+      "kanya": "Kanni",
+      "karka": "Kadagam",
+      "kumbha": "Kumbam",
+      "makara": "Magaram",
+      "meena": "Meenam",
+      "mesha": "Mesham",
+      "mithuna": "Mithunam",
+      "simha": "Simmam",
+      "tula": "Thulam",
+      "vrishabha": "Rishabam",
+      "vrishchika": "Viruchigam"
+    },
+    "star": {
+      "anuradha": "Anusham",
+      "ardra": "Thiruvathirai",
+      "ashlesha": "Ayilyam",
+      "ashwini": "Aswini",
+      "bharani": "Bharani",
+      "chitra": "Chithirai",
+      "dhanishtha": "Avittam",
+      "hasta": "Hastham",
+      "jyeshtha": "Kettai",
+      "krittika": "Karthigai",
+      "magha": "Magam",
+      "moola": "Moolam",
+      "mrigashira": "Mirugasirisham",
+      "punarvasu": "Punarpoosam",
+      "purva_ashadha": "Pooradam",
+      "purva_bhadrapada": "Poorattathi",
+      "purva_phalguni": "Pooram",
+      "pushya": "Poosam",
+      "revati": "Revathi",
+      "rohini": "Rohini",
+      "shatabhisha": "Sathayam",
+      "shravana": "Thiruvonam",
+      "swati": "Swathi",
+      "uttara_ashadha": "Uthiradam",
+      "uttara_bhadrapada": "Uthirattathi",
+      "uttara_phalguni": "Uthiram",
+      "vishakha": "Visakam"
+    }
+  },
   "password": {
     "again": "New password again",
+    "choose": "Choose a password",
     "current": "Present password",
     "different": "The two passwords are not the same",
     "failed": "The password was not changed. Please try again.",
@@ -41,5 +200,112 @@
     "title": "Change password",
     "wrong": "The present password is not right"
   },
-  "required": "Please fill this in"
+  "phone": "Mobile number",
+  "phoneWrong": "Enter 10 digits, or a number with its country code such as +65",
+  "photos": {
+    "accepted": "Only people I accept",
+    "add": "Add photo",
+    "centre": "Only the centre",
+    "failed": "That did not work. Please try again with a JPG or PNG photo.",
+    "hint": "A clear face photo works best. Up to {most} photos.",
+    "members": "All members of my centre",
+    "phoneHidden": "Phone numbers are always hidden until both sides accept.",
+    "photo": "Photo {number}",
+    "remove": "Remove",
+    "removeNumber": "Remove photo {number}",
+    "who": "Who can see the photos?"
+  },
+  "required": "Please fill this in",
+  "save": {
+    "refused": "Not saved. Please check what you wrote.",
+    "saved": "Saved",
+    "saving": "Saving",
+    "waiting": "No connection. It is kept on this device and saved when you are back."
+  },
+  "sent": {
+    "contact": "Contact my centre",
+    "home": "Go to Home",
+    "improve": "Improve my profile",
+    "text": "{centre} checks each new profile before other members can see it. You can see the answer here when it is ready.",
+    "title": "Your profile is with the centre",
+    "wait": "While you wait",
+    "waitText": "Add a horoscope and family details. Families often ask for them first.",
+    "yourCentre": "Your centre"
+  },
+  "signIn": {
+    "button": "Sign in",
+    "closed": "This account is closed. Please ask your centre.",
+    "failed": "Signing in did not work. Please try again.",
+    "forgot": "Forgot your password?",
+    "join": "New here? Join your centre",
+    "newNumber": "Changed your number?",
+    "newNumberText": "Your centre can move your profile to a new number.",
+    "or": "or",
+    "password": "Password",
+    "title": "Welcome back",
+    "unknown": "No account has this number. Please ask your centre for its link.",
+    "useEmail": "Use email and password",
+    "usePhone": "Use my mobile number",
+    "wrong": "The email or password is not right."
+  },
+  "steps": {
+    "birthPlace": "Birth place",
+    "birthTime": "Birth time",
+    "born": "Date of birth",
+    "bornMissing": "Please add the date of birth",
+    "bornWrong": "Please check the year",
+    "chooseRange": "Choose a range",
+    "community": "Community",
+    "count": "Step {step} of 5",
+    "education": "Education",
+    "father_name": "Father’s name (optional)",
+    "father_occupation": "Father’s work (optional)",
+    "filledFor": "This profile is for",
+    "finish": "Save and finish",
+    "fromList": "Choose from your centre’s list",
+    "gender": "Gender",
+    "genderMissing": "Please choose one",
+    "height": "Height",
+    "income": "Yearly income (optional)",
+    "later": "Finish later",
+    "livesIn": "Lives in",
+    "livesInExample": "For example: Chennai, Tamil Nadu",
+    "marital": "Marital status",
+    "motherTongue": "Mother tongue",
+    "mother_name": "Mother’s name (optional)",
+    "mother_occupation": "Mother’s work (optional)",
+    "next": "Save and continue",
+    "notLoaded": "Your profile did not open. Please check your connection.",
+    "placeExample": "For example: Madurai, Tamil Nadu",
+    "rashi": "Raasi",
+    "send": "Send to my centre",
+    "siblings": "Brothers and sisters (optional)",
+    "siblingsExample": "For example: 1 brother, married",
+    "star": "Star",
+    "title1": "Basic details",
+    "title2": "Community and birth",
+    "title3": "Work and family",
+    "title4": "Photos and privacy",
+    "title5": "What are you looking for?",
+    "tooYoung": "The bride or groom must be 18 or older",
+    "unknownTime": "I do not know the birth time",
+    "work": "Work"
+  },
+  "tryAgain": "Try again",
+  "welcome": {
+    "code": "Link or code from your centre",
+    "codeWrong": "That does not look like a link or code from a centre",
+    "haveCode": "I have a link or code from my centre",
+    "noCode": "No code? Ask your information centre for its Varanbook link or QR code.",
+    "title": "Find a match through a centre your family trusts"
+  },
+  "wishes": {
+    "ageFrom": "Age from",
+    "ageTo": "Age to",
+    "anywhere": "Anywhere",
+    "heightFrom": "Height from",
+    "heightTo": "Height to",
+    "placesHint": "Write one or more towns, with a comma between them",
+    "sameAsMine": "Same as mine"
+  }
 }

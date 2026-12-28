@@ -19,6 +19,9 @@ from app.stores import Scope, UnitOfWork
 # Phone numbers are shared only when both families accept, whatever the flags say.
 _PHONE_FIELDS = ("mobile", "whatsapp")
 
+# Between the person and their centre, whoever else they accept.
+_PRIVATE_FIELDS = ("filled_for", "join_step", "photos_centre_only")
+
 # City, state, religion, caste and mother tongue stay visible: they are the
 # summary that browsing and filtering rely on.
 _SECTION_FIELDS: dict[str, tuple[str, ...]] = {
@@ -72,12 +75,20 @@ def full_read(profile: Profile) -> ProfileRead:
     return ProfileRead.model_validate(profile).model_copy(update={"full_name": name})
 
 
+def _accepted_read(profile: Profile) -> ProfileRead:
+    """What families see of each other after both accept."""
+    hidden = dict.fromkeys(_PRIVATE_FIELDS)
+    if profile.photos_centre_only:
+        hidden["photo_keys"] = None
+    return full_read(profile).model_copy(update=hidden)
+
+
 def _redacted_read(profile: Profile) -> ProfileRead:
     hidden = list(_PHONE_FIELDS)
     for flag, fields in _SECTION_FIELDS.items():
         if not getattr(profile, flag):
             hidden.extend(fields)
-    return full_read(profile).model_copy(update=dict.fromkeys(hidden))
+    return _accepted_read(profile).model_copy(update=dict.fromkeys(hidden))
 
 
 async def _accepted_among(
@@ -105,9 +116,9 @@ async def read_for_viewer(
     accepted = await _accepted_among(uow, viewer, [p.id for p in profiles])
     return [
         full_read(p)
+        if p.user_id == viewer.id or is_centre_staff_for(viewer, p.tenant_id)
+        else _accepted_read(p)
         if p.id in accepted
-        or p.user_id == viewer.id
-        or is_centre_staff_for(viewer, p.tenant_id)
         else _redacted_read(p)
         for p in profiles
     ]
@@ -193,6 +204,8 @@ async def can_view_file(uow: UnitOfWork, viewer: User, key: str) -> bool:
     if not await _is_approved(uow, viewer):
         return False
     if not await _is_reachable(uow, viewer, profile):
+        return False
+    if key != profile.horoscope_key and profile.photos_centre_only:
         return False
     flag = (
         profile.horoscope_visible

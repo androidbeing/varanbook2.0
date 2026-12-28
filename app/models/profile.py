@@ -19,6 +19,7 @@ from sqlalchemy import (
     String,
     Text,
     Time,
+    false,
     func,
 )
 from sqlalchemy.dialects.postgresql import ARRAY, UUID
@@ -48,6 +49,18 @@ class ProfileStatus(str, enum.Enum):
     PENDING = "pending"  # joined without staff, and waits for the centre's approval
     DECLINED = "declined"
 
+
+class ProfileFor(str, enum.Enum):
+    """Whose profile it is, seen from the person who fills it in."""
+
+    SELF = "self"
+    DAUGHTER = "daughter"
+    SON = "son"
+    RELATIVE = "relative"
+
+
+# The website asks for a profile in this many steps.
+JOIN_STEPS = 5
 
 # Nobody but the person and the centre's staff may see these.
 UNAPPROVED = (ProfileStatus.PENDING, ProfileStatus.DECLINED)
@@ -249,6 +262,17 @@ class Profile(Base):
     family_visible: Mapped[bool] = mapped_column(Boolean, default=False)
     contact_visible: Mapped[bool] = mapped_column(Boolean, default=False)
     horoscope_visible: Mapped[bool] = mapped_column(Boolean, default=False)
+
+    # Not even people whom the member accepted see the photos. photo_visible is
+    # ignored then.
+    photos_centre_only: Mapped[bool] = mapped_column(
+        Boolean, default=False, server_default=false()
+    )
+
+    # ── Joining ───────────────────────────────────────────────────────────────
+    filled_for: Mapped[ProfileFor | None] = mapped_column(String(20), nullable=True)
+    # The last finished step of JOIN_STEPS. Blank for whoever did not join in steps.
+    join_step: Mapped[int | None] = mapped_column(Integer, nullable=True)
 
     # ── Status ────────────────────────────────────────────────────────────────
     status: Mapped[ProfileStatus] = mapped_column(

@@ -83,13 +83,18 @@ export const profilesApi = {
     return client.post('/profiles/me/request-approval').then((r) => r.data)
   },
 
+  /** Sends the saved birth details to outside services, so ask the person first. */
+  createHoroscope(): Promise<Profile> {
+    return client.post('/profiles/me/horoscope', { consent: true }).then((r) => r.data)
+  },
+
   delete(profileId: string): Promise<void> {
     return client.delete(`/profiles/${profileId}`).then(() => undefined)
   },
 }
 
 export const preferencesApi = {
-  get(profileId: string): Promise<PartnerPreference> {
+  get(profileId: string): Promise<PartnerPreference | null> {
     return client.get(`/profiles/${profileId}/preferences`).then((r) => r.data)
   },
 

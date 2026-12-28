@@ -283,6 +283,7 @@ def _payment_info(tenant: Tenant) -> TenantPaymentInfoRead:
         upi_qr_key=tenant.upi_qr_key,
         payment_whatsapp=tenant.payment_whatsapp,
         tenant_name=tenant.name,
+        contact_number=tenant.contact_number,
     )
 
 
