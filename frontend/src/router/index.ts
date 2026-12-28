@@ -13,7 +13,7 @@ const router = createRouter({
     {
       path: '/login',
       name: 'login',
-      component: () => import('@/views/LoginView.vue'),
+      component: () => import('@/flows/join/SignIn.vue'),
       meta: { public: true },
     },
     {
@@ -35,10 +35,37 @@ const router = createRouter({
       meta: { public: true },
     },
     {
+      path: '/join',
+      name: 'welcome',
+      component: () => import('@/flows/join/WelcomePage.vue'),
+      meta: { public: true },
+    },
+    {
       path: '/join/:slug',
       name: 'join',
-      component: () => import('@/views/JoinView.vue'),
+      component: () => import('@/flows/join/JoinCentre.vue'),
+      props: true,
       meta: { public: true },
+    },
+    {
+      // After signing in: on to what waits for this person.
+      path: '/start',
+      name: 'start',
+      component: () => import('@/flows/join/StartPage.vue'),
+      meta: { requiresAuth: true },
+    },
+    {
+      path: '/profile-steps/:step([1-5])',
+      name: 'profile-steps',
+      component: () => import('@/flows/join/ProfileSteps.vue'),
+      props: (route) => ({ step: Number(route.params.step) }),
+      meta: { requiresAuth: true },
+    },
+    {
+      path: '/profile-sent',
+      name: 'profile-sent',
+      component: () => import('@/flows/join/ProfileSent.vue'),
+      meta: { requiresAuth: true },
     },
     {
       path: '/',
@@ -142,9 +169,9 @@ const router = createRouter({
 router.beforeEach((to) => {
   const auth = useAuthStore()
 
-  // Authenticated users visiting landing or login → go to dashboard
+  // Authenticated users visiting landing or login → go to what waits for them
   if ((to.name === 'landing' || to.name === 'login') && auth.isAuthenticated) {
-    return { name: 'dashboard' }
+    return { name: 'start' }
   }
 
   // Protected routes require auth → redirect to landing

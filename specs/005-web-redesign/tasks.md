@@ -26,9 +26,10 @@
 
 **Goal**: Five steps that save themselves. **Independent test**: `frontend/e2e/join.spec.ts`.
 
-- [ ] T009 [US1] Record who fills in the profile, and progress, in `app/models/profile.py` with a migration
-- [ ] T010 [US1] Build M01 to M05 in `frontend/src/flows/join/`
-- [ ] T011 [US1] Build M06 to M11 with automatic saving in `frontend/src/flows/join/`
+- [X] T009 [US1] Record who fills in the profile, and progress, in `app/models/profile.py` with a migration
+- [X] T010 [US1] Build M01 to M05 in `frontend/src/flows/join/`
+- [X] T011 [US1] Build M06 to M11 with automatic saving in `frontend/src/flows/join/`
+- [ ] T011a [US1] After the server release: join on a real phone with a real code, and add a photo and a horoscope
 
 ## Phase 4: User Story 2 - The centre's day (P1)
 

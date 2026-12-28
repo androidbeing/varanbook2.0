@@ -12,6 +12,10 @@ export const icons = {
     'M4 7h9M17 7h3M4 17h3M11 17h9M15 4.5a2.5 2.5 0 1 0 0 5 2.5 2.5 0 0 0 0-5zM9 14.5a2.5 2.5 0 1 0 0 5 2.5 2.5 0 0 0 0-5z',
   building: 'M5 21V4h14v17zM9 8h2M13 8h2M9 12h2M13 12h2M10 21v-5h4v5',
   plus: 'M12 5v14M5 12h14',
+  back: 'M15 5l-7 7 7 7',
+  lock: 'M6 11h12v9H6zM8.500 11V8a3.500 3.500 0 0 1 7 0v3',
+  camera:
+    'M4 8h4l1.500-3h5L16 8h4v11H4zM12 10.500a3 3 0 1 0 0 6 3 3 0 0 0 0-6z',
   check: 'M5 12.5l4.5 4.5L19 7',
 } as const
 

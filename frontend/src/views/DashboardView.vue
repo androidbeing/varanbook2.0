@@ -385,7 +385,7 @@
                 <strong>Your profile is {{ profileCompletion }}% complete.</strong>
                 Complete your profile to get better matches!
               </div>
-              <v-btn size="small" color="warning" variant="elevated" @click="router.push('/my-profile')">
+              <v-btn size="small" color="warning" variant="elevated" :to="`/profile-steps/${(myProfile && nextStep(myProfile)) ?? 1}`">
                 Complete Profile
               </v-btn>
             </div>
@@ -584,6 +584,7 @@
 <script lang="ts" setup>
 import { ref, computed, onMounted } from 'vue'
 import { useRouter } from 'vue-router'
+import { nextStep } from '@/flows/join/progress'
 import { useAuthStore } from '@/stores/auth'
 import { profilesApi } from '@/api/profiles'
 import { shortlistApi } from '@/api/shortlist'

@@ -15,6 +15,9 @@ function remembered(): Language {
   return localStorage.getItem(KEY) === 'ta' ? 'ta' : 'en'
 }
 
+/** Whether someone has picked a language on this device. */
+export const hasChosenLanguage = () => localStorage.getItem(KEY) !== null
+
 export const i18n = createI18n<[typeof en], Language, false>({
   legacy: false,
   locale: remembered(),

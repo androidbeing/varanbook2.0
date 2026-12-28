@@ -1,6 +1,7 @@
 import { ref, computed } from 'vue'
 import { defineStore } from 'pinia'
 import { authApi } from '@/api/auth'
+import { forgetUnsaved } from '@/plugins/unsaved'
 import type { User, LoginPayload } from '@/types'
 
 export const useAuthStore = defineStore('auth', () => {
@@ -71,12 +72,14 @@ export const useAuthStore = defineStore('auth', () => {
     if (!accessToken.value) return
     try {
       user.value = await authApi.me()
-    } catch {
-      _clear()
+    } catch (e: any) {
+      // Without a connection nobody is signed out, and what they typed stays.
+      if (e?.response) _clear()
     }
   }
 
   async function logout() {
+    forgetUnsaved()
     try {
       await authApi.logout()
     } catch {
