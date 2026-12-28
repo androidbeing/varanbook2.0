@@ -27,11 +27,11 @@ label {
 
 /* The same box and ink as SelectField. */
 div :deep(.v-field) {
-  --v-field-border-opacity: 1;
   border-radius: 12px;
 }
 
-div :deep(.v-input:not(.v-input--error) .v-field:not(.v-field--focused)) {
+div :deep(.v-input:not(.v-input--error) .v-field:not(.v-field--focused) .v-field__outline) {
+  --v-field-border-opacity: 1;
   color: #8c9bb1;
 }
 

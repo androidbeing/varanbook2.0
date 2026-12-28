@@ -240,6 +240,9 @@ Varanbook uses **PostgreSQL RLS** to enforce tenant isolation at the database le
 | `family_visible` | `BOOLEAN` | No | `false` | — | Family details visible |
 | `contact_visible` | `BOOLEAN` | No | `false` | — | Contact information visible |
 | `horoscope_visible` | `BOOLEAN` | No | `false` | — | Horoscope document visible |
+| `photos_centre_only` | `BOOLEAN` | No | `false` | — | Not even accepted members see the photos |
+| `filled_for` | `VARCHAR(20)` | Yes | — | — | self / daughter / son / relative |
+| `join_step` | `INTEGER` | Yes | — | — | Last finished step of 5; blank for whoever did not join in steps |
 | **Status / Audit** | | | | | |
 | `status` | `VARCHAR` (enum) | No | `'active'` | — | `draft`, `active`, `suspended`, `matched` |
 | `created_at` | `TIMESTAMPTZ` | No | `now()` | — | Row creation timestamp |
