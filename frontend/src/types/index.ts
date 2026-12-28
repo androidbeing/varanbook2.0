@@ -160,6 +160,8 @@ export interface PaginatedResponse<T> {
   page: number
   size: number
   pages: number
+  /** Set when the member must add a community before seeing profiles. */
+  caste_missing?: boolean
 }
 
 // ── Membership Plans ─────────────────────────────────────────────────────────
@@ -198,7 +200,7 @@ export interface Subscription {
 }
 
 // ── Tenant ───────────────────────────────────────────────────────────────────
-export type TenantPlan = 'starter' | 'growth' | 'enterprise'
+export type CentrePackage = 'starter' | 'growth' | 'enterprise'
 
 export interface Tenant {
   id: string
@@ -206,7 +208,7 @@ export interface Tenant {
   slug: string
   domain: string | null
   contact_email: string
-  plan: TenantPlan
+  plan: CentrePackage
   max_users: number
   max_admins: number
   is_active: boolean
@@ -231,7 +233,7 @@ export interface TenantCreate {
   domain?: string | null
   contact_email: string
   address?: string | null
-  plan: TenantPlan
+  plan: CentrePackage
   max_users: number
   max_admins: number
   contact_person: string
@@ -247,7 +249,7 @@ export interface TenantUpdate {
   domain?: string | null
   contact_email?: string
   address?: string | null
-  plan?: TenantPlan
+  plan?: CentrePackage
   max_users?: number
   max_admins?: number
   is_active?: boolean
@@ -303,7 +305,8 @@ export interface SelfRegistrationStatus {
   join_url_slug: string | null
 }
 
-// ── API Error ──────────────────────────────────────────────────────────────────export interface ApiError {
+// ── API Error ──────────────────────────────────────────────────────────────────
+export interface ApiError {
   detail: string | { msg: string; type: string }[]
 }
 

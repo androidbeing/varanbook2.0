@@ -4,20 +4,25 @@ import { createVuetify } from 'vuetify'
 import * as components from 'vuetify/components'
 import * as directives from 'vuetify/directives'
 
+// The colours approved in specs/005-web-redesign/design.md. The same values are
+// in src/design/base.css for plain CSS.
 const varanTheme = {
   dark: false,
   colors: {
-    primary: '#1E88E5',         // Blue 600 — elevated, richer
+    primary: '#1565C0',
     'on-primary': '#FFFFFF',
-    secondary: '#1565C0',       // Blue 800 — deep contrast
-    accent: '#EC407A',          // Pink 400 — romantic rose accent
+    secondary: '#0B3D7A',
+    'on-secondary': '#FFFFFF',
+    accent: '#B0154F', // only for what is waiting or late
     'on-accent': '#FFFFFF',
-    error: '#D32F2F',
-    warning: '#F57C00',
-    info: '#0D47A1',
-    success: '#2E7D32',         // Green 800 — richer success
-    surface: '#F8F7FF',         // near-white with a soft purple warmth
-    background: '#F0EEFF',      // light lavender — bridges brand blue→purple
+    error: '#B0154F',
+    warning: '#B45309',
+    info: '#0B3D7A',
+    success: '#1B6B3A',
+    surface: '#FFFFFF',
+    'on-surface': '#14233A',
+    background: '#FFFFFF',
+    'on-background': '#14233A',
   },
 }
 
@@ -29,8 +34,9 @@ export default createVuetify({
     themes: { varanTheme },
   },
   defaults: {
-    VBtn: { style: 'text-transform: none;' },
+    VBtn: { rounded: 'lg' },
     VCard: { rounded: 'lg' },
+    VTextField: { rounded: 'lg' },
     VChip: { class: 'ma-1' },
   },
 })

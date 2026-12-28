@@ -124,6 +124,8 @@ const router = createRouter({
           path: 'change-password',
           name: 'change-password',
           component: () => import('@/views/ChangePasswordView.vue'),
+          // Fills the page itself, in the new look.
+          meta: { redesigned: true },
         },
       ],
     },

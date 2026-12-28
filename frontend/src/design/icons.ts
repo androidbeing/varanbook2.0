@@ -1,0 +1,18 @@
+/** Line icons on a 24 by 24 grid, drawn for the approved design. */
+export const icons = {
+  home: 'M4 11 12 4l8 7v9h-5v-6H9v6H4z',
+  search: 'M11 4a7 7 0 1 0 0 14 7 7 0 0 0 0-14zM16 16l5 5',
+  heart: 'M12 20S4 15 4 9.2A4.2 4.2 0 0 1 12 7a4.2 4.2 0 0 1 8 2.2C20 15 12 20 12 20z',
+  user: 'M12 4a4 4 0 1 0 0 8 4 4 0 0 0 0-8zM4 20c0-4 4-6 8-6s8 2 8 6',
+  today: 'M4 5h16v15H4zM4 10h16M8 3v4M16 3v4',
+  people:
+    'M9 5a3.5 3.5 0 1 0 0 7 3.5 3.5 0 0 0 0-7zM2.5 20c0-4 3-5.5 6.5-5.5s6.5 1.5 6.5 5.5M16 5.5a3.5 3.5 0 0 1 0 6.5M18 15c2.5.7 3.5 2.5 3.5 5',
+  pay: 'M3 6h18v12H3zM3 10h18M7 14.5h4',
+  settings:
+    'M4 7h9M17 7h3M4 17h3M11 17h9M15 4.5a2.5 2.5 0 1 0 0 5 2.5 2.5 0 0 0 0-5zM9 14.5a2.5 2.5 0 1 0 0 5 2.5 2.5 0 0 0 0-5z',
+  building: 'M5 21V4h14v17zM9 8h2M13 8h2M9 12h2M13 12h2M10 21v-5h4v5',
+  plus: 'M12 5v14M5 12h14',
+  check: 'M5 12.5l4.5 4.5L19 7',
+} as const
+
+export type IconName = keyof typeof icons

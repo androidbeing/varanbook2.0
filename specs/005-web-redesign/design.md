@@ -4,7 +4,7 @@ The owner approved the 59 [wireframes](https://claude.ai/artifact/NjPnrsdwkWAcA8
 
 The full set is drawn in the [Varanbook visual design](https://claude.ai/artifact/8NZXdEMgrGLgua5b7CnfNh),
 which is private to the owner. It has 65 screens, each in English and Tamil. The owner approved the look
-on 28 December 2026. The full set waits for the owner's approval.
+and the full set on 28 December 2026.
 
 | Area | Screens |
 | --- | --- |
@@ -49,7 +49,7 @@ cut off, because Tamil is often longer.
 
 ## Still open
 
-- The owner approves the full set, and checks the privacy text (L02), which is a draft. It says Varanbook
+- The owner checks the privacy text (L02), which is a draft. It says Varanbook
   staff cannot see member profiles, which becomes true with T022.
 - The landing page (L01) leaves out the testimonial, "50+ centres" and "Free to start" until the owner
   confirms them.

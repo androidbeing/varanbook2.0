@@ -4,8 +4,7 @@
 
 **Created**: 2026-12-24
 
-**Status**: In design. The owner approved the 59 wireframes on 28 December 2026. Building waits for the
-approved visual design, in [design.md](./design.md).
+**Status**: In progress. The owner approved the wireframes and the [design](./design.md) on 28 December 2026.
 
 **Input**: "UX/UI has to be upgraded for smoother experience on end to end, please use Figma for designing
 and making the flow as wireframe, then we'll do it on real app."

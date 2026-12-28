@@ -1,0 +1,45 @@
+{
+  "account": {
+    "changePassword": "Change password",
+    "language": "Language",
+    "menu": "Your account",
+    "plan": "My plan",
+    "signOut": "Sign out"
+  },
+  "admin": "Varanbook admin",
+  "nav": {
+    "addMembers": "Add members",
+    "approvals": "To approve",
+    "centres": "Centres",
+    "home": "Home",
+    "interests": "Interests",
+    "label": "Main menu",
+    "matches": "Matches",
+    "members": "Members",
+    "overview": "Overview",
+    "payments": "Payments",
+    "profile": "Profile",
+    "settings": "Settings",
+    "skip": "Skip to the page",
+    "today": "Today"
+  },
+  "password": {
+    "again": "New password again",
+    "current": "Present password",
+    "different": "The two passwords are not the same",
+    "failed": "The password was not changed. Please try again.",
+    "hide": "Hide password",
+    "new": "New password",
+    "ruleCase": "A capital letter and a small letter",
+    "ruleLength": "At least 8 characters",
+    "ruleNumber": "A number",
+    "ruleSymbol": "A sign such as ! or #",
+    "save": "Save password",
+    "saved": "Your password is changed",
+    "show": "Show password",
+    "subtitle": "Only for email sign in",
+    "title": "Change password",
+    "wrong": "The present password is not right"
+  },
+  "required": "Please fill this in"
+}
