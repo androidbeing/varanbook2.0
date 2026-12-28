@@ -60,9 +60,8 @@ const VIGNESH = match('p2', 'Vignesh S', {
   photo_url: null,
   interest: { id: 'i2', sent: true, status: 'shortlisted', note: null, created_at: ago(50) },
 })
-const ARUN = match('p3', 'Arun M', {
-  interest: { id: 'i3', sent: false, status: 'shortlisted', note: 'We would be glad to talk.', created_at: ago(75) },
-})
+const FROM_ARUN = { id: 'i3', sent: false, status: 'shortlisted', note: 'We would be glad to talk.', created_at: ago(75) }
+const ARUN = match('p3', 'Arun M', { interest: FROM_ARUN })
 const PAGE = { items: [KARTHIK, VIGNESH, ARUN], total: 48, page: 1, size: 20, pages: 3, caste_missing: false, wider_ages: null }
 const ANSWERS = {
   'GET /profiles/me': ME,
@@ -242,7 +241,7 @@ test('a family that wrote is answered, and then has a phone number', async ({ pa
     'GET /matches/p3': () => ({
       status: 200,
       body: accepted
-        ? { ...ARUN, profile: { ...ARUN.profile, mobile: '+919876543210' }, interest: { ...ARUN.interest, status: 'accepted' } }
+        ? { ...ARUN, profile: { ...ARUN.profile, mobile: '+919876543210' }, interest: { ...FROM_ARUN, status: 'accepted' } }
         : ARUN,
     }),
     'PATCH /shortlists/i3': () => {
