@@ -44,9 +44,9 @@
 
 **Goal**: Two families connect. **Independent test**: `frontend/e2e/connect.spec.ts`.
 
-- [ ] T015 [US3] Order matches by preferences, with full filters, in `app/services/matching.py`
-- [ ] T016 [P] [US3] Add private saving in `app/routers/saved.py`
-- [ ] T017 [US3] Build M12 to M17 in `frontend/src/flows/matches/`
+- [X] T015 [US3] Order matches by preferences, with full filters, in `app/services/matching.py`
+- [X] T016 [P] [US3] Add private saving in `app/routers/matches.py`
+- [X] T017 [US3] Build M12 to M17 in `frontend/src/flows/matches/`
 - [ ] T018 [US3] Build M18 to M22 in `frontend/src/flows/matches/`
 
 ## Phase 6: User Story 4 - Payments and settings (P3)

@@ -33,6 +33,13 @@ export function useDates() {
     moment: (moment: string) =>
       write(moment, { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' }),
     today: () => write(new Date(), { weekday: 'long', day: 'numeric', month: 'long' }),
+    /** Such as "2 days ago". */
+    since(moment: string): string {
+      const hours = Math.floor(hoursSince(moment))
+      if (hours < 1) return t('time.justNow')
+      const days = Math.floor(hours / 24)
+      return days < 1 ? t('time.hoursAgo', { n: hours }, hours) : t('time.daysAgo', { n: days }, days)
+    },
     waited(since: string): string {
       const hours = Math.floor(hoursSince(since))
       if (hours < 1) return t('time.justNow')

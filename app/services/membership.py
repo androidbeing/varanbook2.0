@@ -8,11 +8,8 @@ from app.errors import Refusal
 from app.models.membership_plan import MemberSubscription
 from app.models.profile import Profile
 from app.models.user import User
+from app.services.clock import as_utc
 from app.stores import Scope, UnitOfWork
-
-
-def _as_utc(value: datetime) -> datetime:
-    return value if value.tzinfo else value.replace(tzinfo=UTC)
 
 
 async def _valid_membership(
@@ -23,9 +20,26 @@ async def _valid_membership(
     if membership is None:
         return None
     now = datetime.now(UTC)
-    if _as_utc(membership.starts_at) <= now < _as_utc(membership.expires_at):
+    if as_utc(membership.starts_at) <= now < as_utc(membership.expires_at):
         return membership
     return None
+
+
+async def interests_left(
+    uow: UnitOfWork, member: User, profile: Profile
+) -> tuple[bool, int | None]:
+    """Whether a plan is active, and how many it still allows if it has a limit."""
+    centre = Scope.centre(profile.tenant_id)
+    membership = await _valid_membership(uow, member, centre)
+    if membership is None:
+        return False, None
+    most = membership.plan_template.max_interests
+    if most is None:
+        return True, None
+    sent = await uow.interests(centre).count_sent_since(
+        profile.id, membership.starts_at
+    )
+    return True, max(0, most - sent)
 
 
 async def assert_may_send_interest(

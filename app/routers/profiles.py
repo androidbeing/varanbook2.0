@@ -15,7 +15,6 @@ from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Query, s
 from app.auth.dependencies import get_current_user, require_admin
 from app.errors import Refusal
 from app.models.profile import JOIN_STEPS, UNAPPROVED, Gender, Profile, ProfileStatus
-from app.models.shortlist import ShortlistStatus
 from app.models.user import User, UserRole
 from app.schemas.profile import (
     ProfileApprovalDecline,
@@ -36,10 +35,11 @@ from app.services.notification import (
 from app.services.profile_access import (
     assert_approved,
     assert_can_edit,
-    assert_reachable,
+    assert_profile_access,
     full_read,
-    is_accepted_connection,
+    is_caste_locked,
     read_for_viewer,
+    read_profile,
 )
 from app.stores import NotUnique, Scope, UnitOfWork, get_uow
 from app.stores.interfaces import ProfileStore
@@ -130,37 +130,6 @@ async def _get_profile(uow: UnitOfWork, profile_id: uuid.UUID) -> Profile:
     return profile
 
 
-async def _is_caste_locked(uow: UnitOfWork, member: User) -> bool:
-    if not member.tenant_id:
-        return False
-    centre = await uow.centres(Scope.centre(member.tenant_id)).get(member.tenant_id)
-    return bool(centre and centre.caste_locked)
-
-
-def _assert_profile_access(profile: Profile, current_user: User) -> None:
-    """
-    Raises HTTP 403 if the user has no right to access this profile.
-
-    Rules:
-    - SUPER_ADMIN: full access
-    - ADMIN: any profile within their tenant
-    - MEMBER: their own profile OR any active profile within their tenant
-    """
-    if current_user.role == UserRole.SUPER_ADMIN:
-        return
-    if current_user.role == UserRole.ADMIN:
-        if profile.tenant_id != current_user.tenant_id:
-            raise HTTPException(status_code=403, detail="Access denied.")
-        return
-    # MEMBER: own profile always accessible; others must be active and in same tenant
-    if profile.user_id == current_user.id:
-        return
-    if profile.tenant_id != current_user.tenant_id:
-        raise HTTPException(status_code=403, detail="Access denied.")
-    if profile.status != ProfileStatus.ACTIVE:
-        raise HTTPException(status_code=403, detail="Profile is not publicly visible.")
-
-
 @router.post(
     "/",
     response_model=ProfileRead,
@@ -227,7 +196,7 @@ async def list_profiles(
         await assert_approved(uow, current_user)
         own = await _all_profiles(uow).find_by_account(current_user.id)
         # ── Caste-lock filtering ─────────────────────────────────────────────
-        if await _is_caste_locked(uow, current_user):
+        if await is_caste_locked(uow, current_user):
             caste = own.caste if own else None
             if not caste:
                 return {
@@ -467,42 +436,7 @@ async def get_profile(
     uow: Annotated[UnitOfWork, Depends(get_uow)],
     current_user: Annotated[User, Depends(get_current_user)],
 ) -> ProfileRead:
-    profile = await _get_profile(uow, profile_id)
-
-    await assert_reachable(uow, current_user, profile)
-
-    # An accepted connection bypasses the profile-status restriction (e.g. DRAFT
-    # profiles created by an admin are still reachable by the connected member).
-    is_accepted = (
-        current_user.role == UserRole.MEMBER
-        and profile.user_id != current_user.id
-        and await is_accepted_connection(uow, current_user, profile)
-    )
-
-    if is_accepted:
-        # Accepted connections bypass the profile-status restriction, but
-        # tenant isolation is still enforced.
-        if profile.tenant_id != current_user.tenant_id:
-            raise HTTPException(status_code=403, detail="Access denied.")
-    else:
-        _assert_profile_access(profile, current_user)
-
-    # ── Caste-lock guard (members only; admins bypass) ───────────────────────
-    if (
-        current_user.role == UserRole.MEMBER
-        and profile.user_id != current_user.id
-        and await _is_caste_locked(uow, current_user)
-    ):
-        own = await _all_profiles(uow).find_by_account(current_user.id)
-        if not own or not own.caste or own.caste != profile.caste:
-            raise HTTPException(
-                status_code=403,
-                detail="Access restricted. You can only view profiles of your own caste.",
-            )
-
-    [read] = await read_for_viewer(uow, current_user, [profile])
-    connection_status = ShortlistStatus.ACCEPTED.value if is_accepted else None
-    return read.model_copy(update={"connection_status": connection_status})
+    return await read_profile(uow, current_user, profile_id)
 
 
 @router.patch(
@@ -567,6 +501,6 @@ async def delete_profile(
 ) -> None:
     """Only admins or super-admins can permanently delete a profile and its user account."""
     profile = await _get_profile(uow, profile_id)
-    _assert_profile_access(profile, current_user)
+    assert_profile_access(profile, current_user)
 
     await uow.accounts(Scope.centre(profile.tenant_id)).delete(profile.user)

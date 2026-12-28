@@ -47,6 +47,7 @@ _ALL_CENTRES = {
     # Signing in, one's own account and one's own profile
     "app/auth/dependencies.py": 1,
     "app/routers/users.py": 7,
+    "app/routers/matches.py": 1,
     "app/routers/shortlist.py": 1,
     "app/routers/horoscope.py": 1,
     "app/services/devices.py": 2,
@@ -62,7 +63,7 @@ _ALL_CENTRES = {
     "app/routers/files.py": 2,
     "app/routers/notifications.py": 3,
     "app/routers/profiles.py": 1,
-    "app/services/profile_access.py": 5,
+    "app/services/profile_access.py": 6,
     # Work for every centre that nobody asks for
     "app/middleware/audit.py": 1,
     "app/services/account_deletion.py": 3,

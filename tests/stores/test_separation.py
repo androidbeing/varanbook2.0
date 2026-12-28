@@ -173,6 +173,32 @@ async def test_staff_notes(uow: UnitOfWork):
         uow.staff_notes(Scope.all_centres())
 
 
+async def test_finding_and_saving(uow: UnitOfWork):
+    mine, other = await add_centre(uow), await add_centre(uow)
+    me, them = await add_profile(uow, mine), await add_profile(uow, other)
+    friend = await add_profile(uow, other)
+    await uow.saved(Scope.centre(other.id)).add(them, friend)
+
+    found = uow.profiles(Scope.centre(mine.id)).list_open
+    seen = await found(them.user, gender=None, caste=None)
+    assert [p.id for p in seen] == [me.id]
+    saved = uow.saved(Scope.centre(mine.id))
+    assert await saved.list_of(them) == []
+    for attempt in (
+        saved.add(me, them),
+        saved.add(them, me),
+        saved.remove(them, friend.id),
+    ):
+        with pytest.raises(OutsideScope):
+            await attempt
+    with pytest.raises(OutsideScope):
+        uow.saved(Scope.all_centres())
+    with pytest.raises(OutsideScope):
+        await uow.profiles(Scope.all_centres()).list_open(
+            me.user, gender=None, caste=None
+        )
+
+
 async def test_interests(uow: UnitOfWork):
     mine, other = await add_centre(uow), await add_centre(uow)
     one, two = await add_profile(uow, other), await add_profile(uow, other)

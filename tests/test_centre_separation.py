@@ -71,6 +71,9 @@ AIMED = [
     ("GET", "/centre/members/{profile}", {}, None),
     ("POST", "/centre/members/{profile}/notes", {}, {"body": "Taken over"}),
     ("DELETE", "/centre/notes/{note}", {}, None),
+    ("GET", "/matches/{profile}", {}, None),
+    ("PUT", "/saved/{profile}", {}, None),
+    ("DELETE", "/saved/{profile}", {}, None),
     ("POST", "/safety/blocks", {}, {"profile_id": "{profile}"}),
     ("DELETE", "/safety/blocks/{profile}", {}, None),
     ("POST", "/safety/reports", {}, {"profile_id": "{profile}", "reason": "other"}),
@@ -109,6 +112,9 @@ LISTS = [
     "/safety/reports",
     "/centre/today",
     "/centre/members",
+    "/matches",
+    "/matches/allowance",
+    "/saved",
     "/self-registration/status",
 ]
 

@@ -282,7 +282,7 @@ test('staff sign in by email', async ({ page }) => {
 test('a finished member goes to the home page', async ({ page }) => {
   await signIn(page, 'member', memory({ join_step: 5, status: 'active' }).answers)
   await page.goto('/')
-  await expect(page).toHaveURL('/dashboard')
+  await expect(page).toHaveURL('/home')
 })
 
 test('nothing typed is lost with the connection', async ({ page }) => {

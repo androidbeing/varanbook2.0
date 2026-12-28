@@ -16,7 +16,7 @@ export interface MenuItem {
  */
 export const menus: Record<UserRole, MenuItem[]> = {
   member: [
-    { label: 'home', icon: 'home', to: '/dashboard' },
+    { label: 'home', icon: 'home', to: '/home' },
     { label: 'matches', icon: 'search', to: '/profiles' },
     { label: 'interests', icon: 'heart', to: '/my-interests' },
     { label: 'profile', icon: 'user', to: '/my-profile' },

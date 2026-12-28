@@ -9,7 +9,7 @@ from app.models.profile import ProfileStatus
 from app.models.safety import MemberReport
 from app.models.shortlist import ShortlistStatus
 from app.models.user import UserRole
-from app.routers.centre import INDIA
+from app.services.clock import INDIA
 from tests.conftest import make_tenant, make_user
 from tests.helpers import connect, headers_for, join_plan, make_admin, make_member
 

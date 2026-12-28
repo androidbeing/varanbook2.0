@@ -24,6 +24,7 @@ from app.models.profile import (  # noqa: F401
 )
 from app.models.refresh_token import RefreshToken  # noqa: F401
 from app.models.safety import MemberBlock, MemberReport, UserDevice  # noqa: F401
+from app.models.saved_profile import SavedProfile  # noqa: F401
 from app.models.shortlist import Shortlist, ShortlistStatus  # noqa: F401
 from app.models.staff_note import StaffNote  # noqa: F401
 from app.models.tenant import Tenant  # noqa: F401

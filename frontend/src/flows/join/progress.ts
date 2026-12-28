@@ -30,3 +30,18 @@ export function bornProblem(born: string | null | undefined): string | undefined
   if (age < 18) return 'tooYoung'
   return age > 80 ? 'bornWrong' : undefined
 }
+
+/** How much of what families ask for is filled in, in percent. */
+export function completion(p: Profile): number {
+  const parts = [
+    p.date_of_birth && p.height_cm,
+    p.caste,
+    p.rashi && p.star,
+    p.qualification && p.profession,
+    p.city || p.current_location,
+    p.father_name || p.mother_name,
+    p.photo_keys?.length,
+    p.horoscope_key,
+  ]
+  return Math.round((parts.filter(Boolean).length / parts.length) * 100)
+}

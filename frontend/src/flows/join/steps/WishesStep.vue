@@ -1,37 +1,21 @@
 <!-- M10 -->
 <template>
-  <div class="pair">
-    <SelectField
-      :model-value="wishes.age_min ?? null"
-      :label="t('wishes.ageFrom')"
-      :placeholder="t('any')"
-      :options="ages"
-      @update:model-value="setRange('age_min', $event)"
-    />
-    <SelectField
-      :model-value="wishes.age_max ?? null"
-      :label="t('wishes.ageTo')"
-      :placeholder="t('any')"
-      :options="ages"
-      @update:model-value="setRange('age_max', $event)"
-    />
-  </div>
-  <div class="pair">
-    <SelectField
-      :model-value="wishes.height_min_cm ?? null"
-      :label="t('wishes.heightFrom')"
-      :placeholder="t('any')"
-      :options="options.heights.value"
-      @update:model-value="setRange('height_min_cm', $event)"
-    />
-    <SelectField
-      :model-value="wishes.height_max_cm ?? null"
-      :label="t('wishes.heightTo')"
-      :placeholder="t('any')"
-      :options="options.heights.value"
-      @update:model-value="setRange('height_max_cm', $event)"
-    />
-  </div>
+  <RangeFields
+    :from="wishes.age_min ?? null"
+    :to="wishes.age_max ?? null"
+    :from-label="t('wishes.ageFrom')"
+    :to-label="t('wishes.ageTo')"
+    :options="AGES"
+    @change="(age_min, age_max) => emit('change', { age_min, age_max })"
+  />
+  <RangeFields
+    :from="wishes.height_min_cm ?? null"
+    :to="wishes.height_max_cm ?? null"
+    :from-label="t('wishes.heightFrom')"
+    :to-label="t('wishes.heightTo')"
+    :options="options.heights.value"
+    @change="(height_min_cm, height_max_cm) => emit('change', { height_min_cm, height_max_cm })"
+  />
   <ChoiceChips
     :model-value="wishes.marital_statuses ?? []"
     :label="t('steps.marital')"
@@ -67,7 +51,7 @@
 import { computed, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import ChoiceChips from '@/design/ChoiceChips.vue'
-import SelectField from '@/design/SelectField.vue'
+import RangeFields, { AGES } from '@/design/RangeFields.vue'
 import TextField from '@/design/TextField.vue'
 import type { MaritalStatus, PartnerPreference, Qualification } from '@/types'
 import { useOptions } from '../options'
@@ -77,7 +61,6 @@ const emit = defineEmits<{ change: [part: Partial<PartnerPreference>] }>()
 
 const { t } = useI18n()
 const options = useOptions()
-const ages = Array.from({ length: 53 }, (_, i) => ({ value: 18 + i, title: String(18 + i) }))
 
 // The usual answers, and any other that this person chose before.
 const COMMON: Qualification[] = ['bachelor', 'master', 'professional']
@@ -100,31 +83,4 @@ watch(places, (typed) => {
   const list = (typed ?? '').split(',').map((place) => place.trim())
   emit('change', { current_locations: list.filter(Boolean) })
 })
-
-type Bound = 'age_min' | 'age_max' | 'height_min_cm' | 'height_max_cm'
-const OTHER: Record<Bound, Bound> = {
-  age_min: 'age_max',
-  age_max: 'age_min',
-  height_min_cm: 'height_max_cm',
-  height_max_cm: 'height_min_cm',
-}
-
-/** Moves the other end along when they would cross. */
-function setRange(bound: Bound, value: number | null) {
-  const other = props.wishes[OTHER[bound]]
-  const crossed =
-    value != null && other != null && (bound.includes('min') ? value > other : value < other)
-  emit('change', { [bound]: value, ...(crossed && { [OTHER[bound]]: value }) })
-}
 </script>
-
-<style scoped>
-.pair {
-  display: flex;
-  gap: 10px;
-}
-
-.pair > * {
-  flex: 1 1 0;
-}
-</style>

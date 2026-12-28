@@ -94,6 +94,43 @@
   "continue": "Continue",
   "email": "Email",
   "emailWrong": "Please check the email address",
+  "filters": {
+    "ages": "Age {range}",
+    "clear": "Clear all",
+    "count": "Filters ({n})",
+    "dhosamIs": "Dosham: {value}",
+    "from": "from {from}",
+    "fromTo": "{from} to {to}",
+    "heights": "{range} cm",
+    "hiddenOnes": "Families choose what they show. A profile that does not show a detail is left out when you filter by it.",
+    "joined_this_month": "Joined this month",
+    "only": "Show only",
+    "remove": "Remove the filter {name}",
+    "sameCommunity": "My community",
+    "show": "Show profiles",
+    "title": "Filters",
+    "upTo": "up to {to}",
+    "with_horoscope": "With horoscope",
+    "with_photo": "With photo"
+  },
+  "home": {
+    "add": "Add now",
+    "afternoon": "Good afternoon, {name}",
+    "all": "See all",
+    "done": "Profile {n}% complete",
+    "evening": "Good evening, {name}",
+    "horoscope": "Add your horoscope",
+    "horoscopeText": "Families often ask for it before they reply.",
+    "improve": "Complete your profile",
+    "improveText": "Families answer sooner when they can see the details they need.",
+    "matches": "Best matches for you",
+    "morning": "Good morning, {name}",
+    "noProfile": "You have no profile yet",
+    "noProfileText": "Other families can find you once your profile is filled in.",
+    "oldest": "The oldest came {time}",
+    "start": "Fill in my profile",
+    "waiting": "{n} family is waiting for your answer | {n} families are waiting for your answer"
+  },
   "horoscope": {
     "addFile": "Add file",
     "added": "Your horoscope is added",
@@ -107,6 +144,17 @@
     "staffText": "Add a photo or PDF.",
     "text": "Add a photo or PDF, or create one from the birth details.",
     "title": "Horoscope (optional)"
+  },
+  "interest": {
+    "example": "We liked your profile and would be glad to talk with your family.",
+    "left": "You have {n} interest left on your plan. | You have {n} interests left on your plan.",
+    "next": "They get a message and can accept or decline. If they accept, both families see each other’s phone number.",
+    "noPlan": "You need a plan to send interests. Families who write to you can always be answered.",
+    "noneLeft": "You have sent all the interests of your plan.",
+    "note": "Add a short note (optional)",
+    "plans": "See the plans",
+    "send": "Send interest",
+    "title": "Send interest to {name}?"
   },
   "join": {
     "agree": "I agree that the centre may keep this profile and show it to its members.",
@@ -136,6 +184,32 @@
     "title": "Choose your language"
   },
   "loading": "Loading",
+  "matches": {
+    "change": "Change filters",
+    "communityFirst": "Add your community first",
+    "communityText": "Your centre shows profiles within the same community, and yours is not filled in.",
+    "count": "{n} profile | {n} profiles",
+    "name": "Name",
+    "noFit": "No profiles fit all your choices",
+    "noFitText": "Try with fewer filters, or another name.",
+    "nobody": "No profiles yet",
+    "nobodyText": "New profiles show here as soon as your centre approves them.",
+    "offline": "You are offline",
+    "offlineText": "Showing the profiles you opened last. The list updates when you are back.",
+    "saved": "Saved",
+    "savedNone": "Nothing saved yet",
+    "savedNoneText": "Open a profile and choose Save to find it here again.",
+    "savedOn": "Saved {time}",
+    "savedPrivate": "Only you can see this list.",
+    "savedTitle": "Saved profiles",
+    "search": "Search",
+    "sort": {
+      "fit": "Best fit first",
+      "newest": "Newest first"
+    },
+    "widen": "Change age: {range}",
+    "widerText": "A wider age range would show {n} more. | A wider age range would show {n} more."
+  },
   "member": {
     "about": "About",
     "activity": "Recent activity",
@@ -161,6 +235,7 @@
     "deleteText": "The account, profile, photos and interests will be deleted. This cannot be undone.",
     "deleteTitle": "Delete {name}?",
     "deleted": "{name} is deleted.",
+    "dhosam": "Dosham",
     "duplicate": "Possible duplicate: {name}, joined on {date}",
     "edit": "Change the profile",
     "ends": "Ends",
@@ -291,7 +366,20 @@
     "today": "Today"
   },
   "notNow": "Not now",
+  "notice": {
+    "askAgain": "Ask for approval again",
+    "correct": "Correct your profile, then ask again.",
+    "declined": "Your centre did not approve your profile",
+    "final": "Please speak with your centre if you have a question.",
+    "pending": "Your centre checks each new profile. Until then, other members cannot see you, and you cannot see them."
+  },
   "options": {
+    "dhosam": {
+      "chevvai": "Chevvai",
+      "kethu": "Kethu",
+      "none": "None",
+      "rahu": "Rahu"
+    },
     "filledFor": {
       "daughter": "My daughter",
       "relative": "Relative",
@@ -404,6 +492,51 @@
     "title": "Change password",
     "wrong": "The present password is not right"
   },
+  "person": {
+    "accept": "Accept",
+    "bothAccepted": "You and {name} have both accepted",
+    "callOn": "Call {phone}",
+    "choice": {
+      "age": "Age",
+      "community": "Community",
+      "dhosam": "Dosham",
+      "education": "Education",
+      "height": "Height",
+      "income": "Income",
+      "lives_in": "Lives in",
+      "marital": "Marital status",
+      "native_place": "Native place",
+      "rashi": "Raasi",
+      "religion": "Religion",
+      "star": "Star",
+      "weight": "Weight"
+    },
+    "choiceIs": "{choice} ({value})",
+    "cm": "{cm} cm",
+    "connected": "Connected",
+    "contact": "Contact",
+    "decline": "Decline",
+    "doesNotFit": "Does not fit: {list}",
+    "fits": "Fits {n} of your {all} choices",
+    "gone": "This profile is not shown any more. The family may have hidden it.",
+    "kg": "{kg} kg",
+    "locked": "Shown when both sides accept",
+    "lockedMore": "Shown when both sides accept, with the other details that this family keeps private.",
+    "mayTalk": "Your families can now contact each other.",
+    "noPhone": "This profile has no phone number. Your centre can help.",
+    "noWishes": "They have not said yet.",
+    "notGoing": "Not going ahead",
+    "notShown": "Not shown by the family: {list}",
+    "received": "Sent you an interest {time}",
+    "save": "Save",
+    "saved": "Saved",
+    "seeWishes": "Show",
+    "sent": "Interest sent {time}",
+    "theyWant": "What they are looking for",
+    "title": "Profile",
+    "waiting": "Waiting for their answer",
+    "wantsToTalk": "The family of {name} would like to talk with you"
+  },
   "phone": "Mobile number",
   "phoneWrong": "Enter 10 digits, or a number with its country code such as +65",
   "photos": {
@@ -447,6 +580,24 @@
     "title": "Reports"
   },
   "required": "Please fill this in",
+  "safety": {
+    "block": "Block this profile",
+    "blockText": "You will not see each other’s profiles any more. They are not told.",
+    "blockTitle": "Block {name}?",
+    "more": "Tell the centre more (optional)",
+    "reason": {
+      "already_married": "Already married",
+      "asks_for_money": "They ask for money",
+      "fake_profile": "The photos are of someone else",
+      "harassment": "Rude or unwanted messages or calls",
+      "other": "Something else",
+      "wrong_details": "The details are not true"
+    },
+    "report": "Report this profile",
+    "reported": "Reported to your centre",
+    "secret": "The other family is not told who reported them.",
+    "what": "What is wrong?"
+  },
   "save": {
     "refused": "Not saved. Please check what you wrote.",
     "saved": "Saved",
@@ -543,7 +694,9 @@
   },
   "time": {
     "days": "{n} day | {n} days",
+    "daysAgo": "{n} day ago | {n} days ago",
     "hours": "{n} hour | {n} hours",
+    "hoursAgo": "{n} hour ago | {n} hours ago",
     "justNow": "Just now"
   },
   "today": {

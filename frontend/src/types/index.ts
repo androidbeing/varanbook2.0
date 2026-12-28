@@ -290,6 +290,59 @@ export interface TenantPaymentInfo {
   contact_number?: string | null
 }
 
+// ── Matches ──────────────────────────────────────────────────────────────────
+export type Choice =
+  | 'age'
+  | 'height'
+  | 'weight'
+  | 'marital'
+  | 'education'
+  | 'income'
+  | 'lives_in'
+  | 'native_place'
+  | 'community'
+  | 'religion'
+  | 'dhosam'
+  | 'rashi'
+  | 'star'
+
+export interface MatchInterest {
+  id: string
+  /** False if the other family sent it. */
+  sent: boolean
+  status: ShortlistStatus
+  note: string | null
+  created_at: string
+}
+
+export interface Match {
+  profile: Profile
+  /** Undefined on older servers, which have to be asked for each picture. */
+  photo_url?: string | null
+  /** The choices that this member has made. `fits` is null if the profile does not show it. */
+  fit: { choice: Choice; fits: boolean | null }[]
+  interest: MatchInterest | null
+  /** Undefined on older servers, which cannot save. */
+  saved?: boolean
+}
+
+export interface SavedMatch extends Match {
+  saved_at: string
+}
+
+export interface MatchPage extends PaginatedResponse<Match> {
+  /** Ages that would find `more` people, if nobody was found. */
+  wider_ages?: { age_min: number | null; age_max: number | null; more: number } | null
+  /** From an older server, without filters, order or saving. */
+  basic?: boolean
+}
+
+export interface InterestAllowance {
+  has_plan: boolean
+  /** Null without a limit. */
+  left: number | null
+}
+
 // ── The centre's day ─────────────────────────────────────────────────────────
 export type WaitingKind = 'approval' | 'report'
 

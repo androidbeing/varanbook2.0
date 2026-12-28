@@ -1,20 +1,29 @@
 import { createRouter, createWebHistory, type RouteLocationNormalized } from 'vue-router'
 import { useAuthStore } from '@/stores/auth'
+import type { UserRole } from '@/types'
 
 /** Who is signed in may still be loading when a page is opened by its address. */
-async function isCentreStaff(): Promise<boolean> {
+async function role(): Promise<UserRole | undefined> {
   const auth = useAuthStore()
   if (!auth.user) await auth.fetchMe()
-  return auth.user?.role === 'admin'
+  return auth.user?.role
 }
-const forStaff = async () => (await isCentreStaff()) || { name: 'dashboard' }
-/** Sends staff from a page of members to their own. */
-const staffTo =
-  (path: (to: RouteLocationNormalized) => string) => async (to: RouteLocationNormalized) =>
-    (await isCentreStaff()) ? path(to) : true
+const HOMES: Partial<Record<UserRole, string>> = { admin: '/today', member: '/home' }
+const forStaff = async () => (await role()) === 'admin' || { name: 'dashboard' }
+/** For a page of members. Staff have their own for the same purpose. */
+const forMembers = (staffPage: (to: RouteLocationNormalized) => string) => async (to: RouteLocationNormalized) => {
+  const who = await role()
+  return who === 'member' || (who === 'admin' ? staffPage(to) : { name: 'dashboard' })
+}
 
 const router = createRouter({
   history: createWebHistory(import.meta.env.BASE_URL),
+  scrollBehavior(to, from, saved) {
+    if (saved) return saved
+    // Beside the list of matches, only the open person changes.
+    const besideList = to.name === 'profiles' && from.name === 'profiles' && window.innerWidth > 960
+    return to.path === from.path || besideList ? false : { top: 0 }
+  },
   routes: [
     {
       path: '/',
@@ -97,7 +106,14 @@ const router = createRouter({
           path: 'dashboard',
           name: 'dashboard',
           component: () => import('@/views/DashboardView.vue'),
-          beforeEnter: staffTo(() => '/today'),
+          beforeEnter: async () => HOMES[(await role()) ?? 'super_admin'] ?? true,
+        },
+        {
+          path: 'home',
+          name: 'home',
+          component: () => import('@/flows/matches/HomePage.vue'),
+          beforeEnter: forMembers(() => '/today'),
+          meta: { redesigned: true },
         },
         {
           path: 'today',
@@ -150,23 +166,22 @@ const router = createRouter({
           meta: { redesigned: true },
         },
         {
-          path: 'profiles',
+          path: 'profiles/saved',
+          name: 'saved',
+          component: () => import('@/flows/matches/SavedPage.vue'),
+          beforeEnter: forMembers(() => '/members'),
+          meta: { redesigned: true },
+        },
+        {
+          // With somebody's id, that person is open too.
+          path: 'profiles/:id?',
           name: 'profiles',
-          component: () => import('@/views/ProfilesView.vue'),
-          beforeEnter: staffTo(() => '/members'),
-        },
-        {
-          path: 'profiles/:id',
-          name: 'profile-detail',
-          component: () => import('@/views/ProfileDetailView.vue'),
+          component: () => import('@/flows/matches/MatchesPage.vue'),
           props: true,
-          beforeEnter: staffTo((to) => `/members/${to.params.id}`),
+          beforeEnter: forMembers(({ params }) => (params.id ? `/members/${params.id}` : '/members')),
+          meta: { redesigned: true },
         },
-        {
-          path: 'shortlisted',
-          name: 'shortlisted',
-          component: () => import('@/views/ShortlistedView.vue'),
-        },
+        { path: 'shortlisted', redirect: '/my-interests' },
         {
           path: 'my-interests',
           name: 'my-interests',

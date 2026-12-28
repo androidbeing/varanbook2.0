@@ -22,9 +22,10 @@ from app.models.membership_plan import (
 from app.models.notification import Announcement
 from app.models.partner_preference import PartnerPreference
 from app.models.password_reset import PasswordResetToken
-from app.models.profile import Profile, ProfileStatus
+from app.models.profile import Gender, Profile, ProfileStatus
 from app.models.refresh_token import RefreshToken
 from app.models.safety import MemberBlock, MemberReport, UserDevice
+from app.models.saved_profile import SavedProfile
 from app.models.shortlist import Shortlist
 from app.models.staff_note import StaffNote
 from app.models.tenant import Tenant
@@ -238,6 +239,16 @@ class ProfileStore(Protocol):
         member's own. `city` and `search`, which looks at the name, match a part
         of the text in capital or small letters. For staff, `search` also looks at
         the mobile number. Needs one centre.
+        """
+        ...
+
+    async def list_open(
+        self, viewer: User, *, gender: Gender | None, caste: str | None
+    ) -> list[Profile]:
+        """
+        Return every active profile that this member can reach, the newest first.
+
+        Never the member's own. Needs one centre.
         """
         ...
 
@@ -616,6 +627,22 @@ class AnnouncementStore(Protocol):
     async def delete(self, announcement: Announcement) -> None: ...
 
 
+class SavedStore(Protocol):
+    """Profiles that members of one centre keep for later."""
+
+    async def add(self, owner: Profile, other: Profile) -> SavedProfile:
+        """Raises NotUnique if it is on the list already."""
+        ...
+
+    async def list_of(self, owner: Profile) -> list[SavedProfile]:
+        """Return the member's whole list, the newest first."""
+        ...
+
+    async def remove(self, owner: Profile, other_id: uuid.UUID) -> None:
+        """Harmless if it is not on the list."""
+        ...
+
+
 class ActivityStore(Protocol):
     """The log of changes. It can only grow."""
 
@@ -646,6 +673,8 @@ class UnitOfWork(Protocol):
     def announcements(self, scope: Scope) -> AnnouncementStore: ...
 
     def staff_notes(self, scope: Scope) -> StaffNoteStore: ...
+
+    def saved(self, scope: Scope) -> SavedStore: ...
 
     def activity(self, scope: Scope) -> ActivityStore: ...
 
