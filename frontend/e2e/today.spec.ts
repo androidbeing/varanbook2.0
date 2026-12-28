@@ -302,7 +302,7 @@ test('these pages are only for staff of a centre', async ({ page }) => {
   await signIn(page, 'member')
   for (const path of ['/today', '/centre-setup', '/members', '/members/p1', '/reports']) {
     await page.goto(path)
-    await expect(page).toHaveURL('/dashboard')
+    await expect(page).toHaveURL('/home')
   }
 })
 

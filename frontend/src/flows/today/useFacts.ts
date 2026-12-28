@@ -1,7 +1,7 @@
 import { useI18n } from 'vue-i18n'
 import type { Fact } from '@/design/FactList.vue'
-import { useDates } from '@/design/useDates'
-import type { MemberOverview, Profile } from '@/types'
+import { ageOf, useDates } from '@/design/useDates'
+import type { Choice, MemberOverview, Profile } from '@/types'
 
 /** What a profile says, in words, for the centre's staff. */
 export function useFacts() {
@@ -25,6 +25,27 @@ export function useFacts() {
 
   return {
     placeOf,
+    option,
+
+    /** The details that a member can make a choice about. */
+    choices(p: Profile): Record<Choice, string | null> {
+      const age = ageOf(p.date_of_birth)
+      return {
+        age: age === null ? null : String(age),
+        height: p.height_cm ? t('person.cm', { cm: p.height_cm }) : null,
+        weight: p.weight_kg ? t('person.kg', { kg: p.weight_kg }) : null,
+        marital: option('marital', p.marital_status),
+        education: option('qualification', p.qualification),
+        income: option('income', p.income_range),
+        lives_in: placeOf(p) || null,
+        native_place: p.native_place,
+        community: p.caste,
+        religion: p.religion,
+        dhosam: option('dhosam', p.dhosam),
+        rashi: option('rashi', p.rashi),
+        star: option('star', p.star),
+      }
+    },
 
     /** What the centre looks at before it decides. */
     toDecide(p: Profile, overview?: MemberOverview | null): Fact[] {
@@ -79,6 +100,7 @@ export function useFacts() {
             fact('steps.community', together(p.caste, p.sub_caste)),
             fact('steps.rashi', option('rashi', p.rashi)),
             fact('steps.star', option('star', p.star)),
+            fact('member.dhosam', option('dhosam', p.dhosam)),
             fact('steps.birthTime', p.time_of_birth?.slice(0, 5)),
             fact('steps.birthPlace', p.birth_place),
           ],

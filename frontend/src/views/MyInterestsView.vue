@@ -292,7 +292,7 @@
 
 <script lang="ts" setup>
 import { ref, computed, watch, reactive } from 'vue'
-import { useRouter } from 'vue-router'
+import { useRoute, useRouter } from 'vue-router'
 import { useQuery, useQueryClient } from '@tanstack/vue-query'
 import { shortlistApi } from '@/api/shortlist'
 import { filesApi } from '@/api/profiles'
@@ -305,7 +305,7 @@ const auth = useAuthStore()
 const shortlistStore = useShortlistStore()
 const qc = useQueryClient()
 
-const tab = ref<'sent' | 'received'>('sent')
+const tab = ref<'sent' | 'received'>(useRoute().query.tab === 'received' ? 'received' : 'sent')
 
 // ── Snackbar ────────────────────────────────────────────────────────────────
 const snackbar = ref(false)

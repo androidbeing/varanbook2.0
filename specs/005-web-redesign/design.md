@@ -63,6 +63,12 @@ cut off, because Tamil is often longer.
 - C05 sends the link by WhatsApp, from the staff's own phone or computer, because there is no SMS service yet. The first password is shown once, for signing in without a code.
 - Staff who fill in a profile use the five steps of M06 to M10, without "This profile is for" and without creating a horoscope, which the family must agree to.
 - C06 reads CSV files only. The file is chosen on a page of its own, which explains the columns.
+- M12 says "Best matches for you" and not "new", because what a member has seen is not stored. The bell comes with M22 (T018).
+- M13 searches by name only. M14's button has no live count, because every count would cost Zoho queries. Filtering by a detail leaves out profiles that do not show it, and says so.
+- M15 says which choices the family does not show, and shows what the other family looks for when asked. Report and block are two buttons (M31).
+- M16 is a dialog over the profile, so that the profile stays in view.
+- M21 is a page behind "Saved" in M13 until the interests page (T018) takes it in.
+- Super admins no longer open the members' pages. Whether they may see profiles at all is an open question (T022).
 - Super admins keep the old pages until T022, and approving is for the centre's own staff.
 
 ## Still open

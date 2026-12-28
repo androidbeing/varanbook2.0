@@ -20,6 +20,8 @@ export const icons = {
   lock: 'M6 11h12v9H6zM8.500 11V8a3.500 3.500 0 0 1 7 0v3',
   camera:
     'M4 8h4l1.500-3h5L16 8h4v11H4zM12 10.500a3 3 0 1 0 0 6 3 3 0 0 0 0-6z',
+  save: 'M7 4h10v16l-5-4-5 4z',
+  filter: 'M4 6h16M7 12h10M10 18h4',
   check: 'M5 12.5l4.5 4.5L19 7',
 } as const
 

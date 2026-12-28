@@ -9,17 +9,8 @@ import type {
   Today,
 } from '@/types'
 import client from './client'
+import { ifKnown } from './ifKnown'
 import { profilesApi } from './profiles'
-
-/** Servers from before this page answer 404. Remove with them. */
-async function ifKnown<T>(answer: Promise<T>): Promise<T | null> {
-  try {
-    return await answer
-  } catch (error: any) {
-    if (error?.response?.status === 404) return null
-    throw error
-  }
-}
 
 export interface MembersQuery {
   status?: ProfileStatus

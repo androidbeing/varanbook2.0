@@ -1,6 +1,7 @@
 import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
 import type {
+  Dhosam,
   Gender,
   IncomeRange,
   MaritalStatus,
@@ -59,6 +60,7 @@ export function useOptions() {
     star: list('star', STARS),
     qualification: list('qualification', QUALIFICATIONS),
     income: list('income', INCOMES),
+    dhosam: list<Dhosam>('dhosam', ['none', 'chevvai', 'rahu', 'kethu']),
     motherTongue: list('motherTongue', LANGUAGES),
     heights,
   }

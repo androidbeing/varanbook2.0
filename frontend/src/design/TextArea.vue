@@ -2,7 +2,7 @@
 <template>
   <div>
     <label :for="id">{{ label }}</label>
-    <textarea :id="id" v-model="value" :rows="3" :maxlength="maxlength" :placeholder="placeholder" />
+    <textarea :id="id" v-model="value" :rows="4" :maxlength="maxlength" :placeholder="placeholder" />
   </div>
 </template>
 
