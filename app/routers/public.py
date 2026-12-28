@@ -10,6 +10,7 @@ Endpoints:
 """
 
 import logging
+import secrets
 from datetime import UTC, datetime
 from typing import Annotated
 
@@ -56,12 +57,14 @@ async def get_public_tenant(
     uow: Annotated[UnitOfWork, Depends(get_uow)],
 ) -> TenantPublicInfo:
     tenant = await _get_tenant_by_slug(slug, uow)
+    codes = get_settings().FIREBASE_OTP_ENABLED
     return TenantPublicInfo(
         name=tenant.name,
         slug=tenant.slug,
         logo_key=tenant.logo_key,
         self_registration_enabled=tenant.self_registration_enabled,
-        phone_otp_enabled=get_settings().FIREBASE_OTP_ENABLED,
+        phone_otp_enabled=codes,
+        code_only_joining=codes,
     )
 
 
@@ -133,12 +136,21 @@ async def self_register(
             # Dev/staging: mark phone verified when OTP is disabled
             phone_verified_at = datetime.now(tz=UTC)
 
+    # Without a password, a code to the phone is the only way back in.
+    if payload.password is None and not (
+        settings.FIREBASE_OTP_ENABLED and phone_verified_at
+    ):
+        raise HTTPException(status_code=422, detail="A password is required.")
+
     # Create the member user
     try:
         user = await uow.accounts(Scope.centre(tenant.id)).create_member(
             tenant_id=tenant.id,
             email=payload.email.lower() if payload.email else None,
-            hashed_password=_hash_password(payload.password),
+            hashed_password=_hash_password(
+                # Nobody knows this one. "Forgot password" replaces it.
+                payload.password or secrets.token_urlsafe(32)
+            ),
             full_name=payload.full_name,
             phone=payload.phone,
             role=UserRole.MEMBER,
@@ -149,6 +161,7 @@ async def self_register(
                 "gender": payload.gender,
                 "mobile": payload.phone,
                 "status": ProfileStatus.PENDING,
+                "join_step": payload.join_step,
             },
         )
     except NotUnique:
@@ -156,7 +169,8 @@ async def self_register(
             status_code=409, detail="Email or phone already registered."
         )
 
-    await alert_staff(background, uow, MEMBER_WAITING, tenant.id)
+    if payload.join_step is None:
+        await alert_staff(background, uow, MEMBER_WAITING, tenant.id)
     return UserRead.model_validate(user)
 
 
