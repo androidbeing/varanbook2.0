@@ -12,6 +12,9 @@
         <FactList :facts="section.facts" />
       </section>
       <HoroscopeLink v-if="profile.horoscope_key" :file="profile.horoscope_key" />
+      <div>
+        <v-btn variant="outlined" color="primary" :to="`/members/${profile.id}/steps/1`">{{ t('member.edit') }}</v-btn>
+      </div>
       <div><v-btn variant="text" color="error" @click="deleting = true">{{ t('member.delete') }}</v-btn></div>
     </template>
 

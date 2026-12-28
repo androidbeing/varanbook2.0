@@ -18,6 +18,7 @@ from pydantic import BaseModel, EmailStr, Field, field_validator, model_validato
 
 from app.models.profile import Gender
 from app.models.user import UserRole
+from app.services.member_file import Problem
 
 
 # ── Password strength validator ────────────────────────────────────────────────
@@ -243,6 +244,10 @@ class MemberOnboardRequest(BaseModel):
     gender: (
         Gender  # required — set by admin at onboarding and locked for member editing
     )
+    join_step: Literal[0] | None = Field(
+        None,
+        description="0 if the family, or staff for them, go on to the profile steps.",
+    )
 
     @model_validator(mode="after")
     def at_least_one_contact(self) -> MemberOnboardRequest:
@@ -261,6 +266,7 @@ class MemberOnboardResponse(BaseModel):
 
     user: UserRead
     temp_password: str  # shown once — member must change on first login
+    profile_id: uuid.UUID
 
 
 class AdminOnboardRequest(BaseModel):
@@ -291,7 +297,9 @@ class AdminOnboardResponse(BaseModel):
 class BulkOnboardRow(BaseModel):
     """Per-row result from a bulk CSV onboard operation."""
 
+    # Counts the members in the file, from 1.
     row: int
+    # A dash if the member has none.
     email: str
     status: Literal["created", "skipped", "error"]
     detail: str | None = None
@@ -305,3 +313,24 @@ class BulkOnboardResponse(BaseModel):
     skipped: int
     errors: int
     rows: list[BulkOnboardRow]
+
+
+class BulkCheckRow(BaseModel):
+    """One member of the file, as it would be added."""
+
+    # The row in the spreadsheet, where the headings are row 1.
+    row: int
+    status: Literal["ready", "known", "fix"]
+    problem: Problem | None
+    full_name: str
+    email: str | None
+    phone: str | None
+    gender: str | None
+
+
+class BulkCheckResponse(BaseModel):
+    ready: int
+    # Their email or phone has an account already.
+    known: int
+    fix: int
+    rows: list[BulkCheckRow]

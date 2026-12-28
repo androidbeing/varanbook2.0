@@ -1,6 +1,6 @@
 <!-- M06 to M10: five steps that save by themselves. -->
 <template>
-  <FlowPage ref="page" :title="t(`steps.title${step}`)" :back="step > 1" @back="go(step - 1)">
+  <FlowPage ref="page" :title="t(`steps.title${step}`)" :subtitle="staff ? (profile.full_name ?? undefined) : undefined" :back="step > 1" @back="go(step - 1)">
     <template #header>
       <div class="progress">
         <span>{{ t('steps.count', { step }) }}</span>
@@ -10,8 +10,8 @@
       </div>
     </template>
 
-    <BasicStep v-if="step === 1" :profile="form" :gender-fixed="genderFixed" :tried="tried" @change="change" />
-    <BirthStep v-else-if="step === 2" :profile="form" :save="profileSaver.flush" @change="change" @stored="stored" />
+    <BasicStep v-if="step === 1" :profile="form" :gender-fixed="genderFixed" :staff="staff" :tried="tried" @change="change" />
+    <BirthStep v-else-if="step === 2" :profile="form" :save="profileSaver.flush" :staff="staff" @change="change" @stored="stored" />
     <WorkStep v-else-if="step === 3" :profile="form" @change="change" />
     <PhotosStep v-else-if="step === 4" :profile="form" @change="change" @stored="stored" />
     <WishesStep v-else :wishes="wanted" :community="form.caste" @change="changeWishes" />
@@ -21,7 +21,7 @@
       <v-btn color="primary" size="large" :loading="busy" @click="next">
         {{ t(step < STEPS ? 'steps.next' : isWaiting ? 'steps.send' : 'steps.finish') }}
       </v-btn>
-      <v-btn variant="text" color="primary" :to="{ name: 'dashboard' }">{{ t('steps.later') }}</v-btn>
+      <v-btn variant="text" color="primary" :to="home">{{ t('steps.later') }}</v-btn>
     </template>
   </FlowPage>
 </template>
@@ -43,7 +43,13 @@ import PhotosStep from './steps/PhotosStep.vue'
 import WishesStep from './steps/WishesStep.vue'
 import WorkStep from './steps/WorkStep.vue'
 
-const props = defineProps<{ step: number; profile: Profile; wishes: PartnerPreference | null }>()
+const props = defineProps<{
+  step: number
+  profile: Profile
+  wishes: PartnerPreference | null
+  /** The centre fills it in for the member. */
+  staff?: boolean
+}>()
 
 const { t } = useI18n()
 const router = useRouter()
@@ -53,7 +59,7 @@ const tried = ref(false)
 const busy = ref(false)
 
 const profileSaver = useAutosave<Profile>(`profile:${props.profile.id}`, (changes) =>
-  profilesApi.updateMe(changes),
+  props.staff ? profilesApi.update(props.profile.id, changes) : profilesApi.updateMe(changes),
 )
 const form = reactive({ ...props.profile, ...profileSaver.unsent }) as Profile
 
@@ -63,10 +69,12 @@ const wishSaver = useAutosave<PartnerPreference>(`wishes:${props.profile.id}`, (
 )
 const wanted = reactive({ ...props.wishes, ...wishSaver.unsent }) as Partial<PartnerPreference>
 
-const isWaiting = computed(() => form.status === 'pending')
+const home = props.staff ? `/members/${props.profile.id}` : { name: 'dashboard' }
+// Staff decide about the profile on its page.
+const isWaiting = computed(() => form.status === 'pending' && !props.staff)
 // The server keeps the gender once the person has finished the steps.
 const isJoining = props.profile.join_step != null && props.profile.join_step < STEPS
-const genderFixed = !!props.profile.gender && !isJoining
+const genderFixed = !!props.profile.gender && !isJoining && !props.staff
 
 const state = computed(() => {
   const states = [profileSaver.state.value, wishSaver.state.value]
@@ -89,7 +97,8 @@ function changeWishes(part: Partial<PartnerPreference>) {
   wishSaver.change(part)
 }
 
-const go = (step: number) => router.push({ name: 'profile-steps', params: { step } })
+// The rest of the address stays: staff have the member in it.
+const go = (step: number) => router.push({ params: { step } })
 
 async function next() {
   const problem = basicsProblem(form)
@@ -106,7 +115,7 @@ async function next() {
       // Without a connection people can go on, and it is sent later.
       if (state.value !== 'refused') await go(props.step + 1)
     } else if (saved) {
-      await router.push({ name: isWaiting.value ? 'profile-sent' : 'dashboard' })
+      await router.push(isWaiting.value ? { name: 'profile-sent' } : home)
     }
   } finally {
     busy.value = false
@@ -122,7 +131,10 @@ watch(
 )
 
 // The other pages keep a copy of the profile for a while.
-onBeforeUnmount(() => queries.invalidateQueries({ queryKey: ['my-profile'] }))
+onBeforeUnmount(() => {
+  void queries.invalidateQueries({ queryKey: ['my-profile'] })
+  void queries.invalidateQueries({ queryKey: ['profile', props.profile.id] })
+})
 </script>
 
 <style scoped>

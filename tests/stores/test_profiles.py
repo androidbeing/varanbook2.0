@@ -93,6 +93,8 @@ async def test_accounts_are_found_by_a_number_on_the_profile(uow: UnitOfWork):
 
     assert (await accounts.find_active_by_any_phone(forms)).id == profile.user_id
     assert await accounts.is_phone_in_use(forms)
+    known = await accounts.contacts_in_use([], [*forms, "+919100000002"])
+    assert known == {"+919100000001"}
     owner = await add_account(uow, centre, phone="919100000001")
     assert (await accounts.find_active_by_any_phone(forms)).id == owner.id
 

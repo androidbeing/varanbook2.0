@@ -293,10 +293,25 @@
     "title": "BlockRead",
     "type": "object"
    },
+   "Body_check_members_bulk_users_onboard_bulk_check_post": {
+    "properties": {
+     "file": {
+      "description": "The file for `/users/onboard/bulk`",
+      "format": "binary",
+      "title": "File",
+      "type": "string"
+     }
+    },
+    "required": [
+     "file"
+    ],
+    "title": "Body_check_members_bulk_users_onboard_bulk_check_post",
+    "type": "object"
+   },
    "Body_onboard_members_bulk_users_onboard_bulk_post": {
     "properties": {
      "file": {
-      "description": "CSV file with columns: full_name, email, phone (optional)",
+      "description": "CSV file with columns: full_name, phone, email, gender",
       "format": "binary",
       "title": "File",
       "type": "string"
@@ -306,6 +321,122 @@
      "file"
     ],
     "title": "Body_onboard_members_bulk_users_onboard_bulk_post",
+    "type": "object"
+   },
+   "BulkCheckResponse": {
+    "properties": {
+     "fix": {
+      "title": "Fix",
+      "type": "integer"
+     },
+     "known": {
+      "title": "Known",
+      "type": "integer"
+     },
+     "ready": {
+      "title": "Ready",
+      "type": "integer"
+     },
+     "rows": {
+      "items": {
+       "$ref": "#/components/schemas/BulkCheckRow"
+      },
+      "title": "Rows",
+      "type": "array"
+     }
+    },
+    "required": [
+     "ready",
+     "known",
+     "fix",
+     "rows"
+    ],
+    "title": "BulkCheckResponse",
+    "type": "object"
+   },
+   "BulkCheckRow": {
+    "description": "One member of the file, as it would be added.",
+    "properties": {
+     "email": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Email"
+     },
+     "full_name": {
+      "title": "Full Name",
+      "type": "string"
+     },
+     "gender": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Gender"
+     },
+     "phone": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Phone"
+     },
+     "problem": {
+      "anyOf": [
+       {
+        "enum": [
+         "name_missing",
+         "contact_missing",
+         "phone_wrong",
+         "email_wrong",
+         "gender_wrong",
+         "repeated"
+        ],
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Problem"
+     },
+     "row": {
+      "title": "Row",
+      "type": "integer"
+     },
+     "status": {
+      "enum": [
+       "ready",
+       "known",
+       "fix"
+      ],
+      "title": "Status",
+      "type": "string"
+     }
+    },
+    "required": [
+     "row",
+     "status",
+     "problem",
+     "full_name",
+     "email",
+     "phone",
+     "gender"
+    ],
+    "title": "BulkCheckRow",
     "type": "object"
    },
    "BulkOnboardResponse": {
@@ -956,6 +1087,22 @@
      "gender": {
       "$ref": "#/components/schemas/Gender"
      },
+     "join_step": {
+      "anyOf": [
+       {
+        "const": 0,
+        "enum": [
+         0
+        ],
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "description": "0 if the family, or staff for them, go on to the profile steps.",
+      "title": "Join Step"
+     },
      "phone": {
       "anyOf": [
        {
@@ -979,6 +1126,11 @@
    "MemberOnboardResponse": {
     "description": "Returned after single-member onboard; includes one-time temp_password.",
     "properties": {
+     "profile_id": {
+      "format": "uuid",
+      "title": "Profile Id",
+      "type": "string"
+     },
      "temp_password": {
       "title": "Temp Password",
       "type": "string"
@@ -989,7 +1141,8 @@
     },
     "required": [
      "user",
-     "temp_password"
+     "temp_password",
+     "profile_id"
     ],
     "title": "MemberOnboardResponse",
     "type": "object"
@@ -10863,7 +11016,7 @@
   },
   "/users/onboard/bulk": {
    "post": {
-    "description": "Upload a CSV file to onboard multiple members at once.\n\nRequired CSV columns:\n    full_name, email\nOptional columns:\n    phone\n\nEach row is processed individually using savepoints so that one duplicate\nemail does not abort the entire batch. A per-row status report is returned:\n    created  – user account created successfully (invite email queued)\n    skipped  – email already exists in the system\n    error    – row was malformed (missing required fields)",
+    "description": "Upload a CSV file to onboard multiple members at once.\n\nNeeds the full name, and an email or phone, or both. The gender is optional.\n\nEach row is processed individually using savepoints so that one duplicate\nemail does not abort the entire batch. A per-row status report is returned:\n    created  – user account created successfully (invite email queued)\n    skipped  – email or phone already exists in the system\n    error    – row has something to correct, see `/onboard/bulk/check`",
     "operationId": "onboard_members_bulk_users_onboard_bulk_post",
     "requestBody": {
      "content": {
@@ -10903,6 +11056,53 @@
      }
     ],
     "summary": "Admin: bulk onboard members via CSV upload",
+    "tags": [
+     "User Management"
+    ]
+   }
+  },
+  "/users/onboard/bulk/check": {
+   "post": {
+    "description": "Say what the upload would do with each row. Nobody is added.",
+    "operationId": "check_members_bulk_users_onboard_bulk_check_post",
+    "requestBody": {
+     "content": {
+      "multipart/form-data": {
+       "schema": {
+        "$ref": "#/components/schemas/Body_check_members_bulk_users_onboard_bulk_check_post"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/BulkCheckResponse"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "security": [
+     {
+      "HTTPBearer": []
+     }
+    ],
+    "summary": "Admin: check a CSV of members before it is uploaded",
     "tags": [
      "User Management"
     ]

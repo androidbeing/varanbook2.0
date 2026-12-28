@@ -4,7 +4,8 @@
     :title="t('members.title')"
     :subtitle="data ? t('members.people', { n: data.total }, data.total) : undefined"
   >
-    <v-btn to="/admin/onboard-members"><AppIcon name="plus" :size="20" class="mr-2" />{{ t('today.addMember') }}</v-btn>
+    <v-btn to="/members/import">{{ t('members.import') }}</v-btn>
+    <v-btn to="/members/add"><AppIcon name="plus" :size="20" class="mr-2" />{{ t('today.addMember') }}</v-btn>
   </PageHeader>
   <div class="vb-page page">
     <TextField

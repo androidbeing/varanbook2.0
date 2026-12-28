@@ -59,7 +59,7 @@
     <p v-if="profile.horoscope_key" class="added">
       <AppIcon name="check" :size="20" />{{ t('horoscope.added') }}
     </p>
-    <p v-else>{{ t('horoscope.text') }}</p>
+    <p v-else>{{ t(staff ? 'horoscope.staffText' : 'horoscope.text') }}</p>
     <template v-if="!agreeing">
       <div class="pair">
         <FileButton
@@ -68,7 +68,8 @@
           :busy="busy === 'file'"
           @chosen="upload"
         />
-        <v-btn variant="outlined" color="primary" @click="ask">{{ t('horoscope.create') }}</v-btn>
+        <!-- The member must agree to this one. -->
+        <v-btn v-if="!staff" variant="outlined" color="primary" @click="ask">{{ t('horoscope.create') }}</v-btn>
       </div>
     </template>
     <template v-else>
@@ -94,7 +95,7 @@ import type { Profile, Rashi, Star } from '@/types'
 import { useOptions } from '../options'
 import { uploadFor } from '../upload'
 
-const props = defineProps<{ profile: Profile; save: () => Promise<boolean> }>()
+const props = defineProps<{ profile: Profile; save: () => Promise<boolean>; staff?: boolean }>()
 const emit = defineEmits<{ change: [part: Partial<Profile>]; stored: [part: Partial<Profile>] }>()
 
 const { t } = useI18n()

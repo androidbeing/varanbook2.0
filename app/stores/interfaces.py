@@ -101,6 +101,16 @@ class AccountStore(Protocol):
         """Look at sign-in numbers and profiles. Needs all centres."""
         ...
 
+    async def contacts_in_use(
+        self, emails: Collection[str], numbers: Collection[str]
+    ) -> set[str]:
+        """
+        Return those that an account has, for many people at once.
+
+        Looks where `find_by_email` and `is_phone_in_use` do. Needs all centres.
+        """
+        ...
+
     async def list_members(
         self, *, is_active: bool | None, page: int, page_size: int
     ) -> tuple[list[User], int]:

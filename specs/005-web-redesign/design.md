@@ -57,9 +57,12 @@ cut off, because Tamil is often longer.
 - "Saved" stands above the button at the foot, so that it is always in view.
 - "Only the centre" for photos appears once the server that enforces it is released.
 - C02 lists profiles and reports. "Payments to confirm" joins with T019, and "families who asked for help" is left out, as families cannot ask in the site yet. "Marriages" is a total, because no marriage date is stored.
-- C01 says "Do the first three before families join", as nothing stops a family from joining earlier. Its first step is the logo alone, because only Varanbook can change a centre's address. "Add member" and "Import members" open the present page until T014.
+- C01 says "Do the first three before families join", as nothing stops a family from joining earlier. Its first step is the logo alone, because only Varanbook can change a centre's address.
 - C03 searches by name or phone, as profiles have no number. "Paused" is called "Hidden".
 - C07's "Ask for changes" lets the family ask again, and "Do not approve" does not (`decline_final`).
+- C05 sends the link by WhatsApp, from the staff's own phone or computer, because there is no SMS service yet. The first password is shown once, for signing in without a code.
+- Staff who fill in a profile use the five steps of M06 to M10, without "This profile is for" and without creating a horoscope, which the family must agree to.
+- C06 reads CSV files only. The file is chosen on a page of its own, which explains the columns.
 - Super admins keep the old pages until T022, and approving is for the centre's own staff.
 
 ## Still open

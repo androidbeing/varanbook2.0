@@ -202,7 +202,7 @@ async def test_browsing_and_editing_profiles(client, on_zoho, admin):
     assert [r["status"] for r in added.json()["rows"]] == [
         "created",
         "created",
-        "skipped",
+        "error",  # repeated in the file
         "error",
     ]
     member = await client.post(

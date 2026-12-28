@@ -53,6 +53,11 @@ async def test_any_form_of_a_phone_finds_the_active_account(uow: UnitOfWork):
     assert await accounts.find_active_by_any_phone(forms) is None
     assert await accounts.is_phone_in_use(forms)
     assert not await accounts.is_phone_in_use(["+919100000002"])
+    wanted = [f"{n}@example.com" for n in range(400)]  # more than one question holds
+    await add_account(uow, centre, email=wanted[-1])
+    in_use = await accounts.contacts_in_use(wanted, forms)
+    assert in_use == {wanted[-1], "919100000001"}
+    assert await accounts.contacts_in_use([], []) == set()
 
 
 async def test_update_is_stored(uow: UnitOfWork):

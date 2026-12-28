@@ -94,6 +94,7 @@ async def test_signing_in_must_look_across_centres_openly(uow: UnitOfWork):
         accounts.find_by_phone("+919100000001"),
         accounts.find_active_by_any_phone(["+919100000001"]),
         accounts.is_phone_in_use(["+919100000001"]),
+        accounts.contacts_in_use([], ["+919100000001"]),
         accounts.add_session(user_id=account.id),
         accounts.find_session("hash"),
         accounts.end_session(None),

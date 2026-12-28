@@ -435,3 +435,35 @@ export interface InterestList {
   size: number
   pages: number
 }
+
+// ── Adding members ────────────────────────────────────────────────────────────
+export interface NewMember {
+  full_name: string
+  gender: Gender
+  phone?: string
+  email?: string
+}
+
+export interface AddedMember {
+  /** Null if an older server did not say which one it is. */
+  profile_id: string | null
+  temp_password: string
+}
+
+export interface ListedMember {
+  row: number
+  status: 'ready' | 'known' | 'fix'
+  /** A key under `bulk.problem`. */
+  problem: string | null
+  full_name: string
+  email: string | null
+  phone: string | null
+  gender: string | null
+}
+
+export interface BulkCheck {
+  ready: number
+  known: number
+  fix: number
+  rows: ListedMember[]
+}

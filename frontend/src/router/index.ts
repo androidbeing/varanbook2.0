@@ -74,6 +74,15 @@ const router = createRouter({
       meta: { requiresAuth: true },
     },
     {
+      // The same steps, filled in by the centre's staff.
+      path: '/members/:id/steps/:step([1-5])',
+      name: 'member-steps',
+      component: () => import('@/flows/join/ProfileSteps.vue'),
+      props: (route) => ({ id: route.params.id, step: Number(route.params.step) }),
+      beforeEnter: forStaff,
+      meta: { requiresAuth: true },
+    },
+    {
       path: '/profile-sent',
       name: 'profile-sent',
       component: () => import('@/flows/join/ProfileSent.vue'),
@@ -108,6 +117,20 @@ const router = createRouter({
           path: 'members',
           name: 'members',
           component: () => import('@/flows/today/MembersPage.vue'),
+          beforeEnter: forStaff,
+          meta: { redesigned: true },
+        },
+        {
+          path: 'members/add',
+          name: 'add-member',
+          component: () => import('@/flows/adding/AddMember.vue'),
+          beforeEnter: forStaff,
+          meta: { redesigned: true },
+        },
+        {
+          path: 'members/import',
+          name: 'import-members',
+          component: () => import('@/flows/adding/ImportMembers.vue'),
           beforeEnter: forStaff,
           meta: { redesigned: true },
         },
