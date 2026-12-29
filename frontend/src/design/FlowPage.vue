@@ -1,6 +1,7 @@
 <!--
   A page of a flow without the menu: a blue header, one column, and the next
   action at the foot. With `cover`, the header is the tall one with the logo.
+  Search engines find only `listed` pages.
 -->
 <template>
   <v-app>
@@ -43,7 +44,7 @@ import { languages, setLanguage } from '@/plugins/i18n'
 import AppIcon from './AppIcon.vue'
 import KolamPattern from './KolamPattern.vue'
 
-const props = defineProps<{ title: string; subtitle?: string; back?: boolean; cover?: boolean }>()
+const props = defineProps<{ title: string; subtitle?: string; back?: boolean; cover?: boolean; listed?: boolean }>()
 const emit = defineEmits<{ back: [] }>()
 
 const { t, locale } = useI18n()
@@ -53,7 +54,7 @@ const heading = ref<HTMLElement>()
 useHead(
   computed(() => ({
     title: `${props.title} · Varanbook`,
-    meta: [{ name: 'robots', content: 'noindex, nofollow' }],
+    meta: [{ name: 'robots', content: props.listed ? 'index, follow' : 'noindex, nofollow' }],
   })),
 )
 
@@ -206,6 +207,11 @@ footer .column {
 
 main :slotted(p) {
   margin: 0;
+}
+
+main :slotted(ul) {
+  margin: 0;
+  padding-left: 22px;
 }
 
 main :slotted(.quiet) {

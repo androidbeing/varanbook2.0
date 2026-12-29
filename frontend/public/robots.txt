@@ -2,6 +2,8 @@ User-agent: *
 Allow: /
 Allow: /login
 Allow: /privacy-policy
+Allow: /delete-account
+Allow: /child-safety
 Allow: /join/
 
 Disallow: /dashboard

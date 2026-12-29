@@ -10,7 +10,7 @@
 
         <v-card elevation="2" rounded="xl" class="pa-6 pa-md-10">
           <p class="text-caption text-medium-emphasis mb-6">
-            <strong>Last updated:</strong> March 2026
+            <strong>Last updated:</strong> December 2026
           </p>
 
           <!-- Section 1 -->
@@ -71,7 +71,10 @@
               <strong>Super administrators:</strong> Platform-level administrators may access account data for support, compliance, and operational purposes.
             </li>
             <li class="mb-1">
-              <strong>Service providers:</strong> We use trusted third-party services (such as AWS for hosting, S3 for file storage, and an email delivery service) that process data on our behalf under strict data protection agreements.
+              <strong>Service providers:</strong> We use trusted third-party services (such as AWS for hosting, S3 for file storage, Google Firebase for SMS codes, alerts, statistics and crash reports, and an email delivery service) that process data on our behalf under strict data protection agreements.
+            </li>
+            <li class="mb-1">
+              <strong>Horoscope service:</strong> Only if you agree when you ask us to create a horoscope, we send your name, your parents' names if you wrote them, and your birth date, time and place to a horoscope service.
             </li>
             <li class="mb-1">
               <strong>Legal requirements:</strong> We may disclose your data if required by law, court order, or governmental authority.
@@ -97,7 +100,8 @@
             needed to provide services. If you request account deletion, we will delete or
             anonymize your personal data within 30 days, except where we are legally required to
             retain it (e.g., audit logs for compliance purposes, which are retained for up to
-            12 months).
+            12 months). See
+            <router-link to="/delete-account" class="text-primary">how to delete your account</router-link>.
           </p>
 
           <!-- Section 7 -->
@@ -141,7 +145,8 @@
           <p class="text-body-2 mb-6">
             Varanbook uses minimal browser storage (localStorage) to maintain your authenticated
             session and user preferences. We do not use third-party advertising cookies or
-            cross-site tracking technologies. Session tokens are managed securely and expire upon
+            cross-site tracking technologies. The mobile app counts which steps people use and
+            reports crashes, without your name, phone number, or anything from your profile. Session tokens are managed securely and expire upon
             logout.
           </p>
 
@@ -151,7 +156,8 @@
             Varanbook is intended for adults of marriageable age. We do not knowingly collect
             personal information from individuals under 18 years of age. If we become aware that
             we have collected data from a minor, we will take immediate steps to delete such
-            information.
+            information. See
+            <router-link to="/child-safety" class="text-primary">our rules on child safety</router-link>.
           </p>
 
           <!-- Section 11 -->
@@ -256,7 +262,17 @@ const dataCollected = [
   {
     icon: 'mdi-email-outline',
     label: 'Contact information',
-    detail: 'Email address used for account login and communication',
+    detail: 'Phone number, WhatsApp number, and email address used for account login and communication',
+  },
+  {
+    icon: 'mdi-cellphone',
+    label: 'Device information',
+    detail: 'An address for alerts to your phone, if you allow them, and technical details of crashes',
+  },
+  {
+    icon: 'mdi-receipt-text-outline',
+    label: 'Plan and payments',
+    detail: 'Your plan, and the payment reference and screenshot you send to your centre',
   },
 ]
 </script>

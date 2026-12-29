@@ -56,6 +56,18 @@ const router = createRouter({
       meta: { public: true },
     },
     {
+      path: '/delete-account',
+      name: 'delete-account',
+      component: () => import('@/flows/help/DeleteAccount.vue'),
+      meta: { public: true },
+    },
+    {
+      path: '/child-safety',
+      name: 'child-safety',
+      component: () => import('@/flows/help/ChildSafety.vue'),
+      meta: { public: true },
+    },
+    {
       path: '/join',
       name: 'welcome',
       component: () => import('@/flows/join/WelcomePage.vue'),
