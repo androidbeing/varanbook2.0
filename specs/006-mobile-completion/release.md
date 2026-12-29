@@ -2,11 +2,11 @@
 
 Checked on 28 December 2026 against the store pages linked below. Read them again before each release.
 
-## 1. Risks to decide on first
+## 1. Risks
 
 | Risk | Why | What can be done |
 | --- | --- | --- |
-| Apple may refuse a **personal account** | Guideline [5.1.1(ix)](https://developer.apple.com/app-store/review/guidelines/): apps that need sensitive personal details should come from a legal entity. Varanbook keeps religion, caste and horoscopes. | Move to an organisation account before the first submission, or submit and be ready for a refusal. |
+| Apple may refuse a **personal account** | Guideline [5.1.1(ix)](https://developer.apple.com/app-store/review/guidelines/): apps that need sensitive personal details should come from a legal entity. Varanbook keeps religion, caste and horoscopes. | Decided on 29 December 2026: submit from the personal account. If Apple refuses for this reason, change it to an organisation account and submit again. |
 | Apple may ask for **in-app purchase** | Guidelines 3.1.1 and 3.1.3(b): what a plan unlocks in the app must also be for sale in the app. Sending interests needs a plan. | The app shows only the plan's state. The answer to Apple is in section 6. If they insist, the owner decides. |
 | Google asks for a **14-day test** | Personal accounts opened after 13 November 2023 [need 12 testers](https://support.google.com/googleplay/android-developer/answer/14151465?hl=en) who stay for 14 days in a row. Review then takes up to about 7 days. | Tell us when the account was opened. |
 
