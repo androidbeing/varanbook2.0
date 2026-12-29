@@ -217,6 +217,20 @@
     "title": "You are connected"
   },
   "continue": "Continue",
+  "deleteAccount": {
+    "after": "What happens then",
+    "body": "Please delete my account.\n\nName:\nCentre:\nPhone number of the account:\n",
+    "byMail": "Without the app",
+    "byMailText": "Write to us with your name, your centre and the phone number of your account. We call that number to make sure that it is you.",
+    "erased": "After 30 days your profile, photos, horoscope and interests are erased. This cannot be undone.",
+    "hidden": "Your profile is hidden at once, and you are signed out.",
+    "inApp": "In the app",
+    "inAppText": "Open Settings, then Delete my account. This takes a minute.",
+    "kept": "Payment records stay with your centre without your name, because the law requires them.",
+    "subject": "Delete my Varanbook account",
+    "title": "Delete your Varanbook account",
+    "write": "Write an email"
+  },
   "email": "Email",
   "emailWrong": "Please check the email address",
   "filters": {

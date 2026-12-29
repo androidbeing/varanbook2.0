@@ -53,8 +53,8 @@ received interests. They pass 56 app tests against a stand-in server, not yet th
 - [ ] T018 [US2] Open join links and QR codes in `mobile:lib/router/`, `mobile:android/` and `mobile:ios/`
 - [ ] T018a [US2] Serve `assetlinks.json` and `apple-app-site-association` at `/.well-known/` on the website, so that links open the app. Needs the owner's Android signing key fingerprint and Apple team
 - [ ] T019 [US2] Rebuild joining and profile steps, M01 to M11, in `mobile:lib/screens/`
-- [ ] T020 [US2] Rebuild matches, interests and account, M12 to M31, in `mobile:lib/screens/`
-- [ ] T021 [US2] Show saved content without a connection in `mobile:lib/services/`
+- [X] T020 [US2] Rebuild matches, interests and account, M12 to M31, in `mobile:lib/screens/`
+- [X] T021 [US2] Show saved content without a connection in `mobile:lib/services/`
 - [X] T022 [P] [US2] Create a horoscope through the server, only with the member's consent, in `app/routers/horoscope.py`
 - [ ] T022a [US2] Ask for that consent and use the new address in `mobile:lib/screens/`, and in `frontend/src/views/MyProfileView.vue` after the server is released
 - [X] T031 [US2] Add a status filter to sent interests in `app/routers/shortlist.py`
@@ -64,17 +64,17 @@ received interests. They pass 56 app tests against a stand-in server, not yet th
 
 **Goal**: A day's work without the website. **Independent test**: `mobile:integration_test/centre_test.dart`.
 
-- [ ] T023 [US3] Build Today, approval and the full member list, C13 to C15, in `mobile:lib/screens/admin/`
-- [ ] T024 [US3] Add members one by one or by file in `mobile:lib/screens/admin/`
-- [ ] T025 [US3] Build interests, plans and reports in `mobile:lib/screens/admin/`
-- [ ] T026 [US3] Build centre details, logo, communities and the join QR code in `mobile:lib/screens/admin/`
+- [X] T023 [US3] Build Today, approval and the full member list, C13 to C15, in `mobile:lib/screens/admin/`
+- [X] T024 [US3] Add members one by one or by file in `mobile:lib/screens/admin/`
+- [X] T025 [US3] Build interests, plans and reports in `mobile:lib/screens/admin/`
+- [X] T026 [US3] Build centre details, logo, communities and the join QR code in `mobile:lib/screens/admin/`
 
 ## Phase 7: User Story 5 - Get it from the stores (P3)
 
 **Goal**: Both stores approve. **Independent test**: install from each store.
 
-- [ ] T027 [US5] Check accessibility, slow networks and security, recorded in `specs/006-mobile-completion/release.md`
-- [ ] T028 [US5] Prepare store pages, privacy answers and the account deletion page in `specs/006-mobile-completion/release.md` and `frontend/src/views/`
+- [X] T027 [US5] Check accessibility, slow networks and security, recorded in `specs/006-mobile-completion/release.md`
+- [X] T028 [US5] Prepare store pages, privacy answers and the account deletion page in `specs/006-mobile-completion/release.md` and `frontend/src/views/`
 - [ ] T029 [US5] Owner: run a beta with one real centre, and Google's 14-day test if needed
 - [ ] T030 [US5] Owner: approve each store release
 
