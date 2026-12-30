@@ -79,12 +79,18 @@ cut off, because Tamil is often longer.
 - C08: staff move a pair to "Families meeting" or "Marriage fixed" in a dialog, with a short note. The families do not see it. "Asked for help" is left out, as M20 opens WhatsApp or a call instead.
 - C12: a phone shows the list of parts first, and then one part. "Staff" comes with invitations (T022). There is no switch for approval, because every new profile needs it.
 - The QR poster is printed from the browser, in Tamil and English.
-- Super admins keep the old pages until T022, and approving is for the centre's own staff.
+- Approving is for the centre's own staff, not for the admin.
+- Staff invitations: whoever invites sends the link by WhatsApp. It also goes by email if there is an address. The link works for 7 days, and only until the first sign-in.
+- A03 also asks for the centre's email, which the server needs.
+- A05 shows the last visit instead of the last sign-in, because people stay signed in. No staff member is called "Owner", as there is no such role.
+- A06 shows whether a plan is offered instead of how many centres use it. There is one plan for each length: 3, 6 and 12 months.
+- A08: a centre that is turned off lets nobody sign in. Staff read the reason, members do not.
 
 ## Still open
 
 - The owner checks the privacy text (L02), which is a draft. It says Varanbook
-  staff cannot see member profiles, which becomes true with T022.
+  staff cannot see member profiles, which is true once the server is released. They still see the names in
+  member reports that a centre left unread.
 - The landing page (L01) leaves out the testimonial, "50+ centres" and "Free to start" until the owner
   confirms them.
 - A Tamil speaker checks the wording (T026).

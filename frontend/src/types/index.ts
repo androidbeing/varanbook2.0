@@ -273,6 +273,12 @@ export interface Tenant {
   castes: string[] | null
   self_registration_enabled: boolean
   active_members_count: number
+  can_override_plan_prices: boolean
+  /** The next four are undefined on older servers. */
+  address?: string | null
+  turned_off_reason?: string | null
+  staff_count?: number
+  staff_seen_at?: string | null
   created_at: string
   updated_at: string
 }
@@ -294,30 +300,47 @@ export interface TenantCreate {
   castes?: string[]
 }
 
-export interface TenantUpdate {
-  name?: string
-  domain?: string | null
-  contact_email?: string
-  address?: string | null
-  plan?: CentrePackage
-  max_users?: number
-  max_admins?: number
+export type TenantUpdate = Partial<TenantCreate> & {
   is_active?: boolean
-  contact_person?: string
-  contact_number?: string
-  whatsapp_number?: string | null
-  pin?: string
-  upi_id?: string | null
-  upi_name?: string | null
-  payment_whatsapp?: string | null
-  castes?: string[]
+  turned_off_reason?: string
+  can_override_plan_prices?: boolean
 }
 
-export interface TenantList {
-  items: Tenant[]
-  total: number
-  page: number
-  page_size: number
+export interface StaffMember {
+  id: string
+  full_name: string
+  phone: string | null
+  email: string | null
+  state: 'invited' | 'active' | 'off'
+  /** To the day. */
+  seen_at: string | null
+}
+
+export interface StaffPerson {
+  full_name: string
+  phone?: string
+  email?: string
+}
+
+/** The platform's own plan, before a centre sets its price. */
+export interface PlanTemplate {
+  id: string
+  name: string
+  duration_months: number
+  base_price_inr: string
+  is_active: boolean
+  /** Undefined on older servers, which cannot change it. */
+  max_interests?: number | null
+}
+
+export interface Activity {
+  id: string
+  at: string
+  action: string
+  by_id: string | null
+  by_name: string | null
+  centre_id: string | null
+  about: Record<string, string | number | null>
 }
 
 // ── Tenant Payment Info ──────────────────────────────────────────────────────

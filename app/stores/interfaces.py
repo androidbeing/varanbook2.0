@@ -14,6 +14,7 @@ from datetime import datetime
 from decimal import Decimal
 from typing import Any, Protocol
 
+from app.models.audit_log import AuditLog
 from app.models.membership_plan import (
     MembershipPlanTemplate,
     MemberSubscription,
@@ -137,6 +138,10 @@ class AccountStore(Protocol):
 
         None means the platform's own accounts, which needs all centres.
         """
+        ...
+
+    async def list_staff(self, centre_ids: Collection[uuid.UUID]) -> list[User]:
+        """Return the staff of these centres, also those turned off, oldest first."""
         ...
 
     async def create(self, **fields: Any) -> User:
@@ -702,6 +707,18 @@ class ActivityStore(Protocol):
     """The log of changes. It can only grow."""
 
     async def add(self, **fields: Any) -> None: ...
+
+    async def page(
+        self,
+        actions: Collection[str],
+        *,
+        since: datetime,
+        page: int,
+        page_size: int,
+        centre_id: uuid.UUID | None = None,
+    ) -> tuple[list[AuditLog], int]:
+        """Return these actions and their total, the newest first. For all centres."""
+        ...
 
 
 class UnitOfWork(Protocol):

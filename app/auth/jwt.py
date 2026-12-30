@@ -32,7 +32,7 @@ class TokenPayload(BaseModel):
     sub: str  # user_id as string
     tid: str | None  # tenant_id; None for SUPER_ADMIN
     rol: str  # UserRole
-    typ: str  # "access" or "refresh"
+    typ: str  # "access", "refresh" or "invitation"
     jti: str  # unique token ID
     exp: int
     iat: int
@@ -80,6 +80,21 @@ def create_refresh_token(
         "exp": int(
             (now + timedelta(days=settings.REFRESH_TOKEN_EXPIRE_DAYS)).timestamp()
         ),
+    }
+    return jwt.encode(payload, settings.SECRET_KEY, algorithm=settings.JWT_ALGORITHM)
+
+
+def create_invitation_token(user_id: UUID, tenant_id: UUID, days: int) -> str:
+    """Mint a link's token, with which a new staff member chooses a password."""
+    now = _utcnow()
+    payload: dict[str, Any] = {
+        "sub": str(user_id),
+        "tid": str(tenant_id),
+        "rol": "admin",
+        "typ": "invitation",
+        "jti": str(uuid4()),
+        "iat": int(now.timestamp()),
+        "exp": int((now + timedelta(days=days)).timestamp()),
     }
     return jwt.encode(payload, settings.SECRET_KEY, algorithm=settings.JWT_ALGORITHM)
 

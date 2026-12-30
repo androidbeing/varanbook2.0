@@ -7,17 +7,63 @@ Tenants are the top-level multi-tenant entities (matrimonial centres).
 
 import secrets
 import uuid
-from typing import Annotated
+from typing import Annotated, Any
 
 import bcrypt as _bcrypt
 from fastapi import APIRouter, Depends, HTTPException, Query, status
 
 from app.auth.dependencies import require_super_admin
+from app.models.tenant import Tenant
 from app.models.user import User, UserRole
 from app.schemas.tenant import TenantCreate, TenantList, TenantRead, TenantUpdate
+from app.services.activity import note
 from app.stores import NotUnique, Scope, UnitOfWork, get_uow
 
 router = APIRouter(prefix="/admin/tenants", tags=["Tenant Management"])
+
+
+_LIMITS = ("plan", "max_users", "max_admins")
+_PAYMENT = ("upi_id", "upi_name", "payment_whatsapp")
+
+
+async def _with_counts(uow: UnitOfWork, centres: list[Tenant]) -> list[TenantRead]:
+    """Numbers only. The platform does not see who the members are."""
+    ids = [centre.id for centre in centres]
+    everywhere = Scope.all_centres()
+    members = await uow.centres(everywhere).count_active_members(ids)
+    staff: dict[uuid.UUID, list[User]] = {i: [] for i in ids}
+    for account in await uow.accounts(everywhere).list_staff(ids):
+        staff[account.tenant_id].append(account)
+    return [
+        TenantRead.model_validate(centre).model_copy(
+            update={
+                "active_members_count": members.get(centre.id, 0),
+                "staff_count": sum(one.is_active for one in staff[centre.id]),
+                "staff_seen_at": max(
+                    (o.last_login_at for o in staff[centre.id] if o.last_login_at),
+                    default=None,
+                ),
+            }
+        )
+        for centre in centres
+    ]
+
+
+async def _note_changes(
+    uow: UnitOfWork, by: User, centre: Tenant, changes: dict[str, Any]
+) -> None:
+    if "is_active" in changes:
+        action = "centre.turned_on" if centre.is_active else "centre.turned_off"
+        about = {"reason": centre.turned_off_reason} if not centre.is_active else {}
+        await note(uow, by, action, centre.id, **about)
+    if any(name in changes for name in _LIMITS):
+        about = {name: getattr(centre, name) for name in _LIMITS}
+        await note(uow, by, "centre.limits", centre.id, **about)
+    if any(name in changes for name in _PAYMENT):
+        await note(uow, by, "centre.payment_details", centre.id)
+    rest = set(changes) - {"is_active", "turned_off_reason", *_LIMITS, *_PAYMENT}
+    if rest:
+        await note(uow, by, "centre.changed", centre.id)
 
 
 @router.post(
@@ -29,7 +75,7 @@ router = APIRouter(prefix="/admin/tenants", tags=["Tenant Management"])
 async def create_tenant(
     payload: TenantCreate,
     uow: Annotated[UnitOfWork, Depends(get_uow)],
-    _: Annotated[User, Depends(require_super_admin)],
+    current_user: Annotated[User, Depends(require_super_admin)],
 ) -> TenantRead:
     """
     Create a new tenant/matrimonial centre.
@@ -48,6 +94,7 @@ async def create_tenant(
             detail=f"Tenant with slug '{payload.slug}' already exists.",
         )
 
+    await note(uow, current_user, "centre.created", tenant.id)
     temp_password: str | None = None
 
     if payload.admin_email:
@@ -102,15 +149,7 @@ async def list_tenants(
     tenants, total = await centres.list_page(
         is_active=is_active, page=page, page_size=page_size
     )
-    count_map = await centres.count_active_members([t.id for t in tenants])
-
-    items = [
-        TenantRead.model_validate(t).model_copy(
-            update={"active_members_count": count_map.get(t.id, 0)}
-        )
-        for t in tenants
-    ]
-
+    items = await _with_counts(uow, tenants)
     return TenantList(items=items, total=total, page=page, page_size=page_size)
 
 
@@ -128,7 +167,7 @@ async def get_tenant(
     tenant = await centres.get(tenant_id)
     if not tenant:
         raise HTTPException(status_code=404, detail="Tenant not found.")
-    return TenantRead.model_validate(tenant)
+    return (await _with_counts(uow, [tenant]))[0]
 
 
 @router.patch(
@@ -140,7 +179,7 @@ async def update_tenant(
     tenant_id: uuid.UUID,
     payload: TenantUpdate,
     uow: Annotated[UnitOfWork, Depends(get_uow)],
-    _: Annotated[User, Depends(require_super_admin)],
+    current_user: Annotated[User, Depends(require_super_admin)],
 ) -> TenantRead:
     centres = uow.centres(Scope.all_centres())
     tenant = await centres.get(tenant_id)
@@ -148,8 +187,14 @@ async def update_tenant(
         raise HTTPException(status_code=404, detail="Tenant not found.")
 
     # Apply only the provided fields (partial update)
-    tenant = await centres.update(tenant, **payload.model_dump(exclude_none=True))
-    return TenantRead.model_validate(tenant)
+    changes = payload.model_dump(exclude_none=True)
+    if changes.get("is_active", tenant.is_active):
+        changes["turned_off_reason"] = None
+    changes = {k: v for k, v in changes.items() if v != getattr(tenant, k)}
+    if changes:
+        tenant = await centres.update(tenant, **changes)
+        await _note_changes(uow, current_user, tenant, changes)
+    return (await _with_counts(uow, [tenant]))[0]
 
 
 @router.delete(
@@ -160,10 +205,12 @@ async def update_tenant(
 async def deactivate_tenant(
     tenant_id: uuid.UUID,
     uow: Annotated[UnitOfWork, Depends(get_uow)],
-    _: Annotated[User, Depends(require_super_admin)],
+    current_user: Annotated[User, Depends(require_super_admin)],
 ) -> None:
     centres = uow.centres(Scope.all_centres())
     tenant = await centres.get(tenant_id)
     if not tenant:
         raise HTTPException(status_code=404, detail="Tenant not found.")
-    await centres.update(tenant, is_active=False)
+    if tenant.is_active:
+        await centres.update(tenant, is_active=False)
+        await note(uow, current_user, "centre.turned_off", tenant.id)

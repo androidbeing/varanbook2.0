@@ -122,6 +122,8 @@ class Tenant(Base):
 
     # ── Status ────────────────────────────────────────────────────────────────
     is_active: Mapped[bool] = mapped_column(Boolean, default=True)
+    # Shown to the centre's staff when they try to sign in.
+    turned_off_reason: Mapped[str | None] = mapped_column(String(300), nullable=True)
     trial_ends_at: Mapped[datetime | None] = mapped_column(
         DateTime(timezone=True), nullable=True
     )

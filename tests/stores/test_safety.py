@@ -271,3 +271,36 @@ async def test_activity(uow: UnitOfWork):
         payload={"duration_ms": 12},
     )
     assert await count_rows(uow, AuditLog) == 2
+
+
+async def test_activity_is_paged_from_the_newest(uow: UnitOfWork):
+    one, two = await add_centre(uow), await add_centre(uow)
+    activity = uow.activity(EVERYONE)
+    now = datetime.now(UTC).replace(microsecond=0)
+    for days, centre, action in (
+        (9, one, "a"),
+        (3, one, "b"),
+        (2, two, "a"),
+        (1, one, "a"),
+        (0, one, "post:/x"),
+    ):
+        await activity.add(
+            tenant_id=centre.id,
+            action=action,
+            payload={"days": days},
+            created_at=now - timedelta(days=days),
+        )
+
+    async def days(since: int, page: int = 1, **more) -> tuple[list[int], int]:
+        found, total = await activity.page(
+            ["a", "b"],
+            since=now - timedelta(days=since),
+            page=page,
+            page_size=2,
+            **more,
+        )
+        return [row.payload["days"] for row in found], total
+
+    assert await days(7) == ([1, 2], 3)
+    assert await days(7, page=2) == ([3], 3)
+    assert await days(30, centre_id=one.id) == ([1, 3], 3)

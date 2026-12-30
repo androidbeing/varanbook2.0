@@ -81,6 +81,10 @@ async def test_accounts(uow: UnitOfWork):
     assert [a.id for a in await accounts.list_active(mine.id)] == [own.id]
     for centre_id in (other.id, None):
         assert await accounts.list_active(centre_id) == []
+    colleague = await add_account(uow, mine, role=UserRole.ADMIN)
+    await add_account(uow, other, role=UserRole.ADMIN)
+    staff = await accounts.list_staff([mine.id, other.id])
+    assert [a.id for a in staff] == [colleague.id]
     with pytest.raises(OutsideScope):
         await accounts.update(theirs, full_name="Taken over")
 
@@ -318,6 +322,9 @@ async def test_blocks_reports_and_activity(uow: UnitOfWork):
         safety.update_report(report, status="dismissed"),
         uow.profiles(centre).delete(one),
         uow.activity(centre).add(tenant_id=other.id, action="x"),
+        uow.activity(centre).page(
+            ["x"], since=datetime.now(UTC), page=1, page_size=9, centre_id=mine.id
+        ),
         uow.accounts(centre).delete_sign_ins(one.user_id),
         uow.accounts(centre).list_awaiting_erasure(datetime.now(UTC)),
     ):

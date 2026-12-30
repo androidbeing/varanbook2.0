@@ -6,7 +6,7 @@ import { expectSound, signIn, type Role } from './server'
 const menus: Record<Role, string[]> = {
   member: ['Home', 'Matches', 'Interests', 'Profile'],
   admin: ['Today', 'Members', 'Interests', 'Payments', 'Reports', 'Settings'],
-  super_admin: ['Overview', 'Centres'],
+  super_admin: ['Overview', 'Centres', 'Plans', 'Activity'],
 }
 
 for (const [role, items] of Object.entries(menus) as [Role, string[]][]) {

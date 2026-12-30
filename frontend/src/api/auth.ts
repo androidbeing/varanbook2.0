@@ -1,6 +1,13 @@
 import client from './client'
 import type { AuthTokens, LoginPayload } from '@/types'
 
+export interface Invitation {
+  full_name: string
+  centre_name: string
+  phone: string | null
+  email: string | null
+}
+
 export const authApi = {
   login(payload: LoginPayload): Promise<AuthTokens> {
     return client.post('/auth/login', payload).then((r) => r.data)
@@ -28,6 +35,14 @@ export const authApi = {
     return client
       .post('/auth/reset-password', { token, new_password: newPassword })
       .then(() => undefined)
+  },
+
+  invitation(token: string): Promise<Invitation> {
+    return client.post('/auth/invitation', { token }).then((r) => r.data)
+  },
+
+  acceptInvitation(token: string, newPassword: string): Promise<AuthTokens> {
+    return client.post('/auth/invitation/accept', { token, new_password: newPassword }).then((r) => r.data)
   },
 
   loginOtp(phone: string, phoneFirebaseToken: string): Promise<AuthTokens> {

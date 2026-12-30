@@ -52,6 +52,7 @@ from app.schemas.safety import (
     DeviceRead,
     DeviceRegister,
 )
+from app.schemas.staff import InvitationAccept, InvitationRead, InvitationToken
 from app.schemas.user import (
     AdminOnboardRequest,
     AdminOnboardResponse,
@@ -79,6 +80,7 @@ from app.schemas.user import (
 from app.services.account_deletion import request_deletion
 from app.services.member_file import Problem, read_member_file
 from app.services.profile_access import assert_can_register_file
+from app.services.staff import assert_centre_is_on, invited_account, note_visit
 from app.stores import NotStorable, NotUnique, Scope, UnitOfWork, get_uow
 from app.stores.interfaces import AccountStore
 
@@ -192,7 +194,8 @@ async def login(
     if not user.is_active:
         raise HTTPException(status_code=403, detail="Account is deactivated.")
 
-    await accounts.update(user, last_login_at=datetime.now(tz=UTC))
+    await assert_centre_is_on(uow, user)
+    await note_visit(uow, user)
 
     return await _issue_tokens(user, request, uow)
 
@@ -226,8 +229,8 @@ async def login_otp(
 
     user = await _active_user_by_phone(verified_phone, uow)
 
-    now = datetime.now(tz=UTC)
-    await _accounts(uow).update(user, last_login_at=now, phone_verified_at=now)
+    await assert_centre_is_on(uow, user)
+    await note_visit(uow, user, phone_verified_at=datetime.now(tz=UTC))
 
     return await _issue_tokens(user, request, uow)
 
@@ -261,9 +264,11 @@ async def refresh_token(
     user = await accounts.get(uuid.UUID(token_payload.sub))
     if not user or not user.is_active:
         raise HTTPException(status_code=401, detail="User not found or inactive.")
+    await assert_centre_is_on(uow, user, status_code=401)
 
     # Revoke old token and issue new pair
     await accounts.end_session(stored, last_used_at=datetime.now(tz=UTC))
+    await note_visit(uow, user)
 
     return await _issue_tokens(user, request, uow)
 
@@ -371,6 +376,41 @@ async def reset_password(
     await accounts.update(user, hashed_password=hash_password(body.new_password))
 
 
+@auth_router.post(
+    "/invitation",
+    response_model=InvitationRead,
+    summary="Who an invitation to a centre's staff is for",
+)
+async def read_invitation(
+    body: InvitationToken, uow: Annotated[UnitOfWork, Depends(get_uow)]
+) -> InvitationRead:
+    user = await invited_account(uow, body.token)
+    await assert_centre_is_on(uow, user)
+    centre = await uow.centres(Scope.centre(user.tenant_id)).get(user.tenant_id)
+    return InvitationRead(
+        full_name=user.full_name,
+        centre_name=centre.name,
+        phone=user.phone,
+        email=user.email,
+    )
+
+
+@auth_router.post(
+    "/invitation/accept",
+    response_model=TokenResponse,
+    summary="Choose a password and sign in, which ends the invitation",
+)
+async def accept_invitation(
+    body: InvitationAccept,
+    request: Request,
+    uow: Annotated[UnitOfWork, Depends(get_uow)],
+) -> TokenResponse:
+    user = await invited_account(uow, body.token)
+    await assert_centre_is_on(uow, user)
+    await note_visit(uow, user, hashed_password=hash_password(body.new_password))
+    return await _issue_tokens(user, request, uow)
+
+
 @auth_router.post("/change-password", status_code=204, summary="Change own password")
 async def change_password(
     body: PasswordChange,
@@ -433,7 +473,9 @@ async def register_member(
     "/admin",
     response_model=AdminOnboardResponse,
     status_code=status.HTTP_201_CREATED,
-    summary="Admin onboarding",
+    summary="Admin onboarding with a password that someone else sees",
+    description="Use `/centre/staff` or `/admin/tenants/{id}/staff` instead.",
+    deprecated=True,
 )
 async def onboard_admin(
     payload: AdminOnboardRequest,

@@ -254,6 +254,26 @@ class EmailService:
             _base(content, "Your Varanbook account is ready"),
         )
 
+    @staticmethod
+    async def send_staff_invite(
+        to_email: str, full_name: str, centre_name: str, token: str, days: int
+    ) -> None:
+        cfg = _get_smtp_config()
+        content = (
+            _h1("Your centre is on Varanbook")
+            + _p(f"Hello, <strong>{escape(full_name)}</strong>", mt=4)
+            + _p(
+                f"You are invited to look after <strong>{escape(centre_name)}</strong> "
+                "on Varanbook. Open this link, choose a password and start."
+            )
+            + _btn("Open Varanbook", f"{cfg['frontend_url']}/invitation?token={token}")
+            + _muted(
+                f"The link works for {days} days and only for you. Please do not "
+                "forward it."
+            )
+        )
+        await _send(to_email, "Your invitation to Varanbook", _base(content))
+
     # ── Profile shortlisted ────────────────────────────────────────────────────
     @staticmethod
     async def send_shortlist_notification(to_email: str, from_name: str) -> None:

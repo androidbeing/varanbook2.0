@@ -135,6 +135,7 @@ Varanbook uses **PostgreSQL RLS** to enforce tenant isolation at the database le
 | `can_override_plan_prices` | `BOOLEAN` | No | `false` | — | If true, tenant admin can set custom membership plan prices |
 | `logo_key` | `VARCHAR(512)` | Yes | `NULL` | — | S3 object key for the tenant's logo image |
 | `is_active` | `BOOLEAN` | No | `true` | — | Whether the tenant is currently active |
+| `turned_off_reason` | `VARCHAR(300)` | Yes | `NULL` | — | Why the platform's admin turned the centre off. Its staff read it at sign-in. Emptied when it is turned on again |
 | `trial_ends_at` | `TIMESTAMPTZ` | Yes | `NULL` | — | Trial expiration timestamp |
 | `created_at` | `TIMESTAMPTZ` | No | `now()` | — | Row creation timestamp |
 | `updated_at` | `TIMESTAMPTZ` | No | `now()` | — | Last update timestamp (auto-updated) |
@@ -528,6 +529,7 @@ Nightly cleanup → Prune expired rows
 
 > **Model:** `app.models.audit_log.AuditLog`  
 > **Purpose:** Immutable, append-only audit trail for all mutating actions across the platform. Written by `AuditMiddleware` and specific router helpers.  
+> `app/services/activity.py` adds the rows behind the admin's activity list, with an action such as `centre.turned_off` or `staff.invited` and what it was about.  
 > **RLS:** Intentionally NOT RLS-protected so super-admins can query cross-tenant.
 
 | Column | Type | Nullable | Default | Constraints | Description |

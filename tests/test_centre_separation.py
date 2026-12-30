@@ -28,10 +28,17 @@ from tests.helpers import connect, headers_for, make_member
 pytestmark = pytest.mark.usefixtures("centre_from_header")
 
 # Requests that name a record of the other centre: address, query and body.
+_INTRUDER = {"full_name": "In Truder", "phone": "+919111111111"}
 AIMED = [
     ("GET", "/admin/tenants/{centre}", {}, None),
     ("PATCH", "/admin/tenants/{centre}", {}, {"name": "Taken over"}),
     ("DELETE", "/admin/tenants/{centre}", {}, None),
+    ("GET", "/admin/tenants/{centre}/staff", {}, None),
+    ("POST", "/admin/tenants/{centre}/staff", {}, _INTRUDER),
+    ("POST", "/admin/tenants/{centre}/staff/{staff}/invitation", {}, None),
+    ("PATCH", "/admin/tenants/{centre}/staff/{staff}", {}, {"is_active": False}),
+    ("POST", "/centre/staff/{staff}/invitation", {}, None),
+    ("PATCH", "/centre/staff/{staff}", {}, {"is_active": False}),
     ("GET", "/profiles/{profile}", {}, None),
     ("PATCH", "/profiles/{profile}", {}, {"city": "Taken over"}),
     ("PATCH", "/profiles/{profile}/status", {}, {"status": "suspended"}),
@@ -99,6 +106,8 @@ LISTS = [
     "/users/me",
     "/admin/tenants/",
     "/admin/plan-templates/",
+    "/admin/activity",
+    "/centre/staff",
     "/profiles/",
     "/profiles/me",
     "/profiles/waiting",
@@ -144,12 +153,15 @@ NOTHING_TO_AIM_AT = {
     "POST /auth/change-password",
     "POST /auth/forgot-password",
     "POST /auth/forgot-password-phone",
+    "POST /auth/invitation",
+    "POST /auth/invitation/accept",
     "POST /auth/login",
     "POST /auth/login-otp",
     "POST /auth/logout",
     "POST /auth/refresh",
     "POST /auth/reset-password",
     "POST /castes/",
+    "POST /centre/staff",
     "POST /files/avatar/presign",
     "POST /files/presign",
     "POST /notifications/announcements",
@@ -220,9 +232,11 @@ async def other_centre(db) -> dict[str, str]:
         proof_key=f"payment_proof/{centre.id}/1.jpg",
     )
     db.add_all([membership, report, announcement, note, payment])
+    staff = await make_user(db, centre, role=UserRole.ADMIN, full_name=SECRET)
     await db.flush()
     return {
         "centre": str(centre.id),
+        "staff": str(staff.id),
         "profile": str(one.profile.id),
         "account": str(one.user.id),
         "photo": photo,
@@ -314,6 +328,7 @@ async def test_the_records_do_exist_for_their_own_staff(
         "/profiles/",
         "/shortlists/admin/pairs",
         "/centre/interests",
+        "/centre/staff",
         "/subscriptions",
         "/safety/reports",
         "/payments",

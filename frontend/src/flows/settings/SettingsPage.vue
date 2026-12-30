@@ -34,14 +34,16 @@ import CommunityList from './CommunityList.vue'
 import JoinLink from './JoinLink.vue'
 import MyAccount from './MyAccount.vue'
 import PaymentDetails from './PaymentDetails.vue'
+import StaffSettings from './StaffSettings.vue'
 
-const PARTS = ['centre', 'payment', 'join', 'communities', 'account'] as const
+const PARTS = ['centre', 'payment', 'join', 'communities', 'staff', 'account'] as const
 type Part = (typeof PARTS)[number]
 const pages: Record<Part, Component> = {
   centre: CentreDetails,
   payment: PaymentDetails,
   join: JoinLink,
   communities: CommunityList,
+  staff: StaffSettings,
   account: MyAccount,
 }
 

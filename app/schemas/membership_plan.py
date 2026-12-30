@@ -33,6 +33,9 @@ class PlanTemplateCreate(BaseModel):
     )
     is_active: bool = True
     sort_order: int = Field(0, ge=0)
+    max_interests: int | None = Field(
+        None, ge=1, le=10_000, description="Interests in the plan. Null has no limit."
+    )
 
 
 class PlanTemplateUpdate(BaseModel):
@@ -48,6 +51,7 @@ class PlanTemplateUpdate(BaseModel):
     features: list[str] | None = None
     is_active: bool | None = None
     sort_order: int | None = Field(None, ge=0)
+    max_interests: int | None = Field(None, ge=1, le=10_000)
 
 
 class PlanTemplateRead(BaseModel):
@@ -62,6 +66,7 @@ class PlanTemplateRead(BaseModel):
     features: list[str] | None
     is_active: bool
     sort_order: int
+    max_interests: int | None
     created_at: datetime
     updated_at: datetime
 

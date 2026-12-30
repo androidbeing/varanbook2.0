@@ -29,5 +29,7 @@ export const menus: Record<UserRole, MenuItem[]> = {
   super_admin: [
     { label: 'overview', icon: 'today', to: '/dashboard' },
     { label: 'centres', icon: 'building', to: '/admin/tenants' },
+    { label: 'plans', icon: 'plan', to: '/admin/plans' },
+    { label: 'activity', icon: 'clock', to: '/admin/activity' },
   ],
 }

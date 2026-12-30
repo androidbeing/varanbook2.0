@@ -65,8 +65,6 @@ _SECTION_FIELDS: dict[str, tuple[str, ...]] = {
 
 
 def is_centre_staff_for(viewer: User, tenant_id: uuid.UUID) -> bool:
-    if viewer.role == UserRole.SUPER_ADMIN:
-        return True
     return viewer.role == UserRole.ADMIN and viewer.tenant_id == tenant_id
 
 
@@ -178,12 +176,12 @@ def assert_profile_access(profile: Profile, viewer: User) -> None:
     Raises HTTP 403 if the user has no right to access this profile.
 
     Rules:
-    - SUPER_ADMIN: full access
+    - SUPER_ADMIN: none. The platform sees numbers, not people.
     - ADMIN: any profile within their tenant
     - MEMBER: their own profile OR any active profile within their tenant
     """
     if viewer.role == UserRole.SUPER_ADMIN:
-        return
+        raise HTTPException(status_code=403, detail="Access denied.")
     if viewer.role == UserRole.ADMIN:
         if profile.tenant_id != viewer.tenant_id:
             raise HTTPException(status_code=403, detail="Access denied.")
@@ -276,8 +274,10 @@ async def can_view_file(uow: UnitOfWork, viewer: User, key: str) -> bool:
     purpose, _, rest = key.partition("/")
     if purpose == "payment_proof":
         return False  # Only with the payment itself: see routers/payments.py.
-    if viewer.role == UserRole.SUPER_ADMIN or key == viewer.avatar_key:
+    if key == viewer.avatar_key:
         return True
+    if viewer.role == UserRole.SUPER_ADMIN:
+        return purpose in ("tenant_logo", "upi_qr")
     if viewer.tenant_id is None or rest.partition("/")[0] != str(viewer.tenant_id):
         return False
     if viewer.role == UserRole.ADMIN or purpose in ("tenant_logo", "upi_qr"):

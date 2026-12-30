@@ -76,6 +76,7 @@ async def test_queries_do_not_grow(
         ("/centre/members", 5),
         ("/centre/members/{one}", 11),
         ("/centre/interests", 3),
+        ("/centre/staff", 3),
     ],
 )
 async def test_queries_of_staff_do_not_grow(

@@ -41,7 +41,9 @@ class PostgresCentreStore:
             select(func.count()).select_from(query.subquery())
         )
         centres = await self._session.execute(
-            query.offset((page - 1) * page_size).limit(page_size)
+            query.order_by(Tenant.created_at, Tenant.id)
+            .offset((page - 1) * page_size)
+            .limit(page_size)
         )
         return list(centres.scalars()), total.scalar_one()
 

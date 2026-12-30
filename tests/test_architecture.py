@@ -54,7 +54,11 @@ _ALL_CENTRES = {
     # Finding the centre itself, from its address or for the platform admin
     "app/middleware/tenant.py": 1,
     "app/routers/public.py": 1,
-    "app/routers/tenant.py": 5,
+    "app/routers/tenant.py": 6,
+    "app/routers/staff.py": 2,
+    # Invitations: a phone or email is unique everywhere, like signing in
+    "app/services/staff.py": 5,
+    "app/services/activity.py": 1,
     # Plans belong to the platform
     "app/routers/membership_plans.py": 4,
     # The platform admin handles the reports of every centre

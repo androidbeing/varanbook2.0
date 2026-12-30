@@ -68,6 +68,13 @@ export const useAuthStore = defineStore('auth', () => {
     }
   }
 
+  /** A new staff member chooses a password, and is signed in with it. */
+  async function acceptInvitation(token: string, password: string) {
+    const tokens = await authApi.acceptInvitation(token, password)
+    _persist(tokens.access_token, tokens.refresh_token)
+    await fetchMe()
+  }
+
   async function fetchMe() {
     if (!accessToken.value) return
     try {
@@ -105,6 +112,7 @@ export const useAuthStore = defineStore('auth', () => {
     isAdmin,
     login,
     loginOtp,
+    acceptInvitation,
     logout,
     fetchMe,
   }
